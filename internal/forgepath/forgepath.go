@@ -440,6 +440,8 @@ func WorkspaceModuleOf(packagePath string) (string, bool) {
 		return "", false
 	}
 
+	owner := ""
+
 	for _, useDir := range parseGoWorkUseDirs(string(content)) {
 		absDir := useDir
 		if !filepath.IsAbs(useDir) {
@@ -447,12 +449,12 @@ func WorkspaceModuleOf(packagePath string) (string, bool) {
 		}
 
 		modPath := readModulePath(filepath.Join(absDir, "go.mod"))
-		if modPath != "" && moduleCarries(modPath, packagePath) {
-			return modPath, true
+		if modPath != "" && moduleCarries(modPath, packagePath) && len(modPath) > len(owner) {
+			owner = modPath
 		}
 	}
 
-	return "", false
+	return owner, owner != ""
 }
 
 func moduleCarries(modPath, packagePath string) bool {

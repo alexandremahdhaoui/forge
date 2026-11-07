@@ -120,6 +120,25 @@ func TestAnUnversionedMemberOutsideTheWorkspaceGoesToForgeFactoryWithNoVersion(t
 	require.Equal(t, []string{"run", "--quiet", "example.com/other/cmd/tool", "--", "--mcp"}, inv.Args[len(inv.Args)-5:])
 }
 
+func TestANestedGoWorkModuleListedAfterItsParentOwnsItsPackagesAndRunsAtItsOwnDeclaredVersion(t *testing.T) {
+	const (
+		engine    = "example.com/engines/sub/cmd/gen"
+		parentPin = "v0.9.0"
+		nestedPin = "v0.1.1-0.20261107201018-5c2ba1e12ef8"
+	)
+
+	root := chdirIntoWorkspaceWith(t, "example.com/caller", "example.com/engines", "example.com/engines/sub")
+	writeFile(t, filepath.Join(root, "forge-factory.yaml"), "name: x\n")
+	writeFile(t, filepath.Join(root, FactoryEnginesPath),
+		"modules:\n  - module: example.com/engines\n    version: "+parentPin+"\n"+
+			"  - module: example.com/engines/sub\n    version: "+nestedPin+"\n")
+
+	inv, err := ResolveForgeURI("forge://"+engine, "v1.2.3")
+	require.NoError(t, err)
+
+	require.Equal(t, Invocation{Command: "go", Args: []string{"run", engine + "@" + nestedPin}}, inv)
+}
+
 func TestAWorkspaceMemberEngineResolvesThroughRunLocalThenTheUriVersionThenTheDeclaredVersionThenARefusal(t *testing.T) {
 	const (
 		engine   = "example.com/engines/cmd/gen"
