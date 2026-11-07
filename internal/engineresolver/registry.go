@@ -21,7 +21,6 @@ import (
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
-	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 
 	"sigs.k8s.io/yaml"
@@ -115,19 +114,14 @@ func readFactoryEngines(root string) (factoryEngines, error) {
 	return doc, nil
 }
 
-func declaredModuleVersion(workDir, packagePath string) (string, error) {
-	root, ok := factoryRoot(workDir)
-	if !ok {
-		return "", nil
-	}
-
+func declaredModuleVersion(root, module string) (string, error) {
 	doc, err := readFactoryEngines(root)
 	if err != nil {
 		return "", err
 	}
 
 	for _, m := range doc.Modules {
-		if gosource.ModuleCarries(m.Module, packagePath) {
+		if m.Module == module {
 			return m.Version, nil
 		}
 	}

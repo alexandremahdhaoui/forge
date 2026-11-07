@@ -120,7 +120,7 @@ func TestAnUnversionedMemberOutsideTheWorkspaceGoesToForgeFactoryWithNoVersion(t
 	require.Equal(t, []string{"run", "--quiet", "example.com/other/cmd/tool", "--", "--mcp"}, inv.Args[len(inv.Args)-5:])
 }
 
-func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testing.T) {
+func TestAWorkspaceMemberEngineResolvesThroughRunLocalThenTheUriVersionThenTheDeclaredVersionThenARefusal(t *testing.T) {
 	const (
 		engine   = "example.com/engines/cmd/gen"
 		declared = "v0.1.1-0.20261107201018-5c2ba1e12ef8"
@@ -129,6 +129,8 @@ func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testin
 	declaresEngines := "modules:\n  - module: example.com/engines\n    version: " + declared + "\n" +
 		"  - module: example.com/other\n    version: v0.3.0\n"
 	declaresOnlyOther := "modules:\n  - module: example.com/other\n    version: v0.3.0\n"
+	declaresAWiderModuleFirst := "modules:\n  - module: example.com\n    version: v0.9.0\n" +
+		"  - module: example.com/engines\n    version: " + declared + "\n"
 
 	tests := []struct {
 		name         string
@@ -136,10 +138,27 @@ func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testin
 		runLocal     bool
 		workDir      string
 		engines      string
+		noFactory    bool
 		want         Invocation
 		wantTailArgs []string
 		wantErr      []string
+		wantNoErr    []string
 	}{
+		{
+			name:    "an entry whose module equals the go.work module wins over an earlier entry that also carries the package",
+			uri:     "forge://" + engine,
+			workDir: "ma",
+			engines: declaresAWiderModuleFirst,
+			want:    Invocation{Command: "go", Args: []string{"run", engine + "@" + declared}},
+		},
+		{
+			name:      "a member with no forge-factory.yaml above it is refused saying no factory was found",
+			uri:       "forge://" + engine,
+			workDir:   "ma",
+			noFactory: true,
+			wantErr:   []string{engine, "go.work module example.com/engines,", "no forge-factory.yaml was found", "declares a version for module example.com/engines,", "FORGE_RUN_LOCAL_ENABLED=true"},
+			wantNoErr: []string{"version: <Go pseudo version of a pushed commit>", "on the member of module"},
+		},
 		{
 			name:     "run local mode runs the checkout even when the uri and the factory both carry a version",
 			uri:      "forge://" + engine + "@v9.9.9",
@@ -174,7 +193,7 @@ func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testin
 			uri:     "forge://" + engine,
 			workDir: "ma",
 			engines: declaresOnlyOther,
-			wantErr: []string{engine, "example.com/engines", "version: <Go pseudo version of a pushed commit>", "forge-factory.yaml", "FORGE_RUN_LOCAL_ENABLED=true"},
+			wantErr: []string{engine, "go.work module example.com/engines,", "version: <Go pseudo version of a pushed commit>", "on the member of module example.com/engines in forge-factory.yaml", "FORGE_RUN_LOCAL_ENABLED=true"},
 		},
 		{
 			name:         "a module go.work does not carry keeps the forge-factory run path with its version even when the factory declares one",
@@ -188,8 +207,10 @@ func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testin
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			root := chdirIntoWorkspaceWith(t, "example.com/caller", "example.com/engines")
-			writeFile(t, filepath.Join(root, "forge-factory.yaml"), "name: x\n")
-			writeFile(t, filepath.Join(root, FactoryEnginesPath), tt.engines)
+			if !tt.noFactory {
+				writeFile(t, filepath.Join(root, "forge-factory.yaml"), "name: x\n")
+				writeFile(t, filepath.Join(root, FactoryEnginesPath), tt.engines)
+			}
 			require.NoError(t, os.Chdir(filepath.Join(root, tt.workDir)))
 
 			if tt.runLocal {
@@ -202,6 +223,9 @@ func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testin
 				require.Error(t, err)
 				for _, fragment := range tt.wantErr {
 					require.Contains(t, err.Error(), fragment)
+				}
+				for _, fragment := range tt.wantNoErr {
+					require.NotContains(t, err.Error(), fragment)
 				}
 
 				return

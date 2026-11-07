@@ -38,24 +38,12 @@ const (
 	EngineTypeAlias = "alias"
 )
 
-// GoSchemeError is the message a go:// URI fails with. The scheme is removed,
-// not aliased, so every stale file fails loudly and identically.
-const GoSchemeError = "the go:// scheme is removed; use forge:// " +
-	"(forge://<name> for forge's own engines, " +
-	"forge://<module-path>[@rev] resolves a factory member through its register)"
+const GoSchemeError = "the go:// scheme is removed; use forge://. " +
+	"forge://<name> runs the engine the registry names for it, or else one of forge's own engines. " +
+	"forge://<module-path>[@version] runs a go.work member from its checkout in run local mode or inside its own repository, " +
+	"and otherwise at the URI version or at the version .forge/engines.yaml declares for its module. " +
+	"forge://<module-path>[@version] for a module go.work does not carry runs through forge-factory run"
 
-// ParseEngineURI parses an engine URI and returns the engine type, command, and args.
-// Supports forge:// and alias:// protocols:
-//   - forge://github.com/x/repo/cmd/tool -> a factory member, materialized and
-//     executed via `forge-factory run github.com/x/repo/cmd/tool -- --mcp`;
-//     the version comes from the member's register unless an @rev is given
-//   - alias://my-engine -> returns EngineTypeAlias with aliasName - caller must resolve
-//
-// Returns:
-//   - engineType: EngineTypeMCP for forge:// URIs, EngineTypeAlias for alias:// URIs
-//   - command: "go" or "forge-factory" for forge:// URIs, aliasName for alias:// URIs
-//   - args: the command's arguments, nil for alias:// URIs
-//   - err: error if parsing fails
 func ParseEngineURI(engineURI, forgeVersion string) (engineType string, inv Invocation, err error) {
 	if strings.HasPrefix(engineURI, "alias://") {
 		aliasName := strings.TrimPrefix(engineURI, "alias://")
@@ -127,7 +115,14 @@ func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
 		return goRunAt(bare, version), nil
 	}
 
-	declared, err := declaredModuleVersion(workDir, bare)
+	root, inFactory := factoryRoot(workDir)
+	if !inFactory {
+		return Invocation{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, and no forge-factory.yaml was found above %s to declare its version: "+
+			"run inside a forge factory that declares a version for module %s, or set %s=true to run the checkout",
+			engineURI, bare, module, workDir, module, forgepath.RunLocalEnabledEnv)
+	}
+
+	declared, err := declaredModuleVersion(root, module)
 	if err != nil {
 		return Invocation{}, fmt.Errorf("resolving %s: %w", engineURI, err)
 	}
