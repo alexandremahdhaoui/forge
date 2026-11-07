@@ -17,6 +17,8 @@
 package mcpcaller
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -195,4 +197,40 @@ func TestSomethingThatIsNotAnObjectIsAnError(t *testing.T) {
 	if _, err := toArguments(42); err == nil {
 		t.Error("a number is not a set of arguments, want an error not a panic")
 	}
+}
+
+func TestTheCallerRunsAWorkspaceMemberEngineAtTheVersionTheFactoryDeclaresForItsModule(t *testing.T) {
+	const (
+		engine   = "example.com/engines/cmd/gen"
+		declared = "v0.1.1-0.20261107201018-5c2ba1e12ef8"
+	)
+
+	root := t.TempDir()
+	files := map[string]string{
+		"go.work":             "go 1.26\n\nuse (\n\t./caller\n\t./engines\n)\n",
+		"caller/go.mod":       "module example.com/caller\n\ngo 1.26\n",
+		"engines/go.mod":      "module example.com/engines\n\ngo 1.26\n",
+		"forge-factory.yaml":  "name: x\n",
+		".forge/engines.yaml": "modules:\n  - module: example.com/engines\n    version: " + declared + "\n",
+	}
+
+	for name, content := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	}
+
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(filepath.Join(root, "caller")))
+	t.Cleanup(func() { _ = os.Chdir(cwd) })
+
+	t.Setenv("GOWORK", "")
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+
+	command, args, err := NewCaller("v1.0.0").ResolveEngine("forge://" + engine)
+	require.NoError(t, err)
+
+	assert.Equal(t, "go", command)
+	assert.Equal(t, []string{"run", engine + "@" + declared}, args)
 }

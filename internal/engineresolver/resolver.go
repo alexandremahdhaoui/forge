@@ -22,9 +22,12 @@ package engineresolver
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 
@@ -91,13 +94,11 @@ func ResolveForgeURI(engineURI, forgeVersion string) (Invocation, error) {
 		return Invocation{}, fmt.Errorf("empty engine path after forge://")
 	}
 
-	bare, _, _ := strings.Cut(path, "@")
+	bare, version, _ := strings.Cut(path, "@")
 	if forgepath.IsExternalModule(bare) && !forgepath.IsForgeModulePath(bare) {
-		return resolveMember(engineURI, path, bare)
+		return resolveMember(engineURI, path, bare, version)
 	}
 
-	// A short name asks the registry first: the repo's own entries, then
-	// the factory's, then forge's own module.
 	if !forgepath.IsExternalModule(bare) {
 		if target, dir, ok := registry().Lookup(bare); ok {
 			return resolveRegistered(bare, target, dir, forgeVersion)
@@ -107,11 +108,53 @@ func ResolveForgeURI(engineURI, forgeVersion string) (Invocation, error) {
 	return resolveBuiltin(engineURI, bare, forgeVersion)
 }
 
-func resolveMember(engineURI, path, bare string) (Invocation, error) {
-	if forgepath.IsWorkspaceModule(bare) {
+func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
+	module, member := forgepath.WorkspaceModuleOf(bare)
+	if !member {
+		return resolveThroughForgeFactory(engineURI, path)
+	}
+
+	workDir, err := os.Getwd()
+	if err != nil {
+		return Invocation{}, fmt.Errorf("resolving %s: reading the working directory: %w", engineURI, err)
+	}
+
+	if forgepath.RunLocal() || runsInsideOwnRepository(workDir, bare) {
 		return Invocation{Command: "go", Args: []string{"run", bare}}, nil
 	}
 
+	if version != "" {
+		return goRunAt(bare, version), nil
+	}
+
+	declared, err := declaredModuleVersion(workDir, bare)
+	if err != nil {
+		return Invocation{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	if declared != "" {
+		return goRunAt(bare, declared), nil
+	}
+
+	return Invocation{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, which declares no version: "+
+		"add `version: <Go pseudo version of a pushed commit>` on the member of module %s in forge-factory.yaml, "+
+		"or set %s=true to run the checkout", engineURI, bare, module, module, forgepath.RunLocalEnabledEnv)
+}
+
+func runsInsideOwnRepository(workDir, packagePath string) bool {
+	root, ok := forgepath.ModuleRootOf(workDir)
+	if !ok {
+		return false
+	}
+
+	return gosource.ModuleCarries(forgepath.ReadModulePath(filepath.Join(root, "go.mod")), packagePath)
+}
+
+func goRunAt(packagePath, version string) Invocation {
+	return Invocation{Command: "go", Args: []string{"run", packagePath + "@" + version}}
+}
+
+func resolveThroughForgeFactory(engineURI, path string) (Invocation, error) {
 	factory, err := toolresolver.ForgeFactory()
 	if err != nil {
 		return Invocation{}, fmt.Errorf("resolving forge-factory for %s: %w", engineURI, err)

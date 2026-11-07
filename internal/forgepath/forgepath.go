@@ -32,7 +32,7 @@ import (
 const (
 	forgeModule = "github.com/alexandremahdhaoui/forge"
 
-	runLocalEnabledEnv = "FORGE_RUN_LOCAL_ENABLED"
+	RunLocalEnabledEnv = "FORGE_RUN_LOCAL_ENABLED"
 	runLocalBaseDirEnv = "FORGE_RUN_LOCAL_BASEDIR"
 )
 
@@ -52,15 +52,13 @@ func trimDirty(version string) string {
 	return strings.TrimSuffix(version, "+dirty")
 }
 
-// RunLocal reports whether engines run from a forge checkout rather than
-// from a released module. It is the one place the switch is read.
 func RunLocal() bool {
-	return os.Getenv(runLocalEnabledEnv) == "true"
+	return os.Getenv(RunLocalEnabledEnv) == "true"
 }
 
 func LocalCheckout() (string, error) {
 	if !RunLocal() {
-		return "", fmt.Errorf("engines run from released modules; set %s=true to run them from a checkout", runLocalEnabledEnv)
+		return "", fmt.Errorf("engines run from released modules; set %s=true to run them from a checkout", RunLocalEnabledEnv)
 	}
 
 	if dir := os.Getenv(runLocalBaseDirEnv); dir != "" {
@@ -69,7 +67,7 @@ func LocalCheckout() (string, error) {
 
 	dir, err := FindForgeRepo()
 	if err != nil {
-		return "", fmt.Errorf("%s=true but no forge checkout found; set %s=/path/to/forge: %w", runLocalEnabledEnv, runLocalBaseDirEnv, err)
+		return "", fmt.Errorf("%s=true but no forge checkout found; set %s=/path/to/forge: %w", RunLocalEnabledEnv, runLocalBaseDirEnv, err)
 	}
 
 	return dir, nil
@@ -319,7 +317,7 @@ func IsForgeWorkspaceMember() bool {
 		return answer
 	}
 
-	answer := isWorkspaceModule(forgeModule)
+	answer := IsWorkspaceModule(forgeModule)
 	forgeMemberByCwd[key] = answer
 
 	return answer
@@ -421,55 +419,40 @@ func ModuleRootOf(dir string) (string, bool) {
 	}
 }
 
-// IsWorkspaceModule reports whether the enclosing go.work carries the module,
-// which is the engine-resolution twin of run's rule 2: the workspace wins.
-func IsWorkspaceModule(modulePath string) bool {
-	return isWorkspaceModule(modulePath)
+func IsWorkspaceModule(packagePath string) bool {
+	_, carried := WorkspaceModuleOf(packagePath)
+
+	return carried
 }
 
-// isWorkspaceModule checks if modulePath belongs to a module listed in the
-// nearest go.work file. It parses the go.work use directives and reads each
-// member's go.mod to extract module paths.
-func isWorkspaceModule(modulePath string) bool {
-	// GOWORK=off means the go command this answer becomes an argument to
-	// will not read the workspace at all. Answering yes anyway produced
-	// "go run <module path>" with no version, in a directory with no
-	// go.mod, and the failure named the module rather than the workspace
-	// that was switched off: "no required module provides package ...".
-	// forge clone into a fresh directory hit it every time.
+func WorkspaceModuleOf(packagePath string) (string, bool) {
 	if os.Getenv("GOWORK") == "off" {
-		return false
+		return "", false
 	}
 
 	goWorkDir := findGoWork()
 	if goWorkDir == "" {
-		return false
+		return "", false
 	}
 
-	goWorkPath := filepath.Join(goWorkDir, "go.work")
-	content, err := os.ReadFile(goWorkPath)
+	content, err := os.ReadFile(filepath.Join(goWorkDir, "go.work"))
 	if err != nil {
-		return false
+		return "", false
 	}
 
-	// Parse use directives from go.work
-	useDirs := parseGoWorkUseDirs(string(content))
-
-	for _, useDir := range useDirs {
-		var absDir string
-		if filepath.IsAbs(useDir) {
-			absDir = useDir
-		} else {
+	for _, useDir := range parseGoWorkUseDirs(string(content)) {
+		absDir := useDir
+		if !filepath.IsAbs(useDir) {
 			absDir = filepath.Join(goWorkDir, useDir)
 		}
 
 		modPath := readModulePath(filepath.Join(absDir, "go.mod"))
-		if modPath != "" && moduleCarries(modPath, modulePath) {
-			return true
+		if modPath != "" && moduleCarries(modPath, packagePath) {
+			return modPath, true
 		}
 	}
 
-	return false
+	return "", false
 }
 
 func moduleCarries(modPath, packagePath string) bool {

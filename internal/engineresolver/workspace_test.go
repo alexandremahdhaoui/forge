@@ -27,7 +27,7 @@ import (
 
 const forgeModulePath = "github.com/alexandremahdhaoui/forge"
 
-func chdirIntoWorkspaceWith(t *testing.T, modules ...string) {
+func chdirIntoWorkspaceWith(t *testing.T, modules ...string) string {
 	t.Helper()
 
 	root := t.TempDir()
@@ -49,6 +49,8 @@ func chdirIntoWorkspaceWith(t *testing.T, modules ...string) {
 
 	t.Setenv("GOWORK", "")
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+
+	return root
 }
 
 func TestABuiltinInAWorkspaceCarryingForgeRunsUnversionedFromTheCallersDirectory(t *testing.T) {
@@ -116,4 +118,105 @@ func TestAnUnversionedMemberOutsideTheWorkspaceGoesToForgeFactoryWithNoVersion(t
 	require.NotEqual(t, "go", inv.Command)
 	require.Equal(t, "", inv.Dir)
 	require.Equal(t, []string{"run", "--quiet", "example.com/other/cmd/tool", "--", "--mcp"}, inv.Args[len(inv.Args)-5:])
+}
+
+func TestAWorkspaceMemberEngineResolvesInTheOneOrderTheFactoryDeclares(t *testing.T) {
+	const (
+		engine   = "example.com/engines/cmd/gen"
+		declared = "v0.1.1-0.20261107201018-5c2ba1e12ef8"
+	)
+
+	declaresEngines := "modules:\n  - module: example.com/engines\n    version: " + declared + "\n" +
+		"  - module: example.com/other\n    version: v0.3.0\n"
+	declaresOnlyOther := "modules:\n  - module: example.com/other\n    version: v0.3.0\n"
+
+	tests := []struct {
+		name         string
+		uri          string
+		runLocal     bool
+		workDir      string
+		engines      string
+		want         Invocation
+		wantTailArgs []string
+		wantErr      []string
+	}{
+		{
+			name:     "run local mode runs the checkout even when the uri and the factory both carry a version",
+			uri:      "forge://" + engine + "@v9.9.9",
+			runLocal: true,
+			workDir:  "ma",
+			engines:  declaresEngines,
+			want:     Invocation{Command: "go", Args: []string{"run", engine}},
+		},
+		{
+			name:    "a run inside the module's own repository runs the checkout even when the uri and the factory both carry a version",
+			uri:     "forge://" + engine + "@v9.9.9",
+			workDir: "mb",
+			engines: declaresEngines,
+			want:    Invocation{Command: "go", Args: []string{"run", engine}},
+		},
+		{
+			name:    "a uri version runs the package at that version ahead of the declared one",
+			uri:     "forge://" + engine + "@v9.9.9",
+			workDir: "ma",
+			engines: declaresEngines,
+			want:    Invocation{Command: "go", Args: []string{"run", engine + "@v9.9.9"}},
+		},
+		{
+			name:    "a uri with no version runs the package at the version the factory declares for its module",
+			uri:     "forge://" + engine,
+			workDir: "ma",
+			engines: declaresEngines,
+			want:    Invocation{Command: "go", Args: []string{"run", engine + "@" + declared}},
+		},
+		{
+			name:    "a member whose module declares no version is refused naming the package the module the factory line and the run local switch",
+			uri:     "forge://" + engine,
+			workDir: "ma",
+			engines: declaresOnlyOther,
+			wantErr: []string{engine, "example.com/engines", "version: <Go pseudo version of a pushed commit>", "forge-factory.yaml", "FORGE_RUN_LOCAL_ENABLED=true"},
+		},
+		{
+			name:         "a module go.work does not carry keeps the forge-factory run path with its version even when the factory declares one",
+			uri:          "forge://example.com/other/cmd/tool@v1.0.0",
+			workDir:      "ma",
+			engines:      declaresEngines,
+			wantTailArgs: []string{"run", "--quiet", "example.com/other/cmd/tool@v1.0.0", "--", "--mcp"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := chdirIntoWorkspaceWith(t, "example.com/caller", "example.com/engines")
+			writeFile(t, filepath.Join(root, "forge-factory.yaml"), "name: x\n")
+			writeFile(t, filepath.Join(root, FactoryEnginesPath), tt.engines)
+			require.NoError(t, os.Chdir(filepath.Join(root, tt.workDir)))
+
+			if tt.runLocal {
+				t.Setenv("FORGE_RUN_LOCAL_ENABLED", "true")
+			}
+
+			inv, err := ResolveForgeURI(tt.uri, "v1.2.3")
+
+			if tt.wantErr != nil {
+				require.Error(t, err)
+				for _, fragment := range tt.wantErr {
+					require.Contains(t, err.Error(), fragment)
+				}
+
+				return
+			}
+
+			require.NoError(t, err)
+
+			if tt.wantTailArgs != nil {
+				require.NotEqual(t, "go", inv.Command)
+				require.Equal(t, tt.wantTailArgs, inv.Args[len(inv.Args)-len(tt.wantTailArgs):])
+
+				return
+			}
+
+			require.Equal(t, tt.want, inv)
+		})
+	}
 }

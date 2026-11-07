@@ -21,6 +21,7 @@ import (
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 
 	"sigs.k8s.io/yaml"
@@ -56,17 +57,17 @@ func (r Registry) Lookup(alias string) (target, dir string, ok bool) {
 	return "", "", false
 }
 
-// factoryEngines is the shape of .forge/engines.yaml.
 type factoryEngines struct {
 	Engines []struct {
 		Alias  string `json:"alias"`
 		Engine string `json:"engine"`
 	} `json:"engines"`
+	Modules []struct {
+		Module  string `json:"module"`
+		Version string `json:"version"`
+	} `json:"modules"`
 }
 
-// Load builds the registry for a repo whose forge.yaml lives in specDir.
-// The factory root is found by walking up to the first forge-factory.yaml;
-// none is a lone checkout with no outer ring.
 func Load(spec *forge.Spec, specDir string) (Registry, error) {
 	r := Registry{innerDir: specDir}
 
@@ -79,18 +80,9 @@ func Load(spec *forge.Spec, specDir string) (Registry, error) {
 		return r, nil
 	}
 
-	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(FactoryEnginesPath)))
+	doc, err := readFactoryEngines(root)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return r, nil
-		}
-
-		return Registry{}, fmt.Errorf("reading %s: %w", FactoryEnginesPath, err)
-	}
-
-	var doc factoryEngines
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return Registry{}, fmt.Errorf("reading %s: %w", FactoryEnginesPath, err)
+		return Registry{}, err
 	}
 
 	r.outer = map[string]string{}
@@ -101,6 +93,46 @@ func Load(spec *forge.Spec, specDir string) (Registry, error) {
 	}
 
 	return r, nil
+}
+
+func readFactoryEngines(root string) (factoryEngines, error) {
+	path := filepath.Join(root, filepath.FromSlash(FactoryEnginesPath))
+
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return factoryEngines{}, nil
+	}
+
+	if err != nil {
+		return factoryEngines{}, fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	var doc factoryEngines
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return factoryEngines{}, fmt.Errorf("parsing %s: %w", path, err)
+	}
+
+	return doc, nil
+}
+
+func declaredModuleVersion(workDir, packagePath string) (string, error) {
+	root, ok := factoryRoot(workDir)
+	if !ok {
+		return "", nil
+	}
+
+	doc, err := readFactoryEngines(root)
+	if err != nil {
+		return "", err
+	}
+
+	for _, m := range doc.Modules {
+		if gosource.ModuleCarries(m.Module, packagePath) {
+			return m.Version, nil
+		}
+	}
+
+	return "", nil
 }
 
 func factoryRoot(from string) (string, bool) {
