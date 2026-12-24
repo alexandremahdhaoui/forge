@@ -39,8 +39,9 @@ forge test run security
 
 - Exit code 0 = `status: "passed"`
 - Exit code != 0 = `status: "failed"`
+- Exit code 0 and a report of `go test`, `gotestsum` or `cargo test` that counts 0 tests = `status: "failed"`
 
-On failure, stdout/stderr is captured in `errorMessage`.
+On failure, `errorMessage` names the exit code, or the command that found no test.
 
 ## What are common use cases?
 

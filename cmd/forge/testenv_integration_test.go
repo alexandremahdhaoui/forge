@@ -1,4 +1,4 @@
-//go:build integration
+//go:build cluster
 
 // Copyright 2024 Alexandre Mahdhaoui
 //
@@ -23,25 +23,23 @@ import (
 	"testing"
 )
 
-// TestForgePassesTestenvInfoToTests verifies that forge passes testenv information
-// (tmpDir, artifact files, metadata) to integration tests via environment variables.
-// This test expects to be run in an environment created by testenv-kind with testenv-helm-install.
 func TestForgePassesTestenvInfoToTests(t *testing.T) {
-	// Skip if not running inside a forge test environment
-	// This test only makes sense when run via "forge test run integration"
 	testenvTmpDir := os.Getenv("FORGE_TESTENV_TMPDIR")
 	if testenvTmpDir == "" {
-		t.Skip("Skipping: not running inside forge test environment (FORGE_TESTENV_TMPDIR not set)")
+		t.Fatal("FORGE_TESTENV_TMPDIR is not set, start this test with forge test run cluster")
 	}
 
 	t.Logf("Testenv tmpDir: %s", testenvTmpDir)
 
-	// Verify artifact files environment variables are set
 	kubeconfigEnv := os.Getenv("FORGE_ARTIFACT_TESTENV_KIND_KUBECONFIG")
 	if kubeconfigEnv == "" {
 		t.Fatal("FORGE_ARTIFACT_TESTENV_KIND_KUBECONFIG not set - forge must pass artifact files to tests")
 	}
 	t.Logf("Kubeconfig path from env: %s", kubeconfigEnv)
+
+	if exported := os.Getenv("KUBECONFIG"); exported != kubeconfigEnv {
+		t.Errorf("KUBECONFIG is %q, want the file of the environment %q", exported, kubeconfigEnv)
+	}
 
 	// Verify kubeconfig file exists
 	if _, err := os.Stat(kubeconfigEnv); os.IsNotExist(err) {
@@ -160,14 +158,10 @@ func testHelmChartDeployment(t *testing.T, kubeconfigPath string) {
 	})
 }
 
-// TestConstructFullPathFromRelative verifies that we can construct full paths
-// from the testenv tmpDir and relative artifact file paths.
 func TestConstructFullPathFromRelative(t *testing.T) {
-	// Skip if not running inside a forge test environment
-	// This test only makes sense when run via "forge test run integration"
 	testenvTmpDir := os.Getenv("FORGE_TESTENV_TMPDIR")
 	if testenvTmpDir == "" {
-		t.Skip("Skipping: not running inside forge test environment (FORGE_TESTENV_TMPDIR not set)")
+		t.Fatal("FORGE_TESTENV_TMPDIR is not set, start this test with forge test run cluster")
 	}
 
 	// Test with kubeconfig

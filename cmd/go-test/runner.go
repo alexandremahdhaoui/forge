@@ -71,12 +71,12 @@ func runTests(stage, name, tmpDir string, spec *Spec, testEnv map[string]string)
 		args = append(args, spec.Args...)
 	}
 
-	// Packages: spec.Packages overrides default (./...)
+	packages := []string{"./..."}
 	if spec != nil && len(spec.Packages) > 0 {
-		args = append(args, spec.Packages...)
-	} else {
-		args = append(args, "./...")
+		packages = spec.Packages
 	}
+
+	args = append(args, packages...)
 
 	cmd := exec.Command("go", args...)
 
@@ -106,11 +106,17 @@ func runTests(stage, name, tmpDir string, spec *Spec, testEnv map[string]string)
 		}
 	}
 
-	// Parse test statistics from JUnit XML (will be implemented in Task 2.3)
 	testStats, statsErr := parseJUnitXML(junitFile)
 	if statsErr != nil {
-		// If we can't parse stats, create empty stats but don't fail
 		testStats = &TestStats{}
+	}
+
+	if status == "passed" && statsErr != nil {
+		status = "failed"
+		errorMessage = fmt.Sprintf("counting the tests: %v", statsErr)
+	} else if status == "passed" && testStats.Total == 0 {
+		status = "failed"
+		errorMessage = noTestMessage(tags, packages, spec)
 	}
 
 	// Parse coverage information (will be implemented in Task 2.3)
@@ -135,6 +141,15 @@ func runTests(stage, name, tmpDir string, spec *Spec, testEnv map[string]string)
 	}
 
 	return report, junitFile, coverageFile, nil
+}
+
+func noTestMessage(tags string, packages []string, spec *Spec) string {
+	message := fmt.Sprintf("no test found: the build tag %s matches no test in %s", tags, strings.Join(packages, " "))
+	if spec != nil && len(spec.Args) > 0 {
+		message += " with the arguments " + strings.Join(spec.Args, " ")
+	}
+
+	return message
 }
 
 // storeTestReport stores the test report in the artifact store.

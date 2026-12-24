@@ -32,7 +32,7 @@ test:
 
 ```bash
 forge build          # Build all artifacts
-forge test unit run  # Run unit tests
+forge test run unit  # Run unit tests
 forge test-all       # Build + run all tests (fail-fast)
 ```
 
