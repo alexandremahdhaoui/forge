@@ -107,17 +107,19 @@ func TestALintFailureIsRepairedByOneRunAndASecondRunChangesNothing(t *testing.T)
 
 	result, err := add(t, root)
 	require.NoError(t, err)
-	assert.Equal(t, AddResult{Licensed: 1, Added: []string{"a.go", "b/run.sh"}, License: "written", LeftOut: LeftOut{}}, result)
+	assert.Equal(t, AddResult{
+		Licensed: 1, Added: []string{"a.go", "b/run.sh"}, License: "written", LeftOut: Counts{}, UnknownLanguage: Counts{},
+	}, result)
 
 	first := readTree(t, root)
 	assert.Equal(t, apacheWith("2026 Alexandre Mahdhaoui"), first["LICENSE"])
 	assert.Contains(t, first["LICENSE"], "   Copyright 2026 Alexandre Mahdhaoui\n")
 	assert.Equal(t, "// Copyright 2023 Someone\nfn main() {}\n", first["licensed.rs"])
-	assert.Equal(t, LintResult{Checked: 4, LeftOut: LeftOut{}}, lint(t, root))
+	assert.Equal(t, LintResult{Checked: 4, LeftOut: Counts{}, UnknownLanguage: Counts{}}, lint(t, root))
 
 	result, err = AddToRepository(t.Context(), root, "Another Holder", nil, testYear+1)
 	require.NoError(t, err)
-	assert.Equal(t, AddResult{Licensed: 3, License: "kept", LeftOut: LeftOut{}}, result)
+	assert.Equal(t, AddResult{Licensed: 3, License: "kept", LeftOut: Counts{}, UnknownLanguage: Counts{}}, result)
 	assert.Equal(t, first, readTree(t, root))
 }
 
@@ -283,7 +285,7 @@ func TestOnlyFilesThatGitTracksOrWouldTrackCount(t *testing.T) {
 
 	result, err := add(t, root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"tracked.go", "untracked.go"}, result.Added)
+	assert.Equal(t, []string{".gitignore", "tracked.go", "untracked.go"}, result.Added)
 	assert.Equal(t, "package a\n", readTree(t, root)["out/a.go"])
 }
 
@@ -295,7 +297,7 @@ func TestAnEmptyFileAndABinaryFileAreLeftOut(t *testing.T) {
 
 	result, err := add(t, root)
 	require.NoError(t, err)
-	assert.Equal(t, LeftOut{asEmptyOrBinary: 4}, result.LeftOut)
+	assert.Equal(t, Counts{asEmptyOrBinary: 4}, result.LeftOut)
 
 	delete(before, "LICENSE")
 	after := readTree(t, root)
@@ -333,10 +335,55 @@ func TestTheDefaultSkipsAreCountedByName(t *testing.T) {
 	assert.Equal(t, 1, linted.Checked)
 	assert.Equal(t, result.LeftOut, linted.LeftOut)
 	assert.Equal(t,
-		"left out: generated files 1, node_modules 1, target 1, templates 1, testdata 2, vendor 1",
+		"generated files 1, node_modules 1, target 1, templates 1, testdata 3, vendor 1",
 		linted.LeftOut.String(),
 	)
-	assert.Equal(t, "left out: nothing", LeftOut{}.String())
+	assert.Empty(t, linted.UnknownLanguage)
+	assert.Equal(t, "nothing", Counts{}.String())
+}
+
+func TestEveryFileOfAnUnknownLanguageIsCountedByItsEnding(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"LICENSE": apacheWith("2026 Alexandre Mahdhaoui"), "LICENSE-MIT": mitLicense,
+		"a.xyz": "x\n", "b/C.XYZ": "x\n", "b/d.xyz": "\xff\xfex\x00", "notes": "x\n", ".hidden": "x\n",
+		"pnpm-lock.yaml": "a: 1\n", ".terraform.lock.hcl": "x = 1\n", "Cargo.lock": "x = 1\n",
+		"icon.png": "\x89PNG\x00", "zz_generated.xyz": "x\n", "testdata/a.xyz": "x\n",
+	})
+	before := readTree(t, root)
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, before, readTree(t, root))
+	assert.Equal(t, Counts{
+		".hidden": 1, ".lock": 1, ".terraform.lock.hcl": 1, ".xyz": 3, "LICENSE-MIT": 1, "notes": 1, "pnpm-lock.yaml": 1,
+	}, result.UnknownLanguage)
+	assert.Equal(t, Counts{asEmptyOrBinary: 1, asGenerated: 1, "testdata": 1}, result.LeftOut)
+
+	linted := lint(t, root)
+	assert.Empty(t, linted.Problems)
+	assert.Equal(t, 1, linted.Checked)
+	assert.Equal(t, result.UnknownLanguage, linted.UnknownLanguage)
+	assert.Equal(t, result.LeftOut, linted.LeftOut)
+}
+
+func TestAMakefileGivesTheSameTargetsWithAHeader(t *testing.T) {
+	makefile := "#!/usr/bin/make -f\n\n.POSIX:\n.DEFAULT_GOAL := second\ninclude rules.mk\n\n" +
+		"first: ## Runs first.\n\t@echo first\n\nsecond: first ## Runs second.\n\t@echo $(NAME) $(MAKEFILE_LIST)\n"
+	root := newRepository(t, map[string]string{"Makefile": makefile, "rules.mk": "NAME := second\nthird:\n\t@echo third\n"})
+
+	run := func(args ...string) string {
+		cmd := exec.Command("make", append([]string{"--no-print-directory", "-C", root}, args...)...)
+		output, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(output))
+		return string(output)
+	}
+	before := []string{run(), run("first", "second", "third")}
+	require.Equal(t, "first\nsecond Makefile rules.mk\n", before[0])
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Makefile", "rules.mk"}, result.Added)
+	assert.Equal(t, before, []string{run(), run("first", "second", "third")})
 }
 
 func TestTheHeaderOfAChartTemplateNeverReachesTheRenderedOutput(t *testing.T) {
@@ -382,7 +429,7 @@ func TestTheExcludeListMeansTheSameInBothEngines(t *testing.T) {
 
 			result, err := add(t, root, tt.exclude...)
 			require.NoError(t, err)
-			assert.Equal(t, LeftOut{byExcludeList: len(tt.leaves)}, result.LeftOut)
+			assert.Equal(t, Counts{byExcludeList: len(tt.leaves)}, result.LeftOut)
 
 			var untouched []string
 			for path, content := range readTree(t, root) {
@@ -427,7 +474,7 @@ func TestANestedGitRepositoryIsNeverEntered(t *testing.T) {
 	result, err := add(t, root)
 	require.NoError(t, err)
 	assert.Empty(t, result.Added)
-	assert.Equal(t, LeftOut{asNestedGitRepos: 3}, result.LeftOut)
+	assert.Equal(t, Counts{asNestedGitRepos: 3}, result.LeftOut)
 
 	after := readTree(t, root)
 	assert.Equal(t, "package a\n", after["reference/foreign/a.go"])

@@ -62,6 +62,9 @@ var (
 	cssNotice      = expectedHeader("/*\n", " * ", " */\n")
 	htmlNotice     = expectedHeader("<!--\n", "  ", "-->\n")
 	templateNotice = expectedHeader("{{- /*\n", "  ", "*/ -}}\n")
+	batchNotice    = expectedHeader("", "@rem ", "")
+	nasmNotice     = expectedHeader("", "; ", "")
+	texNotice      = expectedHeader("", "% ", "")
 )
 
 func TestEveryLanguageGetsItsHeaderAndKeepsTheLinesThatMustStayFirst(t *testing.T) {
@@ -104,6 +107,67 @@ func TestEveryLanguageGetsItsHeaderAndKeepsTheLinesThatMustStayFirst(t *testing.
 		{"dockerfile with directives", "Containerfile", "# syntax=docker/dockerfile:1\n# escape=`\n", hashNotice, "FROM scratch\n"},
 		{"dockerfile named for a target", "Dockerfile.dev", "", hashNotice, "FROM scratch\n"},
 		{"dockerfile named with a prefix", "app.Containerfile", "", hashNotice, "FROM scratch\n"},
+		{"hcl", "terragrunt.hcl", "", hashNotice, "include {}\n"},
+		{"terraform", "main.tf", "", hashNotice, "/* Network. */\nresource \"a\" \"b\" {}\n"},
+		{"terraform variables", "prod.tfvars", "", hashNotice, "a = 1\n"},
+		{"scss", "a.scss", "", slashNotice, "// Colors.\n$a: red;\n"},
+		{"scss with a charset", "a.scss", "@charset \"utf-8\";\n", slashNotice, "$a: red;\n"},
+		{"less", "a.less", "", slashNotice, "@a: red;\n"},
+		{"powershell", "a.ps1", "", hashNotice, "Write-Output 1\n"},
+		{"powershell with a requires line and parameters", "a.ps1", "", hashNotice, "#requires -Version 5.1\n\nparam([int]$X)\n"},
+		{"powershell with help and parameters", "a.ps1", "", hashNotice, "<#\n.SYNOPSIS\nTool.\n#>\nparam([int]$X)\n"},
+		{"powershell with a shebang", "a.ps1", "#!/usr/bin/env pwsh\n", hashNotice, "#Requires -Version 7\nparam()\n"},
+		{"powershell module", "a.psm1", "", hashNotice, "function A {}\n"},
+		{"powershell manifest", "a.psd1", "", hashNotice, "@{}\n"},
+		{"makefile", "Makefile", "", hashNotice, ".POSIX:\nall:\n\ttrue\n"},
+		{"makefile for gnu make", "GNUmakefile", "", hashNotice, "all: ;\n"},
+		{"makefile with a shebang", "makefile", "#!/usr/bin/make -f\n", hashNotice, "all: ;\n"},
+		{"makefile that another one includes", "rules.mk", "", hashNotice, "all: ;\n"},
+		{"c", "a.c", "", cssNotice, "//go:build ignore\n\nint main(void) { return 0; }\n"},
+		{"c header", "a.h", "", cssNotice, "#pragma once\n"},
+		{"c++", "a.cpp", "", slashNotice, "int main() {}\n"},
+		{"c++ with the ending cc", "a.cc", "", slashNotice, "int main() {}\n"},
+		{"c++ with the ending cxx", "a.cxx", "", slashNotice, "int main() {}\n"},
+		{"c++ header", "a.hpp", "", slashNotice, "#pragma once\n"},
+		{"c++ header with the ending hh", "a.hh", "", slashNotice, "#pragma once\n"},
+		{"c++ header with the ending hxx", "a.hxx", "", slashNotice, "#pragma once\n"},
+		{"c sharp", "a.cs", "", slashNotice, "#nullable enable\nusing System;\n"},
+		{"windows resource script", "a.rc", "", cssNotice, "1 ICON \"a.ico\"\n"},
+		{"assembly for the gnu assembler", "a.S", "", cssNotice, "#include \"a.h\"\n.global main\n"},
+		{"assembly for nasm", "a.asm", "", nasmNotice, "[BITS 16]\n"},
+		{"graphql", "a.gql", "", hashNotice, "type Query { a: Int }\n"},
+		{"graphql with the long ending", "a.graphql", "", hashNotice, "type Query { a: Int }\n"},
+		{"openfga", "a.fga", "", hashNotice, "model\n  schema 1.1\n"},
+		{"batch", "a.bat", "", batchNotice, "@echo off\n"},
+		{"batch with the ending cmd", "a.cmd", "", batchNotice, "remove.exe a\n"},
+		{"xml", "a.xml", "", htmlNotice, "<a></a>\n"},
+		{"svg with an xml line and entities", "a.svg", "<?xml version=\"1.0\"?>\n", htmlNotice, "<!DOCTYPE svg [ <!ENTITY a \"b\"> ]>\n<svg></svg>\n"},
+		{"svg with a doctype", "a.svg", "<?xml version=\"1.0\"?>\n<!DOCTYPE svg PUBLIC \"a\" \"b\">\n", htmlNotice, "<svg></svg>\n"},
+		{"xml known by its first line", "setup.manifest", "<?xml version=\"1.0\"?>\n", htmlNotice, "<assembly></assembly>\n"},
+		{"xml named like a configuration file", "fonts.conf", "<?xml version=\"1.0\"?>\n", htmlNotice, "<fontconfig></fontconfig>\n"},
+		{"script for a gamepad", "a.pad", "", hashNotice, "wait 40\n"},
+		{"go module", "go.mod", "", slashNotice, "module example.com/a\n"},
+		{"go workspace", "go.work", "", slashNotice, "go 1.26\n"},
+		{"environment file", ".env", "", hashNotice, "A=1\n"},
+		{"environment file for a target", ".env.production", "", hashNotice, "A=1\n"},
+		{"environment file named with a prefix", ".example.env", "", hashNotice, "A=1\n"},
+		{"a script for ash named without an ending", "bin/init-k3s", "#!/bin/ash\n", hashNotice, "set -eu\n"},
+		{"a service of openrc named without an ending", "init/dns", "#!/sbin/openrc-run\n", hashNotice, "command=/bin/dns\n"},
+		{"direnv with a shebang", ".envrc", "#!/usr/bin/env bash\n", hashNotice, "export A=1\n"},
+		{"example of an environment file", ".envrc.example", "", hashNotice, "export A=1\n"},
+		{"backup of a source file", "server.ts.bak", "", slashNotice, "export {};\n"},
+		{"shell settings", ".bashrc", "", hashNotice, "alias a=b\n"},
+		{"shell settings in chezmoi", "dot_bashrc", "", hashNotice, "alias a=b\n"},
+		{"gitignore", ".gitignore", "", hashNotice, "out/\n"},
+		{"ignore list named for a dockerfile", "Dockerfile.dockerignore", "", hashNotice, "out/\n"},
+		{"ignore list of a tool", ".openapi-generator-ignore", "", hashNotice, "out/\n"},
+		{"gitattributes", ".gitattributes", "", hashNotice, "*.png binary\n"},
+		{"python requirements", "requirements-dev.txt", "", hashNotice, "pytest\n"},
+		{"hosts file", "etc_hosts", "", hashNotice, "127.0.0.1 localhost\n"},
+		{"settings of clang-format", ".clang-format", "", hashNotice, "---\nIndentWidth: 4\n"},
+		{"configuration file", "nginx.conf", "", hashNotice, "events {}\n"},
+		{"configuration file of quagga", "zebra.conf", "", hashNotice, "! Routes.\nhostname a\n"},
+		{"configuration file of openwrt", "config/network", "", hashNotice, "config interface 'loopback'\n\toption device 'lo'\n"},
 	}
 
 	for _, tt := range tests {
@@ -133,8 +197,8 @@ func TestEveryLanguageGetsItsHeaderAndKeepsTheLinesThatMustStayFirst(t *testing.
 func TestAFileWithoutACommentSyntaxHasNoLanguage(t *testing.T) {
 	for _, path := range []string{
 		"README.md", "SKILL.md", "a.json", "a.ndjson", "a.tsv", "a.csv", "a.ipynb",
-		"Cargo.lock", "uv.lock", "pnpm-lock.yaml", "go.mod", "go.sum", "main.go.tmpl", "_helpers.tpl",
-		"Dockerfile.dockerignore", ".gitignore", ".envrc.example", "LICENSE",
+		"Cargo.lock", "uv.lock", "pnpm-lock.yaml", ".terraform.lock.hcl", "go.sum", "main.go.tmpl", "_helpers.tpl",
+		"LICENSE", "notes.txt", "a.patch", "a.mdx", "a.inc", "network",
 	} {
 		_, ok := languageOf(path, []byte("---\nname: x\n---\n"))
 		assert.False(t, ok, path)
@@ -142,13 +206,45 @@ func TestAFileWithoutACommentSyntaxHasNoLanguage(t *testing.T) {
 }
 
 func TestTheByteOrderMarkStaysTheFirstBytes(t *testing.T) {
-	lang, _ := languageOf("a.css", nil)
-	content := []byte(byteOrderMark + "body {}\n")
+	tests := []struct{ path, first, notice, rest string }{
+		{"a.css", "", cssNotice, "body {}\n"},
+		{"a.ps1", "", hashNotice, "#requires -Version 5.1\nparam([int]$X)\n"},
+		{"a.cs", "", slashNotice, "using System;\n"},
+		{"a.manifest", "<?xml version=\"1.0\"?>\n", htmlNotice, "<assembly></assembly>\n"},
+	}
 
-	updated := insertHeader(lang, content, testHolder, testYear)
+	for _, tt := range tests {
+		content := []byte(byteOrderMark + tt.first + tt.rest)
+		lang, ok := languageOf(tt.path, content)
+		require.True(t, ok, tt.path)
 
-	assert.Equal(t, byteOrderMark+cssNotice+"\nbody {}\n", string(updated))
-	assert.True(t, carriesHeader(lang, updated))
+		expected := byteOrderMark + tt.notice + "\n" + tt.rest
+		if tt.first != "" {
+			expected = byteOrderMark + tt.first + "\n" + tt.notice + "\n" + tt.rest
+		}
+
+		updated := insertHeader(lang, content, testHolder, testYear)
+		assert.Equal(t, expected, string(updated))
+		assert.True(t, carriesHeader(lang, updated))
+	}
+}
+
+func TestATexFileGetsNoNewBlankLineBecauseABlankLineStartsAParagraph(t *testing.T) {
+	tests := map[string]string{
+		"\\hline\na & b \\\\\n":                         texNotice + "%\n\\hline\na & b \\\\\n",
+		"\nText.\n":                                     texNotice + "%\n\nText.\n",
+		"%!TEX root = main.tex\n\\section{A}\n":         "%!TEX root = main.tex\n%\n" + texNotice + "%\n\\section{A}\n",
+		"%&pdflatex\n% !TeX program = lualatex\nText\n": "%&pdflatex\n% !TeX program = lualatex\n%\n" + texNotice + "%\nText\n",
+	}
+
+	for content, expected := range tests {
+		lang, ok := languageOf("a.tex", []byte(content))
+		require.True(t, ok)
+
+		updated := insertHeader(lang, []byte(content), testHolder, testYear)
+		assert.Equal(t, expected, string(updated))
+		assert.True(t, carriesHeader(lang, updated))
+	}
 }
 
 func TestALastLineWithoutALineEndGetsOneBeforeTheHeader(t *testing.T) {
@@ -191,6 +287,18 @@ func TestAForeignHeaderCountsAsAHeader(t *testing.T) {
 		"a.sh":     "#!/bin/sh\n# Tool.\n\n# MIT License\nset -eu\n",
 		"a.proto":  "// Licensed under the Apache License, Version 2.0\nsyntax = \"proto3\";\n",
 		"d/a.toml": "# Copyright 2020 Someone\n",
+		"a.tf":     "/*\nCopyright 2020 Someone\n*/\n",
+		"a.scss":   "// Copyright 2020 Someone\n",
+		"a.ps1":    "#Requires -Version 7\n<#\nCopyright 2020 Someone\n#>\nparam()\n",
+		"a.h":      "// SPDX-License-Identifier: GPL-2.0\n",
+		"a.s":      "@ Copyright 2020 Someone\n",
+		"b.s":      "# Copyright 2020 Someone\n",
+		"a.asm":    "; Copyright 2020 Someone\n",
+		"a.bat":    "REM Copyright 2020 Someone\n@echo off\n",
+		"a.cmd":    ":: Copyright 2020 Someone\n@echo off\n",
+		"a.tex":    "% Copyright 2020 Someone\n",
+		"a.svg":    "<?xml version=\"1.0\"?>\n<!DOCTYPE svg>\n<!-- Copyright 2020 Someone -->\n",
+		"a.conf":   "! Copyright 2020 Someone\n",
 	}
 
 	for path, content := range tests {

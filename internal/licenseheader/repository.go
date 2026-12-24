@@ -44,6 +44,7 @@ type fileState int
 
 const (
 	leftOut fileState = iota
+	unknownLanguage
 	licensed
 	unlicensed
 	notUTF8
@@ -57,19 +58,21 @@ type sourceFile struct {
 	content []byte
 }
 
-type LeftOut map[string]int
+type Counts map[string]int
 
 type AddResult struct {
-	Licensed int
-	Added    []string
-	LeftOut  LeftOut
-	License  string
+	Licensed        int
+	Added           []string
+	LeftOut         Counts
+	UnknownLanguage Counts
+	License         string
 }
 
 type LintResult struct {
-	Checked  int
-	Problems []string
-	LeftOut  LeftOut
+	Checked         int
+	Problems        []string
+	LeftOut         Counts
+	UnknownLanguage Counts
 }
 
 type repository struct {
@@ -85,17 +88,17 @@ func defaultSkippedDirs() []string {
 	return []string{"vendor", "node_modules", "target", "testdata", templatesDir}
 }
 
-func (l LeftOut) String() string {
-	if len(l) == 0 {
-		return "left out: nothing"
+func (c Counts) String() string {
+	if len(c) == 0 {
+		return "nothing"
 	}
 
 	var parts []string
-	for _, reason := range slices.Sorted(maps.Keys(l)) {
-		parts = append(parts, fmt.Sprintf("%s %d", reason, l[reason]))
+	for _, name := range slices.Sorted(maps.Keys(c)) {
+		parts = append(parts, fmt.Sprintf("%s %d", name, c[name]))
 	}
 
-	return "left out: " + strings.Join(parts, ", ")
+	return strings.Join(parts, ", ")
 }
 
 func AddToRepository(ctx context.Context, root, holder string, exclude []string, year int) (AddResult, error) {
@@ -121,7 +124,7 @@ func AddToRepository(ctx context.Context, root, holder string, exclude []string,
 		}
 	}
 
-	result := AddResult{LeftOut: repo.leftOut(), License: "kept"}
+	result := AddResult{LeftOut: repo.count(leftOut), UnknownLanguage: repo.count(unknownLanguage), License: "kept"}
 
 	for _, file := range repo.files {
 		if file.state == licensed {
@@ -154,22 +157,22 @@ func LintRepository(ctx context.Context, root string, exclude []string) (LintRes
 		return LintResult{}, err
 	}
 
-	result := LintResult{Checked: 1, LeftOut: repo.leftOut()}
+	result := LintResult{Checked: 1, LeftOut: repo.count(leftOut), UnknownLanguage: repo.count(unknownLanguage)}
 	if problem := repo.license.problem(); problem != "" {
 		result.Problems = append(result.Problems, problem)
 	}
 
 	for _, file := range repo.files {
-		if file.state != leftOut {
-			result.Checked++
-		}
-
 		switch file.state {
 		case unlicensed:
+			result.Checked++
 			result.Problems = append(result.Problems, repo.license.missingHeaderProblem(file.path))
 		case notUTF8:
+			result.Checked++
 			result.Problems = append(result.Problems, notUTF8Problem(file.path))
-		case leftOut, licensed:
+		case licensed:
+			result.Checked++
+		case leftOut, unknownLanguage:
 		}
 	}
 
@@ -199,12 +202,12 @@ func readRepository(ctx context.Context, root string, exclude []string) (reposit
 	}
 
 	for _, path := range repo.paths {
-		file, isSource, err := repo.readSourceFile(path, excluded)
+		file, isRegular, err := repo.readSourceFile(path, excluded)
 		if err != nil {
 			return repo, err
 		}
 
-		if isSource {
+		if isRegular && path != licenseName {
 			repo.files = append(repo.files, file)
 		}
 	}
@@ -302,10 +305,7 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 		return file, false, fmt.Errorf("reading %s: %w", path, err)
 	}
 
-	lang, isSource := languageOf(path, content)
-	if !isSource {
-		return file, false, nil
-	}
+	lang, isKnown := languageOf(path, content)
 
 	inChart := lang.goTemplates && r.isChartTemplate(path)
 	if inChart {
@@ -318,8 +318,20 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 	if file.reason == "" {
 		file.state, file.reason = stateOf(path, lang, content)
 	}
+	if file.state != leftOut && !isKnown {
+		file.state, file.reason = unknownLanguage, endingOf(path)
+	}
 
 	return file, true, nil
+}
+
+func endingOf(file string) string {
+	name := path.Base(file)
+	if extension := extensionOf(name); extension != "" && !lockFileName.MatchString(name) {
+		return extension
+	}
+
+	return name
 }
 
 func (r repository) isChartTemplate(file string) bool {
@@ -371,11 +383,11 @@ func stateOf(path string, lang language, content []byte) (fileState, string) {
 	}
 }
 
-func (r repository) leftOut() LeftOut {
-	counts := make(LeftOut)
+func (r repository) count(state fileState) Counts {
+	counts := make(Counts)
 
 	for _, file := range r.files {
-		if file.state == leftOut {
+		if file.state == state {
 			counts[file.reason]++
 		}
 	}

@@ -40,8 +40,8 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 	}
 	fmt.Fprintf(
 		os.Stderr,
-		"license-header: %d file(s) had a header, %d header(s) added, LICENSE %s, %s\n",
-		result.Licensed, len(result.Added), result.License, result.LeftOut,
+		"license-header: %d file(s) had a header, %d header(s) added, LICENSE %s, left out: %s, unknown language: %s\n",
+		result.Licensed, len(result.Added), result.License, result.LeftOut, result.UnknownLanguage,
 	)
 
 	return engineframework.One(engineframework.CreateArtifact(

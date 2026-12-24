@@ -224,7 +224,9 @@ func insertHeader(lang language, content []byte, holder string, year int) []byte
 	text := withoutByteOrderMark(content)
 	first := text[:lang.lengthThatStaysFirst(text)]
 	rest := text[len(first):]
-	rest = rest[len(leadingBlankLines.Find(rest)):]
+	if lang.blankLine == "" {
+		rest = rest[len(leadingBlankLines.Find(rest)):]
+	}
 
 	var updated bytes.Buffer
 
@@ -235,13 +237,13 @@ func insertHeader(lang language, content []byte, holder string, year int) []byte
 		updated.WriteString(lineEnd)
 	}
 	if len(first) > 0 {
-		updated.WriteString(lineEnd)
+		updated.WriteString(lang.blankLine + lineEnd)
 	}
 
 	updated.WriteString(renderHeader(lang.headerFor(text), holder, year, lineEnd))
 
 	if len(rest) > 0 {
-		updated.WriteString(lineEnd)
+		updated.WriteString(lang.blankLine + lineEnd)
 	}
 	updated.Write(rest)
 

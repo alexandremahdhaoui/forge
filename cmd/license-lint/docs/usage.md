@@ -52,8 +52,8 @@ license-lint and license-header share one implementation, so both engines agree 
 
 ## How do I see what the stage leaves out?
 
-license-lint prints one line with a count for each reason:
+license-lint prints one line with a count for each reason and for each ending of an unknown language:
 
 ```
-license-lint: 435 check(s), 0 failed, left out: exclude list 9, generated files 180, testdata 30
+license-lint: 435 check(s), 0 failed, left out: exclude list 9, generated files 180, testdata 30, unknown language: .json 4, .md 98
 ```

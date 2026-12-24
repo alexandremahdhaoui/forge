@@ -38,16 +38,24 @@ type language struct {
 	header        headerStyle
 	staysFirst    *regexp.Regexp
 	goTemplates   bool
+	blankLine     string
 }
 
-const shebangLine = `#![^\[\n][^\n]*(?:\n|\z)`
+const (
+	shebangLine    = `#![^\[\n][^\n]*(?:\n|\z)`
+	xmlDeclaration = `<\?xml[^>]*\?>`
+)
 
 var (
 	cBlock       = delimiters{open: "/*", close: "*/"}
+	xmlBlock     = delimiters{open: "<!--", close: "-->"}
 	slashHeader  = headerStyle{prefix: "// "}
 	hashHeader   = headerStyle{prefix: "# "}
 	dashHeader   = headerStyle{prefix: "-- "}
+	cBlockHeader = headerStyle{open: "/*", prefix: " * ", close: " */"}
+	xmlHeader    = headerStyle{open: "<!--", prefix: "  ", close: "-->"}
 	shebangFirst = regexp.MustCompile(`\A` + shebangLine)
+	charsetFirst = regexp.MustCompile(`\A@charset "[^"\n]*";[ \t]*(?:\r?\n|\z)?`)
 )
 
 var (
@@ -91,14 +99,32 @@ var (
 	}
 	cssLanguage = language{
 		blockComments: []delimiters{cBlock},
-		header:        headerStyle{open: "/*", prefix: " * ", close: " */"},
-		staysFirst:    regexp.MustCompile(`\A@charset "[^"\n]*";[ \t]*(?:\r?\n|\z)?`),
+		header:        cBlockHeader,
+		staysFirst:    charsetFirst,
+	}
+	scssLanguage = language{
+		lineComments:  []string{"//"},
+		blockComments: []delimiters{cBlock},
+		header:        slashHeader,
+		staysFirst:    charsetFirst,
+	}
+	cLanguage = language{
+		lineComments:  []string{"//"},
+		blockComments: []delimiters{cBlock},
+		header:        cBlockHeader,
 	}
 	htmlLanguage = language{
-		blockComments: []delimiters{{open: "<!--", close: "-->"}},
-		header:        headerStyle{open: "<!--", prefix: "  ", close: "-->"},
+		blockComments: []delimiters{xmlBlock},
+		header:        xmlHeader,
 		staysFirst: regexp.MustCompile(
 			`(?i)\A\s*(?:<\?xml[^>]*\?>\s*<!doctype[^>]*>|<\?xml[^>]*\?>|<!doctype[^>]*>)[ \t]*(?:\r?\n)?`,
+		),
+	}
+	xmlLanguage = language{
+		blockComments: []delimiters{xmlBlock},
+		header:        xmlHeader,
+		staysFirst: regexp.MustCompile(
+			`\A(?:(?:` + xmlDeclaration + `\s*)?<!DOCTYPE[^>\[]*>|` + xmlDeclaration + `)[ \t]*(?:\r?\n)?`,
 		),
 	}
 	yamlLanguage = language{
@@ -108,14 +134,49 @@ var (
 		staysFirst:    regexp.MustCompile(`\A#cloud-config\b[^\n]*(?:\n|\z)`),
 		goTemplates:   true,
 	}
-	tomlLanguage = language{
-		lineComments: []string{"#"},
-		header:       hashHeader,
-	}
 	dockerfileLanguage = language{
 		lineComments: []string{"#"},
 		header:       hashHeader,
 		staysFirst:   regexp.MustCompile(`(?i)\A(?:#[ \t]*(?:syntax|escape|check)[ \t]*=[^\n]*(?:\n|\z))+`),
+	}
+	hclLanguage = language{
+		lineComments:  []string{"#", "//"},
+		blockComments: []delimiters{cBlock},
+		header:        hashHeader,
+	}
+	hashLanguage = language{
+		lineComments: []string{"#"},
+		header:       hashHeader,
+		staysFirst:   shebangFirst,
+	}
+	powershellLanguage = language{
+		lineComments:  []string{"#"},
+		blockComments: []delimiters{{open: "<#", close: "#>"}},
+		header:        hashHeader,
+		staysFirst:    shebangFirst,
+	}
+	batchLanguage = language{
+		lineComments: []string{"@rem", "@REM", "rem ", "REM ", "::"},
+		header:       headerStyle{prefix: "@rem "},
+	}
+	assemblyLanguage = language{
+		lineComments:  []string{"//", "#", "@", ";"},
+		blockComments: []delimiters{cBlock},
+		header:        cBlockHeader,
+	}
+	nasmLanguage = language{
+		lineComments: []string{";"},
+		header:       headerStyle{prefix: "; "},
+	}
+	texLanguage = language{
+		lineComments: []string{"%"},
+		header:       headerStyle{prefix: "% "},
+		staysFirst:   regexp.MustCompile(`(?i)\A(?:%(?:&|[ \t]*!TEX)[^\n]*(?:\n|\z))+`),
+		blankLine:    "%",
+	}
+	confLanguage = language{
+		lineComments: []string{"#", "!"},
+		header:       hashHeader,
 	}
 )
 
@@ -145,16 +206,64 @@ var languageByExtension = map[string]language{
 	".htm":           htmlLanguage,
 	".yaml":          yamlLanguage,
 	".yml":           yamlLanguage,
-	".toml":          tomlLanguage,
+	".toml":          hashLanguage,
 	".dockerfile":    dockerfileLanguage,
 	".containerfile": dockerfileLanguage,
+	".hcl":           hclLanguage,
+	".tf":            hclLanguage,
+	".tfvars":        hclLanguage,
+	".scss":          scssLanguage,
+	".less":          scssLanguage,
+	".ps1":           powershellLanguage,
+	".psm1":          powershellLanguage,
+	".psd1":          powershellLanguage,
+	".mk":            hashLanguage,
+	".c":             cLanguage,
+	".h":             cLanguage,
+	".rc":            cLanguage,
+	".s":             assemblyLanguage,
+	".cc":            slashLanguage,
+	".cpp":           slashLanguage,
+	".cxx":           slashLanguage,
+	".hh":            slashLanguage,
+	".hpp":           slashLanguage,
+	".hxx":           slashLanguage,
+	".cs":            slashLanguage,
+	".asm":           nasmLanguage,
+	".gql":           hashLanguage,
+	".graphql":       hashLanguage,
+	".fga":           hashLanguage,
+	".tex":           texLanguage,
+	".bib":           texLanguage,
+	".bat":           batchLanguage,
+	".cmd":           batchLanguage,
+	".xml":           xmlLanguage,
+	".svg":           xmlLanguage,
+	".pad":           hashLanguage,
+}
+
+var languageByName = []struct {
+	name *regexp.Regexp
+	lang language
+}{
+	{regexp.MustCompile(`^go\.(?:mod|work)$`), slashLanguage},
+	{regexp.MustCompile(`^(?:GNUmakefile|[Mm]akefile)$`), hashLanguage},
+	{regexp.MustCompile(`^\.env(?:rc|\..+)?$|\.env$|^\.(?:bashrc|bash_profile|profile|zshrc|zshenv)$`), shellLanguage},
+	{regexp.MustCompile(`\.[a-z-]*ignore$|^\.gitattributes$`), hashLanguage},
+	{regexp.MustCompile(`^requirements?(?:[-_.].*)?\.txt$|^(?:etc_)?hosts$`), hashLanguage},
+	{regexp.MustCompile(`^\.clang-(?:format|tidy)$`), yamlLanguage},
+	{regexp.MustCompile(`\.conf$`), confLanguage},
 }
 
 var (
 	dockerfileName      = regexp.MustCompile(`^(?:Dockerfile|Containerfile)(?:\.[^.]+)?$`)
 	besideADockerfile   = regexp.MustCompile(`\.(?:dockerignore|containerignore|md)$`)
-	lockFileName        = regexp.MustCompile(`[.-]lock\.(?:ya?ml|toml)$`)
-	shellInterpreter    = regexp.MustCompile(`\A#![^\n]*\b(?:ba|z|da|k)?sh\b`)
+	lockFileName        = regexp.MustCompile(`[.-]lock\.(?:ya?ml|toml|hcl)$`)
+	copyOfAFile         = regexp.MustCompile(`(?:\.(?:example|sample|bak))+$`)
+	chezmoiDot          = regexp.MustCompile(`^dot_`)
+	startsAsXML         = regexp.MustCompile(`\A` + xmlDeclaration)
+	openWrtConfig       = regexp.MustCompile(`\A(?:[ \t\r]*(?:#[^\n]*)?\n)*config [\w-]+(?:[ \t]+['"]?[\w-]+['"]?)?[ \t\r]*\n[ \t]+(?:option|list) `)
+	shellInterpreter    = regexp.MustCompile(`\A#![^\n]*\b(?:(?:ba|z|da|k|a)?sh|openrc-run)\b`)
 	pythonInterpreter   = regexp.MustCompile(`\A#![^\n]*\bpython`)
 	scriptInterpreter   = regexp.MustCompile(`\A#![^\n]*\b(?:node|deno|bun|tsx)\b`)
 	luaInterpreter      = regexp.MustCompile(`\A#![^\n]*\blua`)
@@ -163,7 +272,7 @@ var (
 )
 
 func languageOf(path string, content []byte) (language, bool) {
-	name := filepath.Base(path)
+	name := chezmoiDot.ReplaceAllString(copyOfAFile.ReplaceAllString(filepath.Base(path), ""), ".")
 	if lockFileName.MatchString(name) {
 		return language{}, false
 	}
@@ -172,17 +281,36 @@ func languageOf(path string, content []byte) (language, bool) {
 		return dockerfileLanguage, true
 	}
 
-	extension := strings.ToLower(filepath.Ext(strings.TrimPrefix(name, ".")))
-	if extension != "" {
-		found, ok := languageByExtension[extension]
-		return found, ok
+	extension := extensionOf(name)
+	if found, ok := languageByExtension[extension]; ok {
+		return found, true
 	}
 
-	return languageOfInterpreter(content)
+	if startsAsXML.Match(withoutByteOrderMark(content)) {
+		return xmlLanguage, true
+	}
+
+	for _, known := range languageByName {
+		if known.name.MatchString(name) {
+			return known.lang, true
+		}
+	}
+
+	if extension != "" {
+		return language{}, false
+	}
+
+	return languageOfContent(content)
 }
 
-func languageOfInterpreter(content []byte) (language, bool) {
+func extensionOf(name string) string {
+	return strings.ToLower(filepath.Ext(strings.TrimPrefix(name, ".")))
+}
+
+func languageOfContent(content []byte) (language, bool) {
 	switch {
+	case openWrtConfig.Match(content):
+		return hashLanguage, true
 	case shellInterpreter.Match(content):
 		return shellLanguage, true
 	case pythonInterpreter.Match(content):
