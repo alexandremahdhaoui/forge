@@ -1207,6 +1207,8 @@ To validate your `forge.yaml`:
 forge config validate
 ```
 
+The command checks each `spec` against the OpenAPI document of its engine and names the file, the line and the column of a mistake. An engine without a document gets a warning, and only its own tool `config-validate` checks its `spec`.
+
 ## Migration from .project.yaml
 
 If migrating from `.project.yaml`:

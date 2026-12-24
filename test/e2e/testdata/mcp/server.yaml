@@ -19,6 +19,12 @@ testCases:
     steps:
       - {mode: mcp, tool: config-validate, expected: {text: {contains: ["Configuration is valid"]}}}
 
+  - name: "the server returns the documents of engines"
+    setup:
+      - {command: write-forge-yaml, input: {name: small, artifactStorePath: .forge/artifact-store.yaml}}
+    steps:
+      - {mode: mcp, tool: documents, input: {addresses: ["forge://go-build", "alias://nope"]}, expected: {text: {contains: ["2 address(es)"]}}}
+
   - name: "the server builds an entry and refuses an unknown one"
     setup:
       - &project

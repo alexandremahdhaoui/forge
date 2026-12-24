@@ -1,0 +1,212 @@
+// Copyright 2026 Alexandre Mahdhaoui
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package enginedocumentadapter
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"sigs.k8s.io/yaml"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
+	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
+	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+)
+
+var ErrNoDocument = errors.New("the engine has no OpenAPI document")
+
+func Read(ctx context.Context, address, forgeVersion string) (string, error) {
+	engine, err := engineresolver.Locate(address, forgeVersion)
+	if err != nil {
+		return "", err
+	}
+
+	document, err := documentOf(ctx, engine)
+	if err != nil {
+		return "", fmt.Errorf("reading the document of the engine %s: %w", address, err)
+	}
+
+	return document, nil
+}
+
+func documentOf(ctx context.Context, engine engineresolver.Engine) (string, error) {
+	if engine.Directory != "" {
+		return documentInDirectory(engine.Directory)
+	}
+
+	file, cached := cacheFileOf(engine.Release)
+	if cached {
+		if document, err := os.ReadFile(file); err == nil {
+			return string(document), nil
+		}
+	}
+
+	document, err := askEngine(ctx, engine)
+	if err != nil {
+		return "", err
+	}
+
+	if cached {
+		if err := writeWhole(file, document); err != nil {
+			log.Printf("forge keeps no copy of the document of %s: %v", engine.Release, err)
+		}
+	}
+
+	return document, nil
+}
+
+func documentInDirectory(dir string) (string, error) {
+	allowed, err := allowlist.Directory(dir)
+	if err != nil {
+		return "", err
+	}
+
+	content, err := os.ReadFile(filepath.Join(allowed.Path(), "forge-dev.yaml"))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("%w, because %s holds no forge-dev.yaml", ErrNoDocument, dir)
+	}
+
+	if err != nil {
+		return "", err
+	}
+
+	var cell struct {
+		OpenAPI struct {
+			SpecPath string `json:"specPath"`
+		} `json:"openapi"`
+	}
+
+	if err := yaml.Unmarshal(content, &cell); err != nil {
+		return "", fmt.Errorf("reading forge-dev.yaml in %s: %w", dir, err)
+	}
+
+	if cell.OpenAPI.SpecPath == "" {
+		return "", fmt.Errorf("%w, because forge-dev.yaml in %s names no openapi.specPath", ErrNoDocument, dir)
+	}
+
+	document, err := os.ReadFile(filepath.Join(allowed.Path(), cell.OpenAPI.SpecPath))
+
+	return string(document), err
+}
+
+func askEngine(ctx context.Context, engine engineresolver.Engine) (string, error) {
+	dir, leave, err := directoryToStartIn(engine)
+	if err != nil {
+		return "", err
+	}
+	defer leave()
+
+	invocation, err := engine.Start()
+	if err != nil {
+		return "", err
+	}
+
+	cmd := cmdutil.CommandThatEndsWith(ctx, invocation.Command, append(slices.Clone(invocation.Args), "--mcp")...)
+	cmd.Dir = dir
+	cmd.Stderr = os.Stderr
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "forge", Version: "v1"}, nil)
+
+	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
+	if err != nil {
+		return "", fmt.Errorf("starting the engine: %w", err)
+	}
+	defer func() { _ = session.Close() }()
+
+	tools, err := session.ListTools(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("asking for the tools: %w", err)
+	}
+
+	if !slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return tool.Name == mcptypes.OpenAPITool }) {
+		return "", fmt.Errorf("%w, because this version has no tool %s", ErrNoDocument, mcptypes.OpenAPITool)
+	}
+
+	answer, err := session.CallTool(ctx, &mcp.CallToolParams{Name: mcptypes.OpenAPITool, Arguments: map[string]any{}})
+	if err != nil {
+		return "", fmt.Errorf("calling the tool %s: %w", mcptypes.OpenAPITool, err)
+	}
+
+	return documentIn(answer)
+}
+
+func directoryToStartIn(engine engineresolver.Engine) (string, func(), error) {
+	if engine.ThroughFactory {
+		current, err := allowlist.Directory(".")
+
+		return current.Path(), func() {}, err
+	}
+
+	empty, err := os.MkdirTemp("", "forge-document-")
+	if err != nil {
+		return "", nil, fmt.Errorf("creating an empty directory for the engine: %w", err)
+	}
+
+	return empty, func() { _ = os.RemoveAll(empty) }, nil
+}
+
+func documentIn(answer *mcp.CallToolResult) (string, error) {
+	content, err := json.Marshal(answer.StructuredContent)
+	if err != nil {
+		return "", fmt.Errorf("reading the answer of the tool %s: %w", mcptypes.OpenAPITool, err)
+	}
+
+	var output mcptypes.OpenAPIOutput
+	if err := json.Unmarshal(content, &output); err != nil {
+		return "", fmt.Errorf("reading the answer of the tool %s: %w", mcptypes.OpenAPITool, err)
+	}
+
+	if answer.IsError || output.Document == "" {
+		return "", fmt.Errorf("the tool %s returned no document", mcptypes.OpenAPITool)
+	}
+
+	return output.Document, nil
+}
+
+func cacheFileOf(release string) (string, bool) {
+	dir, err := os.UserCacheDir()
+	if err != nil || release == "" {
+		return "", false
+	}
+
+	return filepath.Join(dir, "forge", "documents", filepath.FromSlash(release)+".yaml"), true
+}
+
+func writeWhole(file, text string) error {
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+
+	part, err := os.CreateTemp(filepath.Dir(file), ".part-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(part.Name()) }()
+
+	_, err = part.WriteString(text)
+	if err := errors.Join(err, part.Close()); err != nil {
+		return err
+	}
+
+	return os.Rename(part.Name(), file)
+}

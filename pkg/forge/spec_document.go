@@ -15,6 +15,8 @@
 package forge
 
 import (
+	"fmt"
+	"os"
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/api"
@@ -38,7 +40,16 @@ var document = sync.OnceValue(func() *documenttypes.Document {
 	return documentcontroller.ReadDocument("forge.v1.yaml", api.Forge)
 })
 
-func refuseText(path, text string) error {
+func RefuseSettings(path string, documents documentcontroller.Documents) error {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	return refuseText(path, string(content), documents)
+}
+
+func refuseText(path, text string, documents documentcontroller.Documents) error {
 	return documentcontroller.RefuseFile(
-		documenttypes.Source{Path: path, Text: text, Document: document(), Schema: "Spec"}, repairsOfRemovedKeys)
+		documenttypes.Source{Path: path, Text: text, Document: document(), Schema: "Spec"}, repairsOfRemovedKeys, documents)
 }

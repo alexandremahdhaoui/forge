@@ -157,32 +157,25 @@ func registry() Registry {
 	return current
 }
 
-// resolveRegistered answers the invocation for a registry target. A path
-// is built from source in place and run as a binary, so the engine keeps
-// the caller's working directory; a forge:// target resolves like any
-// other URI, except that it may not itself be a short name, which would
-// be a registry naming the registry.
-func resolveRegistered(alias, target, dir, forgeVersion string) (Invocation, error) {
+func locateRegistered(alias, target, dir, forgeVersion string) (Engine, error) {
 	if forge.IsEnginePath(target) {
 		pkgDir := target
 		if !filepath.IsAbs(pkgDir) {
 			pkgDir = filepath.Join(dir, pkgDir)
 		}
 
-		bin, err := forgepath.BuildEngineFromSource(pkgDir, alias)
-		if err != nil {
-			return Invocation{}, fmt.Errorf("engine %s registered at %s: %w", alias, target, err)
-		}
-
-		return Invocation{Command: bin}, nil
+		return Engine{
+			Engine: forgepath.EngineInDirectory(pkgDir, alias),
+			action: fmt.Sprintf("engine %s registered at %s", alias, target),
+		}, nil
 	}
 
 	bare, _, _ := cutVersion(target)
 	if !forgepath.IsExternalModule(bare) {
-		return Invocation{}, fmt.Errorf("engine %s is registered as %s, which is another short name; a registry entry names a module path or a source directory", alias, target)
+		return Engine{}, fmt.Errorf("engine %s is registered as %s, which is another short name; a registry entry names a module path or a source directory", alias, target)
 	}
 
-	return ResolveForgeURI(target, forgeVersion)
+	return Locate(target, forgeVersion)
 }
 
 func cutVersion(uri string) (bare, version string, found bool) {

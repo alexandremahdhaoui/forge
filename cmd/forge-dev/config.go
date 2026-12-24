@@ -195,7 +195,7 @@ func ReadConfig(dir string) (*Config, error) {
 	}
 
 	file := documenttypes.Source{Path: configPath, Text: string(data), Document: documentOfConfig(), Schema: "Config"}
-	if err := documentcontroller.RefuseFile(file, repairsOfRemovedKeys); err != nil {
+	if err := documentcontroller.RefuseFile(file, repairsOfRemovedKeys, nil); err != nil {
 		return nil, err
 	}
 

@@ -19,7 +19,6 @@ package forgepath
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -148,73 +147,21 @@ func TestLocalCheckoutIsTheOneOwnerOfRunLocal(t *testing.T) {
 	}
 }
 
-// TestBuildGoRunCommand_Success tests successful command building
-func TestBuildGoRunCommand_Success(t *testing.T) {
+func TestOnlyACompleteVersionNamesARelease(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name        string
-		packageName string
-	}{
-		{
-			name:        "testenv-kind",
-			packageName: "testenv-kind",
-		},
-		{
-			name:        "go-build",
-			packageName: "go-build",
-		},
-		{
-			name:        "testenv",
-			packageName: "testenv",
-		},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := BuildGoRunCommand(tt.packageName, "v0.9.0")
-			if err != nil {
-				t.Fatalf("BuildGoRunCommand(%q) error = %v, want nil", tt.packageName, err)
-			}
-
-			// Verify we got a command with at least 2 parts: ["run", "<path>"]
-			if len(got) < 2 {
-				t.Fatalf("BuildGoRunCommand(%q) length = %d, want at least 2", tt.packageName, len(got))
-			}
-
-			// Find the "run" argument (could be at index 0 or after -C flag)
-			runIndex := -1
-			for i, arg := range got {
-				if arg == "run" {
-					runIndex = i
-					break
-				}
-			}
-
-			if runIndex == -1 {
-				t.Errorf("BuildGoRunCommand(%q) = %v, want 'run' argument", tt.packageName, got)
-			}
-
-			// The path after "run" should contain the package name
-			if runIndex >= 0 && runIndex+1 < len(got) {
-				if !strings.Contains(got[runIndex+1], tt.packageName) {
-					t.Errorf("BuildGoRunCommand(%q) path = %q, should contain %q", tt.packageName, got[runIndex+1], tt.packageName)
-				}
-			}
-		})
-	}
-}
-
-// TestBuildGoRunCommand_EmptyPackageName tests error handling for empty package name
-func TestBuildGoRunCommand_EmptyPackageName(t *testing.T) {
-	t.Parallel()
-
-	_, err := BuildGoRunCommand("", "v0.9.0")
-	if err == nil {
-		t.Error("BuildGoRunCommand(\"\") error = nil, want error")
+	for version, isRelease := range map[string]bool{
+		"v0.54.0":                              true,
+		"v0.0.0-20260917090238-38080aa3993a":   true,
+		"v0.50.11-0.20260917090238-38080aa399": true,
+		"v0.54":                                false,
+		"latest":                               false,
+		"main":                                 false,
+		"":                                     false,
+	} {
+		if got := ReleasedEngine("example.com/x/cmd/y", version).Release != ""; got != isRelease {
+			t.Errorf("ReleasedEngine at %q names a release: %v, want %v", version, got, isRelease)
+		}
 	}
 }
 

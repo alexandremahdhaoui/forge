@@ -19,6 +19,8 @@ package main
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -266,6 +268,53 @@ func TestExtractEngineURIs_Deduplication(t *testing.T) {
 			t.Errorf("Expected URI %q not found in refs", expectedURI)
 		}
 	}
+}
+
+func TestEveryDifferentSpecOfOneEngineIsChecked(t *testing.T) {
+	refs := extractEngineURIs(forge.Spec{
+		Build: forge.Build{
+			{Name: "a", Src: ".", Engine: "forge://generic-builder", Spec: map[string]any{"command": "a"}},
+			{Name: "b", Src: ".", Engine: "forge://generic-builder", Spec: map[string]any{"command": "b"}},
+			{Name: "same as b", Src: ".", Engine: "forge://generic-builder", Spec: map[string]any{"command": "b"}},
+		},
+		Test: []forge.TestSpec{
+			{Name: "unit", Runner: "forge://go-test", Spec: map[string]any{"tags": "unit"}},
+			{Name: "e2e", Runner: "forge://go-test", Spec: map[string]any{"tag": "e2e"}},
+		},
+	})
+
+	require.Equal(t, []string{"a", "b", "unit", "e2e"}, namesOf(refs))
+}
+
+func TestEveryEngineBelowAnAliasIsCheckedWithTheSpecThatItGetsLater(t *testing.T) {
+	ofEntry, ofItem := map[string]any{"command": "entry"}, map[string]any{"command": "item"}
+	refs := extractEngineURIs(forge.Spec{
+		Build: forge.Build{{Name: "a", Engine: "alias://two", Spec: ofEntry}},
+		Test:  []forge.TestSpec{{Name: "e2e", Runner: "forge://go-test", Testenv: "alias://cluster"}},
+		Engines: []forge.EngineConfig{
+			{Alias: "two", Type: forge.BuilderEngineConfigType, Builder: []forge.BuilderEngineSpec{
+				{Engine: "forge://generic-builder", Spec: ofItem}, {Engine: "forge://generic-builder"},
+			}},
+			{Alias: "cluster", Type: forge.TestenvEngineConfigType, Testenv: []forge.TestenvEngineSpec{
+				{Engine: "forge://testenv-kind"}, {Engine: "forge://testenv-lcr", Spec: ofItem},
+			}},
+		},
+	})
+
+	require.Equal(t, []string{"a", "a", "e2e", "e2e", "cluster[0]", "cluster[1]"}, namesOf(refs))
+	require.Equal(t, ofItem, refs[0].Spec)
+	require.Equal(t, ofEntry, refs[1].Spec)
+	require.Equal(t, "forge://testenv-lcr", refs[5].URI)
+	require.Equal(t, ofItem, refs[5].Spec)
+}
+
+func namesOf(refs []engineReference) []string {
+	names := make([]string, len(refs))
+	for i, ref := range refs {
+		names[i] = ref.SpecName
+	}
+
+	return names
 }
 
 func TestExtractEngineURIs_EmptySpec(t *testing.T) {

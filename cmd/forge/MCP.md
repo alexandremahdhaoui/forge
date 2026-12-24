@@ -513,6 +513,8 @@ Returns a `TestAllResult` with lightweight summaries for both artifacts and test
 
 Validate forge.yaml configuration file.
 
+forge first checks each `spec` against the OpenAPI document of its engine. A mistake names the file, the line and the column. A file without such a mistake goes to the tool `config-validate` of each engine. forge asks an engine once for each different `spec`, and also asks the engines below an alias.
+
 **Input Schema:**
 ```json
 {
@@ -529,6 +531,36 @@ Or on error:
 ```text
 Configuration validation failed: <error details>
 ```
+
+---
+
+### `documents`
+
+Return the OpenAPI document of each engine address. The schema `Spec` of a document describes the keys below `spec` in `forge.yaml`.
+
+**Input Schema:**
+```json
+{
+  "addresses": ["forge://go-build", "alias://setup"],
+  "cwd": "string (optional)"
+}
+```
+
+**Output:**
+```json
+{
+  "documents": [
+    {"address": "forge://go-build", "document": "openapi: 3.0.3\n..."},
+    {"address": "alias://setup", "refusal": "engine alias not found: setup (check forge.yaml engines section)"}
+  ]
+}
+```
+
+- forge finds an engine with the same rules as `forge build`, and the allow list decides before forge reads or starts an engine.
+- An engine in a directory does not start. forge reads the file that `openapi.specPath` names in its `forge-dev.yaml`.
+- A released engine starts once and answers through its tool `openapi`. forge keeps the document in `~/.cache/forge/documents` by package and version.
+- An alias with several builders has no single document and gets a refusal.
+- In a denied repository the tool returns an error and starts no engine.
 
 ---
 

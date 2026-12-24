@@ -156,56 +156,6 @@ func IsForgeRepo(dir string) bool {
 	return true
 }
 
-// BuildGoRunCommand constructs the command arguments for executing a forge MCP server
-// via `go run`. The returned slice is suitable for use with exec.Command("go", args...).
-//
-// Run-local mode (RunLocal, LocalCheckout) decides where the source comes
-// from; this function only shapes the argv.
-//
-// Behavior:
-//   - If run-local mode is on:
-//     → Use `go run {basedir}/cmd/{packageName}` (absolute path preserves caller's CWD)
-//   - Otherwise:
-//     → Use `go run github.com/alexandremahdhaoui/forge/cmd/{packageName}@{forgeVersion}`
-//
-// Using @version syntax ensures go run uses forge's own dependencies from its go.mod/go.sum,
-// not the consuming project's dependencies. This prevents dependency conflicts when forge
-// is used as a library in other projects.
-//
-// Example usage:
-//
-//	args, err := BuildGoRunCommand("testenv-kind", "v0.9.0")
-//	// Returns: ["run", "github.com/alexandremahdhaoui/forge/cmd/testenv-kind@v0.9.0"]
-//	cmd := exec.Command("go", args...)
-func BuildGoRunCommand(packageName, forgeVersion string) ([]string, error) {
-	if packageName == "" {
-		return nil, fmt.Errorf("package name cannot be empty")
-	}
-
-	if RunLocal() {
-		baseDir, err := LocalCheckout()
-		if err != nil {
-			return nil, err
-		}
-
-		// When the CWD is inside a Go module or workspace, use an absolute
-		// filesystem path so the subprocess inherits the caller's working
-		// directory. This is critical for workspace development where forge
-		// operates on a different project than the forge repo itself.
-		//
-		// When the CWD has no module context (e.g. temp directories in tests),
-		// fall back to -C which provides the forge repo's module context but
-		// changes the subprocess CWD to the forge directory.
-		pkgPath := filepath.Join(baseDir, "cmd", packageName)
-		if cwdHasModuleContext() {
-			return []string{"run", pkgPath}, nil
-		}
-		return []string{"-C", baseDir, "run", fmt.Sprintf("./cmd/%s", packageName)}, nil
-	}
-
-	return []string{"run", fmt.Sprintf("%s/cmd/%s@%s", forgeModule, packageName, trimDirty(forgeVersion))}, nil
-}
-
 // IsForgeModulePath reports whether a full module path points inside the
 // forge repository itself, e.g. github.com/alexandremahdhaoui/forge/cmd/go-build.
 func IsForgeModulePath(path string) bool {
@@ -241,50 +191,13 @@ func IsExternalModule(path string) bool {
 	return strings.Contains(firstSegment, ".")
 }
 
-func cwdHasModuleContext() bool {
-	current, err := workdir.Current()
-	if err != nil {
-		return false
-	}
-
-	_, inModule := current.NearestAbove(workdir.Holds("go.mod"))
-	_, inWorkspace := current.NearestAbove(workdir.Holds("go.work"))
-
-	return inModule || inWorkspace
-}
-
 func EngineCommand(packageName, forgeVersion string) (string, []string, error) {
-	if RunLocal() {
-		return buildLocalEngine(packageName)
-	}
-
-	if packageName == "" {
-		return "", nil, fmt.Errorf("package name cannot be empty")
-	}
-
-	if IsForgeWorkspaceMember() {
-		return RunWorkspaceMember(forgeModule + "/cmd/" + packageName)
-	}
-
-	if forgeVersion == "" {
-		return "", nil, fmt.Errorf("forge version cannot be empty")
-	}
-
-	if !IsReleaseTag(forgeVersion) {
-		baseDir, err := sourceCheckout(packageName, forgeVersion)
-		if err != nil {
-			return "", nil, err
-		}
-
-		return buildEngineIn(baseDir, packageName)
-	}
-
-	args, err := BuildGoRunCommand(packageName, forgeVersion)
+	engine, err := LocateEngine(packageName, forgeVersion)
 	if err != nil {
 		return "", nil, err
 	}
 
-	return "go", args, nil
+	return engine.Command()
 }
 
 var (
@@ -315,24 +228,6 @@ func cwdOrDot() string {
 	}
 
 	return current.Path()
-}
-
-func buildLocalEngine(packageName string) (string, []string, error) {
-	baseDir, err := LocalCheckout()
-	if err != nil {
-		return "", nil, err
-	}
-
-	return buildEngineIn(baseDir, packageName)
-}
-
-func buildEngineIn(baseDir, packageName string) (string, []string, error) {
-	bin, err := BuildEngineFromSource(filepath.Join(baseDir, "cmd", packageName), packageName)
-	if err != nil {
-		return "", nil, err
-	}
-
-	return bin, nil, nil
 }
 
 func sourceCheckout(packageName, forgeVersion string) (string, error) {
@@ -426,21 +321,25 @@ func RunWorkspaceMember(packagePath string) (string, []string, error) {
 }
 
 func WorkspaceModuleOf(packagePath string) (string, bool) {
+	module, _, carried := workspaceMemberOf(packagePath)
+
+	return module, carried
+}
+
+func workspaceMemberOf(packagePath string) (module, dir string, carried bool) {
 	if os.Getenv("GOWORK") == "off" {
-		return "", false
+		return "", "", false
 	}
 
 	goWorkDir := findGoWork()
 	if goWorkDir == "" {
-		return "", false
+		return "", "", false
 	}
 
 	content, err := os.ReadFile(filepath.Join(goWorkDir, "go.work"))
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
-
-	owner := ""
 
 	for _, useDir := range parseGoWorkUseDirs(string(content)) {
 		absDir := useDir
@@ -449,12 +348,12 @@ func WorkspaceModuleOf(packagePath string) (string, bool) {
 		}
 
 		modPath := readModulePath(filepath.Join(absDir, "go.mod"))
-		if modPath != "" && moduleCarries(modPath, packagePath) && len(modPath) > len(owner) {
-			owner = modPath
+		if modPath != "" && moduleCarries(modPath, packagePath) && len(modPath) > len(module) {
+			module, dir = modPath, absDir
 		}
 	}
 
-	return owner, owner != ""
+	return module, dir, module != ""
 }
 
 func moduleCarries(modPath, packagePath string) bool {

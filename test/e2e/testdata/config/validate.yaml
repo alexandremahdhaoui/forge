@@ -49,6 +49,54 @@ testCases:
       - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:4:62: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"]}}}
       - {mode: cli, command: build, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:4:62: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"]}}}
 
+  - name: "a wrong key in a second stage with the same runner and below an alias fails at both places"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: test-project
+            artifactStorePath: .forge/artifact-store.yaml
+            engines:
+              - alias: setup
+                type: testenv
+                testenv:
+                  - {engine: "forge://testenv-stub", spec: {planted: 1}}
+            test:
+              - {name: one, runner: "forge://generic-test-runner", spec: {command: "true"}}
+              - {name: two, runner: "forge://generic-test-runner", testenv: "alias://setup", spec: {command: "true", arg: [x]}}
+    steps:
+      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:7:51: the key \"planted\" is unknown", "forge.yaml:10:104: the key \"arg\" is unknown"]}}}
+
+  - name: "a missing key below spec of a second stage fails"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: test-project
+            artifactStorePath: .forge/artifact-store.yaml
+            test:
+              - {name: one, runner: "forge://generic-test-runner", spec: {command: "true"}}
+              - {name: two, runner: "forge://generic-test-runner"}
+    steps:
+      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["two", "command"]}}}
+
+  - name: "a correct file with an alias passes"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: test-project
+            artifactStorePath: .forge/artifact-store.yaml
+            engines:
+              - alias: setup
+                type: testenv
+                testenv:
+                  - {engine: "forge://testenv-stub"}
+            test:
+              - {name: two, runner: "forge://generic-test-runner", testenv: "alias://setup", spec: {command: "true"}}
+    steps:
+      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 0, stdout: {contains: ["forge://testenv-stub (testenv-subengine: setup[0])", "Configuration is valid"]}}}
+
   - name: "invalid-engine-uri"
     description: "A forge.yaml with an invalid engine URI fails validation"
     setup:

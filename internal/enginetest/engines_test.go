@@ -17,12 +17,18 @@
 package enginetest_test
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/require"
+
 	"github.com/alexandremahdhaoui/forge/internal/enginetest"
+	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
 // getRepoRoot returns the repository root directory.
@@ -310,6 +316,38 @@ func TestAStaleLockfileFailsAFrozenBuild(t *testing.T) {
 			}
 
 			enginetest.TestAStaleLockfileFailsTheBuild(t, engine, spec, runLocalEnv(repoRoot))
+		})
+	}
+}
+
+func TestEveryEngineReturnsItsDocumentAndRefusesAKeyThatTheDocumentDoesNotKnow(t *testing.T) {
+	repoRoot := getRepoRoot(t)
+
+	for _, engine := range enginetest.AllEngines(repoRoot) {
+		if engine.Name == "forge" {
+			continue
+		}
+
+		t.Run(engine.Name, func(t *testing.T) {
+			ctx := t.Context()
+			session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil).
+				Connect(ctx, &mcp.CommandTransport{Command: exec.CommandContext(ctx, engine.BinaryPath, "--mcp")}, nil)
+			require.NoError(t, err)
+
+			defer func() { _ = session.Close() }()
+
+			want, err := os.ReadFile(filepath.Join(repoRoot, "cmd", engine.Name, "spec.openapi.yaml"))
+			require.NoError(t, err)
+
+			answer, err := session.CallTool(ctx, &mcp.CallToolParams{Name: mcptypes.OpenAPITool, Arguments: map[string]any{}})
+			require.NoError(t, err)
+			require.Equal(t, map[string]any{"document": string(want)}, answer.StructuredContent)
+
+			answer, err = session.CallTool(ctx, &mcp.CallToolParams{
+				Name: "config-validate", Arguments: map[string]any{"spec": map[string]any{"plantedKey": "x"}},
+			})
+			require.NoError(t, err)
+			require.Contains(t, fmt.Sprint(answer.StructuredContent), `the key "plantedKey" is unknown`)
 		})
 	}
 }

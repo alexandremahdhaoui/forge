@@ -15,7 +15,7 @@
 package main
 
 import (
-	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -56,58 +56,22 @@ func runConfigValidate(args []string) error {
 		cfgPath = args[0]
 	}
 
-	// Read the spec from path
-	spec, err := forge.ReadSpecFromPath(cfgPath)
+	spec, combined, err := checkConfig(cfgPath, func(ref engineReference) {
+		fmt.Printf("  Validating %s (%s: %s)...\n", ref.URI, ref.SpecType, ref.SpecName)
+	})
 	if err != nil {
 		return fmt.Errorf("validation failed:\n%v", err)
 	}
 
-	// Extract all engine URIs from the spec
-	engineRefs := extractEngineURIs(spec)
-
-	// If no engines to validate, just show the basic validation result
-	if len(engineRefs) == 0 {
-		fmt.Printf("Configuration is valid: %s\n", cfgPath)
-		fmt.Printf("Project: %s\n", spec.Name)
-		fmt.Printf("Build specs: %d\n", len(spec.Build))
-		fmt.Printf("Test stages: %d\n", len(spec.Test))
-		fmt.Printf("Engine configs: %d\n", len(spec.Engines))
-		fmt.Println("No engines to validate")
-		return nil
+	if combined.InfraError != "" {
+		return errors.New(combined.InfraError)
 	}
 
-	if err := checkEnginesMayStart(cfgPath); err != nil {
-		return err
-	}
-
-	ctx := context.Background()
-	var results []validationResult
-
-	fmt.Printf("Validating configuration: %s\n", cfgPath)
-	fmt.Printf("Project: %s\n", spec.Name)
-	fmt.Printf("Validating %d engine(s)...\n\n", len(engineRefs))
-
-	for _, ref := range engineRefs {
-		fmt.Printf("  Validating %s (%s: %s)...\n", ref.URI, ref.SpecType, ref.SpecName)
-		output, err := validateEngineSpec(ctx, ref, &spec, cfgPath)
-		if err != nil {
-			// Programming error - should not happen
-			return fmt.Errorf("internal error validating engine %s: %v", ref.URI, err)
-		}
-		results = append(results, validationResult{
-			Ref:    ref,
-			Output: output,
-		})
-	}
-
-	// Aggregate all results
-	combined := aggregateResults(results)
-
-	// Print validation summary
 	fmt.Println()
 
 	if combined.Valid {
-		fmt.Printf("Configuration is valid\n")
+		fmt.Printf("Configuration is valid: %s\n", cfgPath)
+		fmt.Printf("Project: %s\n", spec.Name)
 		fmt.Printf("Build specs: %d\n", len(spec.Build))
 		fmt.Printf("Test stages: %d\n", len(spec.Test))
 		fmt.Printf("Engine configs: %d\n", len(spec.Engines))
@@ -150,56 +114,51 @@ func runConfigValidate(args []string) error {
 	return fmt.Errorf("configuration validation failed with %d error(s)", len(combined.Errors))
 }
 
-// validateConfig validates the forge.yaml configuration and returns structured output.
-// This is the MCP-friendly version of runConfigValidate that returns ConfigValidateOutput
-// instead of printing to console and returning an error.
-func validateConfig(configPathArg string) *mcptypes.ConfigValidateOutput {
-	// Determine config path (default: forge.yaml)
-	cfgPath := "forge.yaml"
-	if configPathArg != "" {
-		cfgPath = configPathArg
-	}
-
-	// Read the spec from path
-	spec, err := forge.ReadSpecFromPath(cfgPath)
+func validateConfig(cfgPath string) *mcptypes.ConfigValidateOutput {
+	_, output, err := checkConfig(cfgPath, func(engineReference) {})
 	if err != nil {
 		return &mcptypes.ConfigValidateOutput{Valid: false, Errors: mcputil.MistakesOf(err, "configPath")}
 	}
 
-	// Extract all engine URIs from the spec
-	engineRefs := extractEngineURIs(spec)
+	return output
+}
 
-	// If no engines to validate, just return success
-	if len(engineRefs) == 0 {
-		return &mcptypes.ConfigValidateOutput{
-			Valid:    true,
-			Errors:   []mcptypes.ValidationError{},
-			Warnings: []mcptypes.ValidationWarning{},
-		}
+func checkConfig(cfgPath string, starting func(engineReference)) (forge.Spec, *mcptypes.ConfigValidateOutput, error) {
+	spec, err := forge.ReadSpecFromPath(cfgPath)
+	if err != nil {
+		return spec, nil, err
+	}
+
+	refs := extractEngineURIs(spec)
+	if len(refs)+len(spec.Engines) == 0 {
+		return spec, aggregateResults(nil), nil
 	}
 
 	if err := checkEnginesMayStart(cfgPath); err != nil {
-		return &mcptypes.ConfigValidateOutput{Valid: false, InfraError: err.Error()}
+		return spec, &mcptypes.ConfigValidateOutput{InfraError: err.Error()}, nil
 	}
 
-	ctx := context.Background()
-	var results []validationResult
+	documents := newEngineDocuments(&spec)
+	if err := forge.RefuseSettings(cfgPath, documents.of); err != nil {
+		return spec, nil, err
+	}
 
-	for _, ref := range engineRefs {
-		output, err := validateEngineSpec(ctx, ref, &spec, cfgPath)
+	results := make([]validationResult, len(refs))
+	for i, ref := range refs {
+		starting(ref)
+
+		output, err := validateEngineSpec(callInProgress, ref, &spec, cfgPath)
 		if err != nil {
-			// Programming error - should not happen
-			return &mcptypes.ConfigValidateOutput{
-				Valid:      false,
-				InfraError: fmt.Sprintf("internal error validating engine %s: %v", ref.URI, err),
-			}
+			return spec, nil, fmt.Errorf("checking the engine %s: %w", ref.URI, err)
 		}
-		results = append(results, validationResult{
-			Ref:    ref,
-			Output: output,
-		})
+
+		results[i] = validationResult{Ref: ref, Output: output}
 	}
 
-	// Aggregate all results
-	return aggregateResults(results)
+	combined := aggregateResults(results)
+	for _, warning := range documents.warnings {
+		combined.Warnings = append(combined.Warnings, mcptypes.ValidationWarning{Message: warning.Error()})
+	}
+
+	return spec, combined, nil
 }

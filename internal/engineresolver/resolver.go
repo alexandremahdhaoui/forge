@@ -73,75 +73,99 @@ type Invocation struct {
 	Dir     string
 }
 
+type Engine struct {
+	forgepath.Engine
+	ThroughFactory bool
+	action         string
+	builtin        bool
+}
+
+func (e Engine) Start() (Invocation, error) {
+	command, args, err := e.Command()
+	if err != nil {
+		return Invocation{}, fmt.Errorf("%s: %w", e.action, err)
+	}
+
+	if !e.builtin {
+		return Invocation{Command: command, Args: args}, nil
+	}
+
+	return Invocation{Command: command, Args: args, Dir: forgeModuleDirForGoRun(command, args)}, nil
+}
+
 func ResolveForgeURI(engineURI, forgeVersion string) (Invocation, error) {
+	engine, err := Locate(engineURI, forgeVersion)
+	if err != nil {
+		return Invocation{}, err
+	}
+
+	return engine.Start()
+}
+
+func Locate(engineURI, forgeVersion string) (Engine, error) {
 	if !strings.HasPrefix(engineURI, "forge://") {
-		return Invocation{}, fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", engineURI)
+		return Engine{}, fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", engineURI)
 	}
 
 	path := strings.TrimPrefix(engineURI, "forge://")
 	if path == "" {
-		return Invocation{}, fmt.Errorf("empty engine path after forge://")
+		return Engine{}, fmt.Errorf("empty engine path after forge://")
 	}
 
 	bare, version, _ := strings.Cut(path, "@")
 	if forgepath.IsExternalModule(bare) && !forgepath.IsForgeModulePath(bare) {
-		return resolveMember(engineURI, path, bare, version)
+		return locateMember(engineURI, path, bare, version)
 	}
 
 	if !forgepath.IsExternalModule(bare) {
 		if target, dir, ok := registry().Lookup(bare); ok {
-			return resolveRegistered(bare, target, dir, forgeVersion)
+			return locateRegistered(bare, target, dir, forgeVersion)
 		}
 	}
 
-	return resolveBuiltin(engineURI, bare, forgeVersion)
+	return locateBuiltin(engineURI, bare, forgeVersion)
 }
 
-func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
+func locateMember(engineURI, path, bare, version string) (Engine, error) {
 	if err := allowlist.Address(bare); err != nil {
-		return Invocation{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
+		return Engine{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
 	}
 
 	module, member := forgepath.WorkspaceModuleOf(bare)
 	if !member {
-		return resolveThroughForgeFactory(engineURI, path)
+		return locateThroughForgeFactory(engineURI, path)
 	}
 
 	workDir, err := workdir.Current()
 	if err != nil {
-		return Invocation{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
 	}
 
 	if forgepath.RunLocal() || runsInsideOwnRepository(workDir, bare) {
-		command, args, err := forgepath.RunWorkspaceMember(bare)
-		if err != nil {
-			return Invocation{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
-		}
-
-		return Invocation{Command: command, Args: args}, nil
+		return Engine{Engine: forgepath.EngineOfWorkspaceMember(bare), action: "forge does not start " + engineURI}, nil
 	}
 
 	if version != "" {
-		return goRunAt(bare, version), nil
+		return Engine{Engine: forgepath.ReleasedEngine(bare, version)}, nil
 	}
 
 	root, inFactory := factoryRoot(workDir)
 	if !inFactory {
-		return Invocation{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, and no forge-factory.yaml was found above %s to declare its version: "+
+		return Engine{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, and no forge-factory.yaml was found above %s to declare its version: "+
 			"run inside a forge factory that declares a version for module %s, or set %s=true to run the checkout",
 			engineURI, bare, module, workDir.Path(), module, forgepath.RunLocalEnabledEnv)
 	}
 
 	declared, err := declaredModuleVersion(root, module)
 	if err != nil {
-		return Invocation{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
 	}
 
 	if declared != "" {
-		return goRunAt(bare, declared), nil
+		return Engine{Engine: forgepath.ReleasedEngine(bare, declared)}, nil
 	}
 
-	return Invocation{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, which declares no version: "+
+	return Engine{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, which declares no version: "+
 		"add `version: <Go pseudo version of a pushed commit>` on the member of module %s in forge-factory.yaml, "+
 		"or set %s=true to run the checkout", engineURI, bare, module, module, forgepath.RunLocalEnabledEnv)
 }
@@ -155,41 +179,39 @@ func runsInsideOwnRepository(workDir workdir.Directory, packagePath string) bool
 	return gosource.ModuleCarries(forgepath.ReadModulePath(filepath.Join(root.Path(), "go.mod")), packagePath)
 }
 
-func goRunAt(packagePath, version string) Invocation {
-	return Invocation{Command: "go", Args: []string{"run", packagePath + "@" + version}}
-}
-
-func resolveThroughForgeFactory(engineURI, path string) (Invocation, error) {
+func locateThroughForgeFactory(engineURI, path string) (Engine, error) {
 	factory, err := toolresolver.ForgeFactory()
 	if err != nil {
-		return Invocation{}, fmt.Errorf("resolving forge-factory for %s: %w", engineURI, err)
+		return Engine{}, fmt.Errorf("resolving forge-factory for %s: %w", engineURI, err)
 	}
 
 	args := append(append([]string{}, factory.Args...), "run", "--quiet", path, "--", "--mcp")
 
-	return Invocation{Command: factory.Path, Args: args}, nil
+	return Engine{Engine: forgepath.EngineStartedBy(path, factory.Path, args...), ThroughFactory: true}, nil
 }
 
-func resolveBuiltin(engineURI, bare, forgeVersion string) (Invocation, error) {
+func locateBuiltin(engineURI, bare, forgeVersion string) (Engine, error) {
 	packageName := bare
 	if idx := strings.LastIndex(bare, "/"); idx != -1 {
 		packageName = bare[idx+1:]
 	}
 
 	if packageName == "" {
-		return Invocation{}, fmt.Errorf("could not extract package name from engine URI: %s", engineURI)
+		return Engine{}, fmt.Errorf("could not extract package name from engine URI: %s", engineURI)
 	}
 
 	if err := refuseRemovedEngine(engineURI, packageName); err != nil {
-		return Invocation{}, err
+		return Engine{}, err
 	}
 
-	command, args, err := forgepath.EngineCommand(packageName, forgeVersion)
+	action := "failed to resolve engine command for " + packageName
+
+	located, err := forgepath.LocateEngine(packageName, forgeVersion)
 	if err != nil {
-		return Invocation{}, fmt.Errorf("failed to resolve engine command for %s: %w", packageName, err)
+		return Engine{}, fmt.Errorf("%s: %w", action, err)
 	}
 
-	return Invocation{Command: command, Args: args, Dir: forgeModuleDirForGoRun(command, args)}, nil
+	return Engine{Engine: located, action: action, builtin: true}, nil
 }
 
 func forgeModuleDirForGoRun(command string, args []string) string {

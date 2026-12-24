@@ -18,6 +18,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
@@ -54,59 +56,71 @@ type engineReference struct {
 	Src string
 }
 
-// extractEngineURIs extracts all unique engine URIs from a forge.Spec.
-// It iterates over build specs and test specs, extracting engine references
-// for build engines, test runners, and testenv orchestrators.
-// Returns a deduplicated list of engine references (by URI).
 func extractEngineURIs(spec forge.Spec) []engineReference {
-	// Use a map to track seen URIs for deduplication
-	seen := make(map[string]bool)
-	var refs []engineReference
+	var all []engineReference
 
-	// Extract from build specs. The key is engine plus source directory, not
-	// engine alone: one engine can serve many entries - every forge-dev cell
-	// names forge://forge-dev - and deduplicating on the URI validated the
-	// first cell and silently skipped the rest.
 	for _, bs := range spec.Build {
-		key := bs.Engine + "\x00" + bs.Src
-		if bs.Engine != "" && !seen[key] {
-			seen[key] = true
-			refs = append(refs, engineReference{
-				URI:       bs.Engine,
-				SpecType:  "build",
-				SpecName:  bs.Name,
-				Spec:      bs.Spec,
-				Src:       bs.Src,
-				Platforms: bs.Platforms,
-			})
+		entry := engineReference{
+			URI: bs.Engine, SpecType: "build", SpecName: bs.Name, Spec: bs.Spec, Src: bs.Src, Platforms: bs.Platforms,
 		}
+		all = append(all, enginesOfBuild(entry, aliasOf(bs.Engine, &spec))...)
 	}
 
-	// Extract from test specs
 	for _, ts := range spec.Test {
-		// Extract runner URI
-		if ts.Runner != "" && !seen[ts.Runner] {
-			seen[ts.Runner] = true
-			refs = append(refs, engineReference{
-				URI:      ts.Runner,
-				SpecType: "test",
-				SpecName: ts.Name,
-				Spec:     ts.Spec,
-			})
-		}
+		all = append(all,
+			engineReference{URI: ts.Runner, SpecType: "test", SpecName: ts.Name, Spec: ts.Spec},
+			engineReference{URI: ts.Testenv, SpecType: "testenv", SpecName: ts.Name})
+	}
 
-		if ts.Testenv != "" && !seen[ts.Testenv] {
-			seen[ts.Testenv] = true
-			refs = append(refs, engineReference{
-				URI:      ts.Testenv,
-				SpecType: "testenv",
-				SpecName: ts.Name,
-				Spec:     nil, // testenv gets forgeSpec instead
+	for _, alias := range spec.Engines {
+		for i, item := range alias.Testenv {
+			all = append(all, engineReference{
+				URI: item.Engine, SpecType: "testenv-subengine", SpecName: fmt.Sprintf("%s[%d]", alias.Alias, i), Spec: item.Spec,
 			})
 		}
 	}
 
-	return refs
+	return withoutRepetition(all)
+}
+
+func aliasOf(address string, spec *forge.Spec) *forge.EngineConfig {
+	alias, isAlias := strings.CutPrefix(address, "alias://")
+	if !isAlias {
+		return nil
+	}
+
+	return getEngineConfig(alias, spec)
+}
+
+func enginesOfBuild(entry engineReference, alias *forge.EngineConfig) []engineReference {
+	if alias == nil || len(alias.Builder) == 0 {
+		return []engineReference{entry}
+	}
+
+	started := make([]engineReference, len(alias.Builder))
+	for i, item := range alias.Builder {
+		started[i] = entry
+		started[i].URI = item.Engine
+
+		if len(item.Spec) > 0 {
+			started[i].Spec = item.Spec
+		}
+	}
+
+	return started
+}
+
+func withoutRepetition(all []engineReference) []engineReference {
+	seen := map[string]bool{}
+
+	return slices.DeleteFunc(all, func(ref engineReference) bool {
+		ref.SpecName = ""
+		question := fmt.Sprintf("%#v", ref)
+		repeated := ref.URI == "" || seen[question]
+		seen[question] = true
+
+		return repeated
+	})
 }
 
 // validateEngineSpec validates a single engine's spec by calling its config-validate MCP tool.

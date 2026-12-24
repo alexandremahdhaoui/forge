@@ -242,6 +242,12 @@ func TestABuiltinRunsUnversionedFromTheWorkspaceCheckoutWhenGoWorkCarriesForge(t
 
 	require.Equal(t, "go", command)
 	require.Equal(t, []string{"run", forgeModule + "/cmd/go-build"}, args)
+
+	engine, err := LocateEngine("go-build", "v1.2.3")
+	require.NoError(t, err)
+	require.Equal(t, "go-build", filepath.Base(engine.Directory))
+	require.DirExists(t, filepath.Dir(filepath.Dir(engine.Directory)))
+	require.Empty(t, engine.Release)
 }
 
 func TestABuiltinKeepsThePinnedVersionWhenGoWorkDoesNotCarryForge(t *testing.T) {

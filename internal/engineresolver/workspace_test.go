@@ -90,7 +90,7 @@ func TestABuiltinWithADescribeVersionOutsideAWorkspaceRunsAsABinaryBuiltFromTheS
 	forgepath.SourceDir = forgeDir
 	t.Cleanup(func() { forgepath.SourceDir = previous })
 
-	inv, err := resolveBuiltin("forge://go-build", "go-build", "v0.50.10-16-gda6c582")
+	inv, err := ResolveForgeURI("forge://go-build", "v0.50.10-16-gda6c582")
 	require.NoError(t, err)
 
 	require.Equal(t, Invocation{Command: filepath.Join(forgeDir, "build", "local-engines", "go-build")}, inv)
