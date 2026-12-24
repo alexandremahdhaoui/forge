@@ -33,10 +33,11 @@ import (
 )
 
 var (
-	buildOnce sync.Once
-	binDir    string
-	forgeRepo string
-	buildErr  error
+	buildOnce      sync.Once
+	binDir         string
+	forgeRepo      string
+	sharedGoCaches []string
+	buildErr       error
 )
 
 func repoRoot(t *testing.T) string {
@@ -61,14 +62,16 @@ func repoRoot(t *testing.T) string {
 	}
 }
 
-// binaries builds forge and forge-factory once per test run. forge comes
-// from this repo. forge-factory comes from the sibling checkout, because
-// the run system is a contract between the two.
 func binaries(t *testing.T) (string, string) {
 	t.Helper()
 
 	buildOnce.Do(func() {
 		forgeRepo = repoRoot(t)
+
+		sharedGoCaches, buildErr = readGoCaches()
+		if buildErr != nil {
+			return
+		}
 
 		factoryRepo := filepath.Join(filepath.Dir(forgeRepo), "forge-factory")
 		if _, err := os.Stat(filepath.Join(factoryRepo, "go.mod")); err != nil {
@@ -107,8 +110,21 @@ func binaries(t *testing.T) (string, string) {
 	return binDir, forgeRepo
 }
 
-// universe is one hermetic fixture world: its own HOME, its own cache, and
-// every repo a real git repo reachable by absolute path.
+func readGoCaches() ([]string, error) {
+	var caches []string
+
+	for _, name := range []string{"GOCACHE", "GOMODCACHE"} {
+		dir, err := exec.Command("go", "env", name).Output()
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", name, err)
+		}
+
+		caches = append(caches, name+"="+strings.TrimSpace(string(dir)))
+	}
+
+	return caches, nil
+}
+
 type universe struct {
 	t    *testing.T
 	root string
@@ -118,6 +134,7 @@ type universe struct {
 
 func newUniverse(t *testing.T) *universe {
 	t.Helper()
+	t.Parallel()
 
 	bin, _ := binaries(t)
 
@@ -134,7 +151,7 @@ func newUniverse(t *testing.T) *universe {
 func (u *universe) env() []string {
 	_, forge := binaries(u.t)
 
-	return append(os.Environ(),
+	return append(append(os.Environ(), sharedGoCaches...),
 		"HOME="+u.home,
 		"PATH="+u.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"FORGE_RUN_LOCAL_ENABLED=true",
