@@ -276,8 +276,8 @@ shouldRebuild(artifact, platform)?
   +-- None of the above?                         --> SKIP
 
 After build:
-  the engine's dependency detector records every file it read
-  (go-dependency-detector: go.mod, go.sum and every file of every
+  the engine records every file it read
+  (go-build: go.mod, go.sum and every file of every
   local package the entry reaches; a generator: what it read and what
   it wrote) as {path, sha256}; the engine records the output's sha256
   when it has one. Stored in artifact-store.yaml.
