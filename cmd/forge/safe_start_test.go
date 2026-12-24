@@ -178,7 +178,7 @@ func TestTheServerRunsTheEnvFileAtAToolCallAndWritesOnlyMessagesToStdout(t *test
 	answer := func(request string) string {
 		_, err := stdin.Write([]byte(request + "\n"))
 		require.NoError(t, err)
-		require.True(t, messages.Scan(), stderr.String())
+		require.True(t, messages.Scan(), "the server gave no answer to %s", request)
 		require.True(t, json.Valid(messages.Bytes()), "%s is no message", messages.Text())
 
 		return messages.Text()
