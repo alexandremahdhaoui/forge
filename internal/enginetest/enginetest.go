@@ -223,10 +223,7 @@ func AllEngines(repoRoot string) []Engine {
 	}
 }
 
-// TestBuildEngineTools verifies that a build engine implements both "build" and "buildBatch" tools.
-// This prevents issues where engines might be missing batch support, which would cause errors when
-// forge tries to build multiple artifacts with the same engine.
-func TestBuildEngineTools(t *testing.T, engine Engine) {
+func TestAnEngineOffersTools(t *testing.T, engine Engine, requiredTools ...string) {
 	t.Helper()
 
 	if !engine.SupportsMCP {
@@ -242,7 +239,6 @@ func TestBuildEngineTools(t *testing.T, engine Engine) {
 
 	cmd := exec.CommandContext(ctx, engine.BinaryPath, "--mcp")
 
-	// MCP servers communicate via stdin/stdout
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatalf("Failed to create stdin pipe: %v", err)
@@ -257,7 +253,6 @@ func TestBuildEngineTools(t *testing.T, engine Engine) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
-	// Start the MCP server
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("Failed to start MCP server: %v", err)
 	}
@@ -267,35 +262,29 @@ func TestBuildEngineTools(t *testing.T, engine Engine) {
 		}
 	}()
 
-	// Send initialize request
 	initRequest := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0.0"}}}` + "\n"
 	if _, err := stdin.Write([]byte(initRequest)); err != nil {
 		t.Fatalf("Failed to send initialize request: %v", err)
 	}
 
-	// Read initialize response
 	scanner := bufio.NewScanner(stdout)
 	if !scanner.Scan() {
 		t.Fatalf("Failed to read initialize response: %v", scanner.Err())
 	}
 
-	// Send initialized notification (required by MCP protocol before other requests)
 	initializedNotification := `{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n"
 	if _, err := stdin.Write([]byte(initializedNotification)); err != nil {
 		t.Fatalf("Failed to send initialized notification: %v", err)
 	}
 
-	// Send tools/list request
 	toolsListRequest := `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"
 	if _, err := stdin.Write([]byte(toolsListRequest)); err != nil {
 		t.Fatalf("Failed to send tools/list request: %v", err)
 	}
 
-	// Read tools/list response (skip any notifications)
 	var response string
 	for scanner.Scan() {
 		line := scanner.Text()
-		// Skip notifications (no "id" field with our expected id)
 		if strings.Contains(line, `"id":2`) {
 			response = line
 			break
@@ -305,7 +294,6 @@ func TestBuildEngineTools(t *testing.T, engine Engine) {
 		t.Fatalf("Failed to read tools/list response: %v", scanner.Err())
 	}
 
-	// Parse JSON-RPC response
 	var jsonRPCResponse struct {
 		JSONRPC string `json:"jsonrpc"`
 		ID      int    `json:"id"`
@@ -329,14 +317,11 @@ func TestBuildEngineTools(t *testing.T, engine Engine) {
 		t.Fatalf("tools/list returned error: %s", jsonRPCResponse.Error.Message)
 	}
 
-	// Check for required tools
 	tools := make(map[string]bool)
 	for _, tool := range jsonRPCResponse.Result.Tools {
 		tools[tool.Name] = true
 	}
 
-	// Verify both "build" and "buildBatch" tools are present
-	requiredTools := []string{"build", "buildBatch"}
 	var missingTools []string
 
 	for _, toolName := range requiredTools {
@@ -352,14 +337,6 @@ func TestBuildEngineTools(t *testing.T, engine Engine) {
 		}
 		t.Errorf("Engine %s is missing required tools: %v\nAvailable tools: %v",
 			engine.Name, missingTools, availableTools)
-	}
-
-	// Verify tool names are correct
-	if !tools["build"] {
-		t.Errorf("Engine %s does not implement 'build' tool (required for single artifact builds)", engine.Name)
-	}
-	if !tools["buildBatch"] {
-		t.Errorf("Engine %s does not implement 'buildBatch' tool (required for batch builds)", engine.Name)
 	}
 }
 

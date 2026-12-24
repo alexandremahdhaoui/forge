@@ -19,6 +19,7 @@ package enginetest_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/internal/enginetest"
@@ -181,8 +182,34 @@ func TestAllBuildEnginesImplementBuildBatch(t *testing.T) {
 		}
 
 		t.Run(engine.Name, func(t *testing.T) {
-			enginetest.TestBuildEngineTools(t, engine)
+			enginetest.TestAnEngineOffersTools(t, engine, "build", "buildBatch")
 		})
+	}
+}
+
+func TestEveryTestRunnerOffersTheToolRun(t *testing.T) {
+	repoRoot := getRepoRoot(t)
+	runners := 0
+
+	for _, engine := range enginetest.AllEngines(repoRoot) {
+		declaration, err := os.ReadFile(filepath.Join(repoRoot, "cmd", engine.Name, "forge-dev.yaml"))
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatalf("reading the declaration of %s: %v", engine.Name, err)
+		}
+
+		if !strings.Contains(string(declaration), "\nkind: test-runner\n") {
+			continue
+		}
+
+		runners++
+
+		t.Run(engine.Name, func(t *testing.T) {
+			enginetest.TestAnEngineOffersTools(t, engine, "run")
+		})
+	}
+
+	if runners == 0 {
+		t.Fatal("no engine declares the kind test-runner")
 	}
 }
 

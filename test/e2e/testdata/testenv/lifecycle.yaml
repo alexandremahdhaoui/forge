@@ -48,7 +48,13 @@ testCases:
       - mode: cli
         command: test
         input: {_args: [get-env, stub, '{{ index .Steps "create" "output" }}', -o, json]}
-        expected: {id: '{{ index .Steps "create" "output" }}', name: stub, status: created}
+        expected:
+          id: '{{ index .Steps "create" "output" }}'
+          name: stub
+          status: created
+          tmpDir: {matches: '{{ index .Steps "create" "output" }}$'}
+          files: {testenv-stub.marker: {notEmpty: true}}
+          metadata: {notEmpty: true}
       - {mode: cli, command: test, input: {_args: [run, stub, '{{ index .Steps "create" "output" }}']}}
       - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=true\n"}}
       - {mode: cli, command: test, input: {_args: [get-env, stub, no-such-environment]}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}

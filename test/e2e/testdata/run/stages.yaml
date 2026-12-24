@@ -108,3 +108,21 @@ testCases:
               - {name: lint, runner: "forge://generic-test-runner", spec: {command: "true"}}
     steps:
       - {mode: cli, command: test, input: {_args: [lint, run]}, expected: {exitCode: 1, stderr: {contains: ["lint"]}}}
+
+  - name: "a stage whose engine has no program fails by name"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            engines:
+              - {alias: lost-engine, engine: ./engines/lost-engine}
+            test:
+              - {name: unknown, runner: "forge://no-such-runner"}
+              - {name: lost, runner: "forge://lost-engine"}
+      - {command: write-file, input: {path: go.mod, content: "module example.com/small\n\ngo 1.25\n"}}
+      - command: git-commit
+    steps:
+      - {mode: cli, command: test, input: {_args: [run, unknown]}, expected: {exitCode: 1, stderr: {contains: ["no-such-runner"]}}}
+      - {mode: cli, command: test, input: {_args: [run, lost]}, expected: {exitCode: 1, stderr: {contains: ["engines/lost-engine"]}}}

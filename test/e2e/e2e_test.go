@@ -50,7 +50,7 @@ func runWithForgeOfThisCheckout(m *testing.M) int {
 		return 1
 	}
 
-	return allowlisttest.RunWithAllowedFixtures(m)
+	return m.Run()
 }
 
 func prepareForge(runDir string) error {
@@ -67,7 +67,13 @@ func prepareForge(runDir string) error {
 		}
 	}
 
+	configDir := filepath.Join(runDir, "config")
+	if err := allowlisttest.WriteConfig(configDir, runDir, checkout); err != nil {
+		return fmt.Errorf("allowing the directory of the test run and the checkout of forge: %w", err)
+	}
+
 	for name, value := range map[string]string{
+		"XDG_CONFIG_HOME":         configDir,
 		"FORGE_RUN_LOCAL_ENABLED": "true",
 		"FORGE_RUN_LOCAL_BASEDIR": checkout,
 		"GOWORK":                  "off",
