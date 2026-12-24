@@ -53,25 +53,32 @@ func assertField(path string, actual interface{}, expected interface{}) error {
 	}
 }
 
-// assertMapExpectation handles map-typed expectations. If the map contains
-// special assertion keys (length, contains, notEmpty, matches), it runs
-// those assertions. Otherwise, it recurses into nested object comparison.
+var knownChecks = []string{"contains", "length", "matches", "notEmpty"}
+
 func assertMapExpectation(path string, actual interface{}, exp map[string]interface{}) error {
-	// Check for special assertion keys.
-	if _, ok := exp["length"]; ok {
-		return assertLength(path, actual, exp["length"])
-	}
-	if _, ok := exp["contains"]; ok {
-		return assertContains(path, actual, exp["contains"])
-	}
-	if _, ok := exp["notEmpty"]; ok {
-		return assertNotEmpty(path, actual)
-	}
-	if _, ok := exp["matches"]; ok {
-		return assertMatches(path, actual, exp["matches"])
+	checks := 0
+
+	for _, check := range knownChecks {
+		want, declared := exp[check]
+		if !declared {
+			continue
+		}
+
+		checks++
+
+		if err := assertCheck(path, check, actual, want); err != nil {
+			return err
+		}
 	}
 
-	// Nested object: recurse into subfields.
+	if checks > 0 && checks == len(exp) {
+		return nil
+	}
+
+	if checks > 0 {
+		return fmt.Errorf("%s: the checks %s stand beside a field", path, strings.Join(knownChecks, ", "))
+	}
+
 	actualMap, ok := actual.(map[string]interface{})
 	if !ok {
 		return fmt.Errorf("%s: expected nested object, got %T", path, actual)
@@ -90,7 +97,19 @@ func assertMapExpectation(path string, actual interface{}, exp map[string]interf
 	return nil
 }
 
-// assertExactMatch compares actual against expected using string representation.
+func assertCheck(path, check string, actual, want interface{}) error {
+	switch check {
+	case "contains":
+		return assertContains(path, actual, want)
+	case "length":
+		return assertLength(path, actual, want)
+	case "matches":
+		return assertMatches(path, actual, want)
+	default:
+		return assertNotEmpty(path, actual)
+	}
+}
+
 func assertExactMatch(path string, actual interface{}, expected interface{}) error {
 	actualStr := fmt.Sprintf("%v", actual)
 	expectedStr := fmt.Sprintf("%v", expected)

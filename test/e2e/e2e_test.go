@@ -30,121 +30,88 @@ import (
 var forgeBinary string
 
 func TestMain(m *testing.M) {
-	bin, err := findForgeBinary()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "finding forge binary: %v\n", err)
-		os.Exit(1)
-	}
-	forgeBinary = bin
-
-	code := m.Run()
-	os.Exit(code)
+	os.Exit(runWithForgeOfThisCheckout(m))
 }
 
-// TestE2EDeclarative discovers and runs YAML-based test files from testdata/.
-func TestE2EDeclarative(t *testing.T) {
-	root, err := projectRoot()
+func runWithForgeOfThisCheckout(m *testing.M) int {
+	binDir, err := os.MkdirTemp("", "forge-e2e-")
 	if err != nil {
-		t.Fatalf("resolving project root: %v", err)
-	}
-	testdataDir := filepath.Join(root, "test", "e2e", "testdata")
+		fmt.Fprintf(os.Stderr, "creating the directory of forge: %v\n", err)
 
-	testFiles, filePaths, err := testrunner.LoadTestFiles(testdataDir)
-	if err != nil {
-		t.Fatalf("loading test files: %v", err)
+		return 1
 	}
 
-	for i, tf := range testFiles {
-		// Use the relative path from testdata (sans extension) as the subtest name.
-		relPath, err := filepath.Rel(testdataDir, filePaths[i])
-		if err != nil {
-			relPath = filepath.Base(filePaths[i])
+	defer func() { _ = os.RemoveAll(binDir) }()
+
+	if err := prepareForge(binDir); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+
+	return m.Run()
+}
+
+func prepareForge(binDir string) error {
+	checkout, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		return fmt.Errorf("finding the checkout of forge: %w", err)
+	}
+
+	for _, variable := range os.Environ() {
+		if name, _, _ := strings.Cut(variable, "="); strings.HasPrefix(name, "FORGE_") {
+			if err := os.Unsetenv(name); err != nil {
+				return fmt.Errorf("removing %s: %w", name, err)
+			}
 		}
-		relPath = strings.TrimSuffix(relPath, filepath.Ext(relPath))
-		// Normalize path separators for consistent test names.
-		relPath = filepath.ToSlash(relPath)
+	}
 
-		t.Run(relPath, func(t *testing.T) {
-			for _, tc := range tf.TestCases {
-				t.Run(tc.Name, func(t *testing.T) {
-					data := &testrunner.TemplateData{
-						Binary:    forgeBinary,
-						Workspace: t.TempDir(),
-						CWD:       root,
-						Env:       make(map[string]string),
-						Steps:     make(map[string]map[string]interface{}),
-					}
+	for name, value := range map[string]string{
+		"FORGE_RUN_LOCAL_ENABLED": "true",
+		"FORGE_RUN_LOCAL_BASEDIR": checkout,
+		"GOWORK":                  "off",
+	} {
+		if err := os.Setenv(name, value); err != nil {
+			return fmt.Errorf("setting %s: %w", name, err)
+		}
+	}
 
-					if err := testrunner.RunTestCase(data, tc); err != nil {
-						t.Fatalf("test case %q failed: %v", tc.Name, err)
+	forgeBinary = filepath.Join(binDir, "forge")
+
+	build := exec.Command("go", "build", "-o", forgeBinary, "./cmd/forge")
+	build.Dir = checkout
+
+	if out, err := build.CombinedOutput(); err != nil {
+		return fmt.Errorf("building forge: %w: %s", err, out)
+	}
+
+	return nil
+}
+
+func TestE2EDeclarative(t *testing.T) {
+	testFiles, paths, err := testrunner.LoadTestFiles("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, testFile := range testFiles {
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.ToSlash(paths[i]), "testdata/"), ".yaml")
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			for _, testCase := range testFile.TestCases {
+				t.Run(testCase.Name, func(t *testing.T) {
+					t.Parallel()
+
+					workspace := t.TempDir()
+					data := &testrunner.TemplateData{Binary: forgeBinary, Workspace: workspace, CWD: workspace}
+
+					if err := testrunner.RunTestCase(data, testCase); err != nil {
+						t.Fatal(err)
 					}
 				})
 			}
 		})
-	}
-}
-
-// findForgeBinary locates the forge binary. It checks:
-// 1. FORGE_BINARY environment variable
-// 2. ./build/bin/forge relative to project root
-// 3. Builds from source into a temp directory
-func findForgeBinary() (string, error) {
-	// Check environment variable.
-	if bin := os.Getenv("FORGE_BINARY"); bin != "" {
-		if _, err := os.Stat(bin); err == nil {
-			return bin, nil
-		}
-	}
-
-	// Check local build directory.
-	root, err := projectRoot()
-	if err == nil {
-		localBin := filepath.Join(root, "build", "bin", "forge")
-		if _, err := os.Stat(localBin); err == nil {
-			return localBin, nil
-		}
-	}
-
-	// Build from source.
-	if root != "" {
-		tmpDir, err := os.MkdirTemp("", "forge-e2e-*")
-		if err != nil {
-			return "", fmt.Errorf("creating temp dir: %w", err)
-		}
-		binPath := filepath.Join(tmpDir, "forge")
-		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/forge")
-		cmd.Dir = root
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return "", fmt.Errorf("building forge binary: %w\n%s", err, string(out))
-		}
-		return binPath, nil
-	}
-
-	return "", fmt.Errorf("forge binary not found: set FORGE_BINARY or build with 'go run ./cmd/forge build forge'")
-}
-
-// projectRoot walks up from the current test file directory to find go.mod.
-func projectRoot() (string, error) {
-	// Start from the working directory.
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-
-	for {
-		goMod := filepath.Join(dir, "go.mod")
-		if _, err := os.Stat(goMod); err == nil {
-			// Verify this is the forge module.
-			data, err := os.ReadFile(goMod)
-			if err == nil && strings.Contains(string(data), "module github.com/alexandremahdhaoui/forge") {
-				return dir, nil
-			}
-		}
-
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", fmt.Errorf("go.mod not found in any parent directory")
-		}
-		dir = parent
 	}
 }

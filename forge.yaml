@@ -79,11 +79,6 @@ engines:
   - alias: license-lint
     engine: ./cmd/license-lint
 
-  - alias: setup-e2e-stub
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-stub"
-
   - alias: setup-integration
     type: testenv
     testenv:
@@ -196,31 +191,12 @@ test:
     # before creating its environment, and nothing filters anything.
     needs: [for-testing-purposes]
 
-  # -- e2e tests - comprehensive forge integration tests (no environment needed)
   - name: e2e
-    runner: "forge://forge-e2e"
-
-  # -- e2e-decl - declarative YAML-based e2e tests (test/e2e/testdata/)
-  - name: e2e-decl
     runner: "forge://go-test"
     spec:
-      tags:
-        - e2e
       packages:
         - ./test/e2e/...
-      timeout: "20m"
-      args:
-        - "-run"
-        - "TestE2EDeclarative"
 
-  # -- e2e-stub - lightweight testenv for fast e2e testing of create/list/get/delete workflow
-  - name: e2e-stub
-    runner: "forge://go-test"
-    testenv: "alias://setup-e2e-stub"
-
-  # -- e2e-run - the run system end to end: real git repos, a real factory,
-  # a real register with provenance, real binaries. Needs the forge-factory
-  # sibling checkout and no cluster.
   - name: e2e-run
     runner: "forge://go-test"
     spec:

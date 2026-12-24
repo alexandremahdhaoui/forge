@@ -221,8 +221,8 @@ shouldRebuild(artifact, platform)?
   +-- None of the above?                         --> SKIP
 
 After build:
-  the engine's dependency detector records every file it read
-  (go-dependency-detector: go.mod, go.sum and every file of every
+  the engine records every file it read
+  (go-build: go.mod, go.sum and every file of every
   local package the entry reaches; a generator: what it read and what
   it wrote) as {path, sha256}; the engine records the output's sha256
   when it has one. Stored in artifact-store.yaml.
@@ -489,11 +489,11 @@ The tools in `cmd/`, built with Go 1.25.0:
 | lint | go-lint | golangci-lint |
 | unit | go-test | Fast Go tests, no external dependencies |
 | integration | go-test + testenv | Kind cluster + TLS registry + Helm charts |
-| e2e | forge-e2e | Full system validation |
-| e2e-decl | go-test | Declarative YAML-based e2e tests for CLI and MCP tools |
-| e2e-stub | go-test + testenv-stub | Lightweight testenv create/list/get/delete workflow |
+| e2e | go-test | Declared cases for the command line and the MCP server, each in its own small project |
+| e2e-run | go-test | `forge run` with real git repositories, a real factory and a real register |
+| generated | generic-test-runner | A complete build changes no committed file |
 
-The e2e-decl stage runs declarative tests defined as YAML files in `test/e2e/testdata/`. The `test/e2e/testrunner` package provides CLI, MCP, and harness executors with an assertion engine and template system for cross-step data flow. Adding a test means adding a YAML file — no Go code changes required.
+The stage `e2e` reads its cases from the YAML files in `test/e2e/testdata/`. A new test is a new case in a YAML file and needs no Go code. Each case writes a small project into a temporary directory, runs forge there, and declares the expected answer. All cases run in parallel. A command must end with exit code 0 and an MCP tool must accept its call, unless the case declares another answer. An unknown key in a case is an error.
 
 ## FAQ
 
@@ -516,11 +516,6 @@ envFile: .envrc
 artifactStorePath: .forge/artifact-store.yaml
 
 engines:
-  - alias: setup-e2e-stub
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-stub"
-
   - alias: setup-integration
     type: testenv
     testenv:
@@ -557,21 +552,10 @@ test:
     runner: "forge://go-test"
     testenv: "alias://setup-integration"
   - name: e2e
-    runner: "forge://forge-e2e"
-  - name: e2e-decl
     runner: "forge://go-test"
     spec:
-      tags:
-        - e2e
       packages:
         - ./test/e2e/...
-      timeout: "20m"
-      args:
-        - "-run"
-        - "TestE2EDeclarative"
-  - name: e2e-stub
-    runner: "forge://go-test"
-    testenv: "alias://setup-e2e-stub"
 
 build:
   - name: forge

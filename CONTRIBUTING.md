@@ -59,20 +59,22 @@ Every commit requires `Signed-off-by`. Use `git commit -s` to add it automatical
 
 ## How do I run tests?
 
-Forge defines 7 test stages in `forge.yaml`, executed in order with fail-fast behavior:
+Forge defines its test stages in `forge.yaml`. `forge test-all` runs them in this order and stops at the first failed stage:
 
 ```bash
 go run ./cmd/forge test-all                  # Run all stages (build + test)
 go run ./cmd/forge test-all --force          # Force rebuild all artifacts, then test
 
 # Individual stages
-go run ./cmd/forge test lint-tags run        # Verify build tags on test files
-go run ./cmd/forge test lint-license run     # Verify LICENSE and the license headers
-go run ./cmd/forge test lint run             # Run golangci-lint (41 linters)
-go run ./cmd/forge test unit run             # Run unit tests
-go run ./cmd/forge test integration run      # Run integration tests (creates Kind cluster)
-go run ./cmd/forge test e2e run              # Run end-to-end tests
-go run ./cmd/forge test e2e-stub run         # Run e2e tests with stub testenv
+go run ./cmd/forge test run lint-tags        # Verify build tags on test files
+go run ./cmd/forge test run lint-license     # Verify LICENSE and the license headers
+go run ./cmd/forge test run lint             # Run golangci-lint (41 linters)
+go run ./cmd/forge test run unit             # Run unit tests
+go run ./cmd/forge test run unit-nonroot     # Run unit tests as a user who cannot write to /
+go run ./cmd/forge test run integration      # Run integration tests (creates Kind cluster)
+go run ./cmd/forge test run e2e              # Run the cases in test/e2e/testdata
+go run ./cmd/forge test run e2e-run          # Run the tests of forge run
+go run ./cmd/forge test run generated        # Verify that a build changes no committed file
 ```
 
 Integration tests create real Kind clusters with TLS registries and Helm charts. They take longer and require Docker. Unit and lint stages have no external dependencies.
@@ -80,10 +82,10 @@ Integration tests create real Kind clusters with TLS registries and Helm charts.
 **Test environment management:**
 
 ```bash
-go run ./cmd/forge test integration create       # Create persistent environment
-go run ./cmd/forge test integration list          # List environments
-go run ./cmd/forge test integration get <id>      # Get environment details
-go run ./cmd/forge test integration delete <id>   # Teardown environment
+go run ./cmd/forge test create-env integration       # Create persistent environment
+go run ./cmd/forge test list-env integration         # List environments
+go run ./cmd/forge test get-env integration <id>     # Get environment details
+go run ./cmd/forge test delete-env integration <id>  # Teardown environment
 ```
 
 ## How is the project structured?

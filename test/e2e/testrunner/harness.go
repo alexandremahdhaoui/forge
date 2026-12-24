@@ -18,183 +18,160 @@ package testrunner
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
-// writeForgeYAML writes a forge.yaml file to the workspace directory.
-//
-// Input fields:
-//   - name: project name (string)
-//   - artifactStorePath: path for artifact store (string, optional)
-//   - build: list of build specs (optional)
-//   - test: list of test specs (optional)
-//   - engines: list of engine aliases (optional)
-//   - _raw: verbatim content to write instead of marshaling (string, optional)
 func writeForgeYAML(data *TemplateData, input map[string]interface{}) error {
-	forgeYAMLPath := filepath.Join(data.Workspace, "forge.yaml")
+	var content []byte
 
-	// Ensure .envrc exists in the workspace (forge defaults envFile to .envrc).
-	envrcPath := filepath.Join(data.Workspace, ".envrc")
-	if _, err := os.Stat(envrcPath); os.IsNotExist(err) {
-		if err := os.WriteFile(envrcPath, []byte(""), 0o644); err != nil {
-			return fmt.Errorf("write-forge-yaml: creating .envrc: %w", err)
-		}
-	}
-
-	// If _raw is set, write verbatim content.
-	if raw, ok := input["_raw"]; ok {
-		rawStr, ok := raw.(string)
+	if raw, declared := input["_raw"]; declared {
+		text, ok := raw.(string)
 		if !ok {
 			return fmt.Errorf("write-forge-yaml: '_raw' must be a string, got %T", raw)
 		}
-		if err := os.WriteFile(forgeYAMLPath, []byte(rawStr), 0o644); err != nil {
-			return fmt.Errorf("write-forge-yaml: writing %q: %w", forgeYAMLPath, err)
+
+		content = []byte(text)
+	} else {
+		var err error
+		if content, err = yaml.Marshal(input); err != nil {
+			return fmt.Errorf("write-forge-yaml: marshaling config: %w", err)
 		}
-		data.ForgeYAML = forgeYAMLPath
-		data.CWD = data.Workspace
-		return nil
 	}
 
-	// Build forge.yaml content from input fields.
-	config := make(map[string]interface{})
-	for key, val := range input {
-		config[key] = val
-	}
-
-	content, err := yaml.Marshal(config)
-	if err != nil {
-		return fmt.Errorf("write-forge-yaml: marshaling config: %w", err)
-	}
-
-	if err := os.WriteFile(forgeYAMLPath, content, 0o644); err != nil {
-		return fmt.Errorf("write-forge-yaml: writing %q: %w", forgeYAMLPath, err)
-	}
-
-	data.ForgeYAML = forgeYAMLPath
+	data.ForgeYAML = filepath.Join(data.Workspace, "forge.yaml")
 	data.CWD = data.Workspace
+
+	for file, text := range map[string][]byte{
+		data.ForgeYAML:                          content,
+		filepath.Join(data.Workspace, ".envrc"): nil,
+	} {
+		if err := os.WriteFile(file, text, 0o644); err != nil {
+			return fmt.Errorf("write-forge-yaml: writing %q: %w", file, err)
+		}
+	}
+
 	return nil
 }
 
-// writeFile writes content to a file at the given path. Both path and content
-// are rendered as templates.
-//
-// Input fields:
-//   - path: file path (template)
-//   - content: file content (template)
+func inputText(command, key string, input map[string]interface{}) (string, error) {
+	text, ok := input[key].(string)
+	if !ok {
+		return "", fmt.Errorf("%s: %q must be a string, got %T", command, key, input[key])
+	}
+
+	return text, nil
+}
+
+func inputPath(command string, data *TemplateData, input map[string]interface{}) (string, error) {
+	path, err := inputText(command, "path", input)
+	if err != nil {
+		return "", err
+	}
+
+	if filepath.IsAbs(path) {
+		return path, nil
+	}
+
+	return filepath.Join(data.Workspace, path), nil
+}
+
 func writeFile(data *TemplateData, input map[string]interface{}) error {
-	pathRaw, ok := input["path"]
-	if !ok {
-		return fmt.Errorf("write-file: missing 'path' in input")
-	}
-	pathStr, ok := pathRaw.(string)
-	if !ok {
-		return fmt.Errorf("write-file: 'path' must be a string")
-	}
-
-	contentRaw, ok := input["content"]
-	if !ok {
-		return fmt.Errorf("write-file: missing 'content' in input")
-	}
-	contentStr, ok := contentRaw.(string)
-	if !ok {
-		return fmt.Errorf("write-file: 'content' must be a string")
-	}
-
-	renderedPath, err := RenderTemplate(pathStr, data)
+	path, err := inputPath("write-file", data, input)
 	if err != nil {
-		return fmt.Errorf("write-file: rendering path: %w", err)
+		return err
 	}
 
-	renderedContent, err := RenderTemplate(contentStr, data)
+	content, err := inputText("write-file", "content", input)
 	if err != nil {
-		return fmt.Errorf("write-file: rendering content: %w", err)
+		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(renderedPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("write-file: creating directory: %w", err)
 	}
 
-	if err := os.WriteFile(renderedPath, []byte(renderedContent), 0o644); err != nil {
-		return fmt.Errorf("write-file: writing %q: %w", renderedPath, err)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return fmt.Errorf("write-file: writing %q: %w", path, err)
 	}
 
 	return nil
 }
 
-// checkFileExists verifies that a file exists at the given path.
-//
-// Input fields:
-//   - path: file path (template)
-//
-// Returns: {"exists": true, "size": <int>}
 func checkFileExists(data *TemplateData, input map[string]interface{}) (map[string]interface{}, error) {
-	pathRaw, ok := input["path"]
-	if !ok {
-		return nil, fmt.Errorf("check-file-exists: missing 'path' in input")
-	}
-	pathStr, ok := pathRaw.(string)
-	if !ok {
-		return nil, fmt.Errorf("check-file-exists: 'path' must be a string")
-	}
-
-	renderedPath, err := RenderTemplate(pathStr, data)
+	path, err := inputPath("check-file-exists", data, input)
 	if err != nil {
-		return nil, fmt.Errorf("check-file-exists: rendering path: %w", err)
+		return nil, err
 	}
 
-	info, err := os.Stat(renderedPath)
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("check-file-exists: file %q does not exist: %w", renderedPath, err)
+		return nil, fmt.Errorf("check-file-exists: reading %q: %w", path, err)
 	}
 
-	return map[string]interface{}{
-		"exists": true,
-		"size":   float64(info.Size()),
-	}, nil
+	return map[string]interface{}{"content": string(content)}, nil
 }
 
-// checkFileAbsent verifies that a file does NOT exist at the given path.
-//
-// Input fields:
-//   - path: file path (template)
 func checkFileAbsent(data *TemplateData, input map[string]interface{}) error {
-	pathRaw, ok := input["path"]
-	if !ok {
-		return fmt.Errorf("check-file-absent: missing 'path' in input")
-	}
-	pathStr, ok := pathRaw.(string)
-	if !ok {
-		return fmt.Errorf("check-file-absent: 'path' must be a string")
-	}
-
-	renderedPath, err := RenderTemplate(pathStr, data)
+	path, err := inputPath("check-file-absent", data, input)
 	if err != nil {
-		return fmt.Errorf("check-file-absent: rendering path: %w", err)
+		return err
 	}
 
-	if _, err := os.Stat(renderedPath); err == nil {
-		return fmt.Errorf("check-file-absent: file %q exists but should be absent", renderedPath)
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("check-file-absent: file %q exists but should be absent", path)
 	}
 
 	return nil
 }
 
-// setEnv sets environment variables in both data.Env and the process environment.
-//
-// Input fields: key-value pairs to set.
-func setEnv(data *TemplateData, input map[string]interface{}) error {
+func setEnv(data *TemplateData, input map[string]interface{}) {
 	if data.Env == nil {
-		data.Env = make(map[string]string)
+		data.Env = make(map[string]interface{})
 	}
 
-	for key, val := range input {
-		valStr := fmt.Sprintf("%v", val)
-		data.Env[key] = valStr
-		if err := os.Setenv(key, valStr); err != nil {
-			return fmt.Errorf("set-env: setting %q: %w", key, err)
+	maps.Copy(data.Env, input)
+}
+
+func environmentOf(data *TemplateData) []string {
+	env := slices.DeleteFunc(os.Environ(), func(variable string) bool {
+		name, _, _ := strings.Cut(variable, "=")
+		_, replaced := data.Env[name]
+
+		return replaced
+	})
+
+	for name, value := range data.Env {
+		if value != nil {
+			env = append(env, fmt.Sprintf("%s=%v", name, value))
+		}
+	}
+
+	return env
+}
+
+func gitCommit(data *TemplateData) error {
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"add", "-A"},
+		{"-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture"},
+	} {
+		git := exec.Command("git", args...)
+		git.Dir = data.Workspace
+		git.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=e2e", "GIT_AUTHOR_EMAIL=e2e@example.com",
+			"GIT_COMMITTER_NAME=e2e", "GIT_COMMITTER_EMAIL=e2e@example.com",
+			"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+		)
+
+		if out, err := git.CombinedOutput(); err != nil {
+			return fmt.Errorf("git-commit: running git %v: %w: %s", args, err, out)
 		}
 	}
 

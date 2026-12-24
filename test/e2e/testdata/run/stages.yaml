@@ -1,0 +1,67 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+testCases:
+  - name: "a stage passes with good tests and fails with a bad test"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            build:
+              - {name: app, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build"}
+            test:
+              - {name: lint-tags, runner: "forge://go-lint-tags"}
+              - {name: unit, runner: "forge://go-test"}
+              - {name: program, runner: "forge://generic-test-runner", needs: [app], spec: {command: sh, args: ["-c", "./build/bin/app 2> said.txt"]}}
+      - {command: write-file, input: {path: go.mod, content: "module example.com/small\n\ngo 1.25\n"}}
+      - {command: write-file, input: {path: cmd/app/main.go, content: "package main\n\nfunc main() { println(\"hello\") }\n"}}
+      - {command: write-file, input: {path: cmd/app/main_test.go, content: "//go:build unit\n\npackage main\n\nimport \"testing\"\n\nfunc TestGood(t *testing.T) {}\n"}}
+      - command: git-commit
+    steps:
+      - {mode: cli, command: test-all}
+      - {command: check-file-exists, input: {path: said.txt}, expected: {content: "hello\n"}}
+      - {command: write-file, input: {path: cmd/app/bad_test.go, content: "//go:build unit\n\npackage main\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Fatal(\"bad\") }\n"}}
+      - {mode: cli, command: test, input: {_args: [run, unit]}, expected: {exitCode: 1, stderr: {contains: ["TestBad"]}}}
+      - {mode: cli, command: test-all, expected: {exitCode: 1}}
+      - {command: write-file, input: {path: cmd/app/untagged_test.go, content: "package main\n\nimport \"testing\"\n\nfunc TestUntagged(t *testing.T) {}\n"}}
+      - {mode: cli, command: test, input: {_args: [run, lint-tags]}, expected: {exitCode: 1, stderr: {contains: ["untagged_test.go"]}}}
+
+  - name: "a lint stage names the mistake"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            test:
+              - {name: lint, runner: "forge://go-lint"}
+      - {command: write-file, input: {path: go.mod, content: "module example.com/small\n\ngo 1.25\n"}}
+      - {command: write-file, input: {path: main.go, content: "package main\n\nfunc unused() {}\n\nfunc main() {}\n"}}
+      - command: git-commit
+    steps:
+      - {mode: cli, command: test, input: {_args: [run, lint]}, expected: {exitCode: 1, stderr: {contains: ["unused"]}}}
+
+  - name: "the old order of words is refused"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            test:
+              - {name: lint, runner: "forge://generic-test-runner", spec: {command: "true"}}
+    steps:
+      - {mode: cli, command: test, input: {_args: [lint, run]}, expected: {exitCode: 1, stderr: {contains: ["lint"]}}}

@@ -86,6 +86,7 @@ func ExecuteCLIStep(binary string, step Step, data *TemplateData) (map[string]in
 	args = append(args, positionalArgs...)
 
 	cmd := exec.Command(binary, args...)
+	cmd.Env = environmentOf(data)
 
 	// Set working directory if CWD is specified.
 	if data.CWD != "" {
