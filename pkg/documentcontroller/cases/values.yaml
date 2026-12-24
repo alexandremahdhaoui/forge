@@ -29,6 +29,7 @@ documents:
             map: { type: object, properties: { a: { type: string } } }
             anything: { description: Every value }
             empty: { type: string, nullable: true }
+            newer: { type: ["null", integer] }
             color: { type: string, enum: [red, blue, "1"] }
             size: { type: integer, enum: [1, 2, 4] }
             port: { type: integer, minimum: 1, maximum: 65535 }
@@ -98,3 +99,8 @@ cases:
   - name: a_whole_number_with_a_dot_is_no_integer
     files:
       - { path: setup.yaml, document: setup, schema: Setup, text: "whole: 1.0\n" }
+  - name: a_type_with_null_accepts_an_empty_value
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "newer:\n" }
+      - { path: more.yaml, document: setup, schema: Setup, text: "newer: 5\n" }
+      - { path: wrong.yaml, document: setup, schema: Setup, text: "newer: many\n" }

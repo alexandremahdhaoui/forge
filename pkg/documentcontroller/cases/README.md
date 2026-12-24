@@ -106,6 +106,7 @@ The readers check `$ref`, `type`, `properties`, `required`, `items`, `enum`, `on
 - `allOf` joins the keys of all parts. A key that stands in two parts must fit both parts. Words beside `$ref` and beside `oneOf` count too, and `properties` beside `oneOf` join the keys of each choice.
 - When a value has the wrong type for one part, only `wrong-type` appears for this value.
 - A circle goes through `$ref`, `allOf` and `oneOf`. A reference below `properties` or `items` makes no circle.
+- `type` can be a list of one type and `"null"`, as in OpenAPI 3.1. The list means the same as this type with `nullable: true`. Every other list is refused.
 - An empty value is refused, unless the schema says `nullable: true`. A schema without `type`, `properties` and `items` accepts every value.
 - A plain value follows the core schema of YAML 1.2. `yes` and `2026-12-24` are texts, `1` is an integer and a number, and `1.0` is only a number. `<<` is a normal key.
 - An identical finding appears once, for example for an anchor and its aliases. An anchor that contains itself is a finding of the rule `syntax`.

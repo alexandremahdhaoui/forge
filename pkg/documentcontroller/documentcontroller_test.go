@@ -140,6 +140,12 @@ func TestCheck(t *testing.T) {
 			want:    []string{`f.yaml:2:1-2 wrong-type b: the value is no string, write a text, in quotes when it looks like a number`},
 		},
 		{
+			name:    "a type with null accepts an empty value and still checks its type",
+			schemas: "File: { type: object, properties: { a: { type: [string, 'null'] }, b: { type: ['null', string] } } }",
+			text:    "a:\nb: 5\n",
+			want:    []string{`f.yaml:2:4-5 wrong-type b: the value 5 is no string, write a text, in quotes when it looks like a number`},
+		},
+		{
 			name:    "a choice without a kind keeps only the names of the chosen schema",
 			schemas: "File: { type: object, properties: { a: { oneOf: [{ type: string, x-defines: port }, { type: integer }] }, b: { type: string, x-refers: port } } }",
 			text:    "a: 5\nb: \"5\"\n",

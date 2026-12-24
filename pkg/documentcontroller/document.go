@@ -220,6 +220,11 @@ func (r *documentReader) readWord(schema *documenttypes.Schema, node *yaml.Node,
 		schema.Ref = r.word(value, field)
 		r.refer(schema, &schema.Target, value, field)
 	case "type":
+		if one := typeBesideNull(value); one != nil {
+			value = one
+			schema.Nullable = true
+		}
+
 		schema.Type = r.word(value, field)
 		if schema.Type != "" && !slices.Contains(schemaTypes, schema.Type) {
 			r.refuse(value, field, unknownMessage("type", schema.Type, schemaTypes))
@@ -276,6 +281,24 @@ func (r *documentReader) readWord(schema *documenttypes.Schema, node *yaml.Node,
 		if !wordsWithoutCheck[word] && !strings.HasPrefix(word, "x-") {
 			r.refuse(keyOf(node, word), field, fmt.Sprintf("no reader checks the word %s, remove %s", quoted(word), word))
 		}
+	}
+}
+
+func typeBesideNull(value *yaml.Node) *yaml.Node {
+	if value.Kind != yaml.SequenceNode || len(value.Content) != 2 {
+		return nil
+	}
+
+	null := documenttypes.Scalar{Kind: documenttypes.String, Text: "null"}
+	left, right := followed(value.Content[0]), followed(value.Content[1])
+
+	switch {
+	case scalarOf(left) == null:
+		return right
+	case scalarOf(right) == null:
+		return left
+	default:
+		return nil
 	}
 }
 

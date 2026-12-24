@@ -72,6 +72,14 @@ documents:
       schemas:
         Menu: { allOf: [{ $ref: "#/components/schemas/Week" }] }
         Week: { oneOf: [{ type: string }, { $ref: "#/components/schemas/Menu" }] }
+  types: |
+    openapi: 3.1.0
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            dish: { type: [string, integer] }
 cases:
   - name: a_reference_without_a_target
     files:
@@ -97,3 +105,6 @@ cases:
   - name: a_circle_through_parts_and_choices
     files:
       - { path: menu.yaml, document: parts, schema: Menu, text: "dish: soup\n" }
+  - name: a_list_of_two_types
+    files:
+      - { path: menu.yaml, document: types, schema: Menu, text: "dish: soup\n" }
