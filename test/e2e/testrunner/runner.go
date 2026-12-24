@@ -17,65 +17,57 @@
 package testrunner
 
 import (
+	"errors"
 	"fmt"
-	"log"
 )
 
-// RunTestCase executes a single test case: setup, steps, then teardown.
-//
-//  1. Initializes the Steps map if nil.
-//  2. Runs setup steps (harness commands or CLI/MCP steps).
-//  3. Runs test steps with assertions.
-//  4. Runs teardown steps (always, logging errors).
-//  5. Captures results in data.Steps[step.ID] if step has Capture.
 func RunTestCase(data *TemplateData, tc TestCase) error {
 	if data.Steps == nil {
 		data.Steps = make(map[string]map[string]interface{})
 	}
 
-	// Run setup steps.
-	for i, step := range tc.Setup {
-		result, err := executeStep(data, step)
-		if err != nil {
-			return fmt.Errorf("setup step %d (%s): %w", i, stepName(step), err)
-		}
-		captureResult(data, step, result)
+	err := runSteps(data, "setup step", tc.Setup)
+	if err == nil {
+		err = runSteps(data, "step", tc.Steps)
 	}
 
-	// Run test steps.
-	for i, step := range tc.Steps {
+	return errors.Join(err, runSteps(data, "teardown step", tc.Teardown))
+}
+
+func runSteps(data *TemplateData, kind string, steps []Step) error {
+	for i, step := range steps {
 		result, err := executeStep(data, step)
 		if err != nil {
-			return fmt.Errorf("step %d (%s): %w", i, stepName(step), err)
+			return fmt.Errorf("%s %d (%s): %w", kind, i+1, stepName(step), err)
 		}
 
-		// Run assertions.
-		if step.Expected != nil && result != nil {
-			renderedExpected, err := RenderMapValues(step.Expected, data)
-			if err != nil {
-				return fmt.Errorf("step %d (%s): rendering expected: %w", i, stepName(step), err)
-			}
-			if err := AssertResult(result, renderedExpected); err != nil {
-				return fmt.Errorf("step %d (%s): %w", i, stepName(step), err)
-			}
+		if err := checkStep(data, step, result); err != nil {
+			return fmt.Errorf("%s %d (%s): %w", kind, i+1, stepName(step), err)
 		}
 
-		captureResult(data, step, result)
-	}
-
-	// Run teardown steps (always run, log errors).
-	for i, step := range tc.Teardown {
-		result, err := executeStep(data, step)
-		if err != nil {
-			log.Printf("teardown step %d (%s): %v", i, stepName(step), err)
-		}
 		captureResult(data, step, result)
 	}
 
 	return nil
 }
 
-// executeStep dispatches a step to the appropriate executor based on its mode.
+func checkStep(data *TemplateData, step Step, result map[string]interface{}) error {
+	expected, err := RenderMapValues(step.Expected, data)
+	if err != nil {
+		return fmt.Errorf("rendering expected: %w", err)
+	}
+
+	if _, declared := expected["exitCode"]; step.Mode == "cli" && !declared {
+		expected["exitCode"] = 0
+	}
+
+	if _, declared := expected["isError"]; step.Mode == "mcp" && !declared {
+		expected["isError"] = false
+	}
+
+	return AssertResult(result, expected)
+}
+
 func executeStep(data *TemplateData, step Step) (map[string]interface{}, error) {
 	// Harness commands have no mode field; they are identified by command.
 	if step.Mode == "" {

@@ -50,6 +50,7 @@ type jsonRPCError struct {
 // callToolResult holds the MCP tools/call response.
 type callToolResult struct {
 	Content []callToolContent `json:"content"`
+	IsError bool              `json:"isError"`
 }
 
 // callToolContent holds a single content item from tools/call.
@@ -210,24 +211,26 @@ func extractMCPResult(raw json.RawMessage, tool string) (map[string]interface{},
 		return nil, fmt.Errorf("mcp step %q: parsing tool result: %w", tool, err)
 	}
 
-	if len(tr.Content) == 0 {
-		return make(map[string]interface{}), nil
-	}
+	result := map[string]interface{}{}
 
-	// Find the first text content item.
 	for _, c := range tr.Content {
-		if c.Type == "text" {
-			// Try parsing as JSON first.
-			var result map[string]interface{}
-			if err := json.Unmarshal([]byte(c.Text), &result); err != nil {
-				// Not JSON; store as raw text.
-				return map[string]interface{}{"text": c.Text}, nil
-			}
-			return result, nil
+		if c.Type != "text" {
+			continue
 		}
+
+		var parsed map[string]interface{}
+		if err := json.Unmarshal([]byte(c.Text), &parsed); err != nil || parsed == nil {
+			parsed = map[string]interface{}{"text": c.Text}
+		}
+
+		result = parsed
+
+		break
 	}
 
-	return make(map[string]interface{}), nil
+	result["isError"] = tr.IsError
+
+	return result, nil
 }
 
 // cleanupProcess closes stdin and waits for the process to exit.
