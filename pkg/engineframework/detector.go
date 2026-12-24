@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
@@ -70,36 +69,6 @@ func ResolveDetector(detectorURI, forgeVersion string) (cmd string, args []strin
 	}
 
 	return cmd, runArgs, nil
-}
-
-// FindDetector locates a dependency detector binary by name.
-// It searches in the following order:
-//  1. PATH environment variable
-//  2. ./build/bin directory (common for forge self-build)
-//
-// Returns the absolute path to the binary or an error if not found.
-//
-// Deprecated: FindDetector only works when CWD is the forge repository.
-// Use ResolveDetector() + CallDetector() instead, which works from any directory
-// by using `go run` with versioned module paths.
-func FindDetector(name string) (string, error) {
-	// Try to find in PATH
-	path, err := exec.LookPath(name)
-	if err == nil {
-		return path, nil
-	}
-
-	// Try in build directory (common for forge self-build)
-	buildPath := filepath.Join(".", "build", "bin", name)
-	if _, err := os.Stat(buildPath); err == nil {
-		absPath, err := filepath.Abs(buildPath)
-		if err != nil {
-			return "", fmt.Errorf("found detector at %s but failed to resolve absolute path: %w", buildPath, err)
-		}
-		return absPath, nil
-	}
-
-	return "", fmt.Errorf("%s not found in PATH or ./build/bin", name)
 }
 
 // CallDetector calls a detector MCP server and returns dependencies.

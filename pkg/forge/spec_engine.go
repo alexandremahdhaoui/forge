@@ -166,7 +166,7 @@ func (ec *EngineConfig) Validate() error {
 		}
 		if !valid {
 			errs.AddErrorf("EngineConfig %q: invalid type %q, must be one of: %q, %q, %q",
-				ec.Alias, ec.Type, BuilderEngineConfigType,TestenvEngineConfigType, DependencyDetectorEngineConfigType)
+				ec.Alias, ec.Type, BuilderEngineConfigType, TestenvEngineConfigType, DependencyDetectorEngineConfigType)
 		}
 	}
 

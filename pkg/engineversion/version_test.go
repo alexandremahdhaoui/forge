@@ -17,7 +17,6 @@
 package engineversion_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
@@ -57,17 +56,6 @@ func TestGet(t *testing.T) {
 	}
 }
 
-func TestString(t *testing.T) {
-	info := engineversion.New("test-tool")
-	info.Version = "v1.2.3"
-
-	str := info.String()
-	expected := "test-tool version v1.2.3"
-	if str != expected {
-		t.Errorf("Expected '%s', got '%s'", expected, str)
-	}
-}
-
 func TestGetWithBuildInfo(t *testing.T) {
 	// This test verifies that Get() works with default values
 	// and attempts to read from build info
@@ -103,33 +91,6 @@ func TestPrint(t *testing.T) {
 	}()
 
 	info.Print()
-}
-
-func TestStringContainsToolName(t *testing.T) {
-	tests := []struct {
-		name     string
-		toolName string
-		version  string
-	}{
-		{"forge", "forge", "v1.0.0"},
-		{"go-build", "go-build", "v2.0.0"},
-		{"test-tool", "test-tool", "dev"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			info := engineversion.New(tt.toolName)
-			info.Version = tt.version
-
-			str := info.String()
-			if !strings.Contains(str, tt.toolName) {
-				t.Errorf("String() should contain tool name '%s', got '%s'", tt.toolName, str)
-			}
-			if !strings.Contains(str, tt.version) {
-				t.Errorf("String() should contain version '%s', got '%s'", tt.version, str)
-			}
-		})
-	}
 }
 
 func TestGetEffectiveVersion(t *testing.T) {

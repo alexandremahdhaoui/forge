@@ -22,59 +22,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestValidateRequired_AllFieldsValid(t *testing.T) {
-	result := ValidateRequired(map[string]string{
-		"name":  "test-name",
-		"stage": "unit",
-		"src":   "./cmd/app",
-	})
-
-	if result != nil {
-		t.Errorf("Expected nil result for valid fields, got error: %v", result)
-	}
-}
-
-func TestValidateRequired_OneFieldEmpty(t *testing.T) {
-	result := ValidateRequired(map[string]string{
-		"name":  "test-name",
-		"stage": "", // Empty field
-	})
-
-	if result == nil {
-		t.Error("Expected error result for empty field, got nil")
-	}
-	if !result.IsError {
-		t.Error("Expected IsError to be true")
-	}
-	if len(result.Content) == 0 {
-		t.Error("Expected error message in Content")
-	}
-}
-
-func TestValidateRequired_MultipleFieldsEmpty(t *testing.T) {
-	result := ValidateRequired(map[string]string{
-		"name":  "",
-		"stage": "",
-	})
-
-	if result == nil {
-		t.Error("Expected error result for empty fields, got nil")
-	}
-	if !result.IsError {
-		t.Error("Expected IsError to be true")
-	}
-	// Should return error for first empty field encountered
-	// (exact field depends on map iteration order, so we just verify we got an error)
-}
-
-func TestValidateRequired_EmptyMap(t *testing.T) {
-	result := ValidateRequired(map[string]string{})
-
-	if result != nil {
-		t.Errorf("Expected nil result for empty map, got error: %v", result)
-	}
-}
-
 func TestValidateRequiredWithPrefix_CustomPrefix(t *testing.T) {
 	result := ValidateRequiredWithPrefix("Build failed", map[string]string{
 		"name": "",

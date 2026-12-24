@@ -70,15 +70,6 @@ func createForgeDirs() (*ForgeDirs, error) {
 	}, nil
 }
 
-// ToMap converts ForgeDirs to a map for easy merging with MCP parameters.
-func (d *ForgeDirs) ToMap() map[string]any {
-	return map[string]any{
-		"tmpDir":   d.TmpDir,
-		"buildDir": d.BuildDir,
-		"rootDir":  d.RootDir,
-	}
-}
-
 // cleanupOldTmpDirs removes tmp directories older than the specified number of runs to keep.
 // It keeps the N most recent tmp-* directories based on modification time.
 func cleanupOldTmpDirs(keepCount int) error {

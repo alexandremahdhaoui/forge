@@ -22,7 +22,6 @@ The engine framework provides:
 - **Builder Framework** (`builder.go`) - For build engines that create artifacts
 - **TestRunner Framework** (`testrunner.go`) - For test execution engines
 - **TestEnv Subengine Framework** (`testenvsubengine.go`) - For test environment provisioning
-- **Spec Utilities** (`spec.go`) - Type-safe extraction from `map[string]any` specs
 - **Version Utilities** (`version.go`) - Git versioning for artifacts
 
 **Key Benefits:**
@@ -31,7 +30,6 @@ The engine framework provides:
 - Standardized input validation
 - Consistent error handling and response formatting
 - Reduced code duplication (typical savings: ~60% fewer lines)
-- Type-safe spec extraction with sensible defaults
 
 ## Architecture
 
@@ -60,7 +58,6 @@ The framework follows a two-layer architecture:
 │   Your Engine Implementation         │  ← Business Logic
 │   - BuilderFunc / TestRunnerFunc     │
 │   - CreateFunc / DeleteFunc          │
-│   - Spec extraction                  │
 │   - Resource management              │
 └──────────────────────────────────────┘
 ```
@@ -149,11 +146,14 @@ Use `RegisterTestEnvSubengineTools()` when your engine:
 
 ```go
 func myBuildFunc(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
-    // Extract spec values
-    outputDir := engineframework.ExtractStringWithDefault(input.Spec, "outputDir", "./build")
+    // Read the spec with the generated FromMap
+    spec, err := FromMap(input.Spec)
+    if err != nil {
+        return nil, fmt.Errorf("reading the spec of %q: %w", input.Name, err)
+    }
 
     // Perform build logic
-    if err := runBuildCommand(input.Name, outputDir); err != nil {
+    if err := runBuildCommand(input.Name, spec.OutputDir); err != nil {
         return nil, fmt.Errorf("build failed: %w", err)
     }
 
@@ -161,7 +161,7 @@ func myBuildFunc(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifac
     return engineframework.CreateVersionedArtifact(
         input.Name,
         "binary",
-        filepath.Join(outputDir, input.Name),
+        filepath.Join(spec.OutputDir, input.Name),
     )
 }
 ```
@@ -209,11 +209,14 @@ func main() {
 
 ```go
 func myTestRunnerFunc(ctx context.Context, input mcptypes.RunInput) (*forge.TestReport, error) {
-    // Extract spec values
-    testPattern := engineframework.ExtractStringWithDefault(input.Spec, "pattern", "./...")
+    // Read the spec with the generated FromMap
+    spec, err := FromMap(input.Spec)
+    if err != nil {
+        return nil, fmt.Errorf("reading the spec of stage %q: %w", input.Stage, err)
+    }
 
     // Run tests
-    output, err := runTestCommand(input.Stage, testPattern)
+    output, err := runTestCommand(input.Stage, spec.Pattern)
     if err != nil {
         // Execution error - couldn't run tests
         return nil, fmt.Errorf("failed to execute tests: %w", err)
@@ -299,12 +302,15 @@ The `CreateInput` struct provides all necessary context for creating a test envi
 
 ```go
 func myCreateFunc(ctx context.Context, input CreateInput) (*TestEnvArtifact, error) {
-    // Extract spec values
-    clusterVersion := engineframework.ExtractStringWithDefault(input.Spec, "version", "v1.27.0")
+    // Read the spec with the generated FromMap
+    spec, err := FromMap(input.Spec)
+    if err != nil {
+        return nil, fmt.Errorf("reading the spec of test environment %q: %w", input.TestID, err)
+    }
 
     // Create resource
     clusterName := fmt.Sprintf("myapp-%s", input.TestID)
-    if err := createCluster(clusterName, clusterVersion); err != nil {
+    if err := createCluster(clusterName, spec.Version); err != nil {
         return nil, fmt.Errorf("failed to create cluster: %w", err)
     }
 
@@ -322,7 +328,7 @@ func myCreateFunc(ctx context.Context, input CreateInput) (*TestEnvArtifact, err
         },
         Metadata: map[string]string{
             "my-engine.clusterName": clusterName,
-            "my-engine.version":     clusterVersion,
+            "my-engine.version":     spec.Version,
         },
         ManagedResources: []string{kubeconfigPath},
     }, nil
@@ -450,8 +456,11 @@ func runMCPServer() error {
 }
 
 func build(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
-    // Extract spec values
-    outputDir := engineframework.ExtractStringWithDefault(input.Spec, "outputDir", "./build")
+    // Read the spec with the generated FromMap
+    spec, err := FromMap(input.Spec)
+    if err != nil {
+        return nil, fmt.Errorf("reading the spec of %q: %w", input.Name, err)
+    }
 
     // Actual build logic
     // ...
@@ -465,7 +474,7 @@ func build(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, err
 1. ✅ Keep `cli.Bootstrap()` in main.go (DO NOT CHANGE)
 2. ✅ Create BuilderFunc/TestRunnerFunc/CreateFunc+DeleteFunc
 3. ✅ Move validation logic to framework (automatic)
-4. ✅ Use spec extraction utilities for configuration
+4. ✅ Read the spec with the generated `FromMap`
 5. ✅ Use version utilities for artifacts
 6. ✅ Remove manual tool registration code
 7. ✅ Remove manual validation code
@@ -505,32 +514,9 @@ func myBuildFunc(ctx context.Context, input BuildInput) (*Artifact, error) { ...
 - Compiles cleanly without ceremony
 - Matches existing MCP handler patterns
 
-### Spec Extraction Utilities
+### Reading the Spec of an Engine
 
-The framework provides type-safe extraction from `map[string]any` specs:
-
-```go
-// Extract with type conversion
-value, ok := engineframework.ExtractString(spec, "key")
-sliceVal, ok := engineframework.ExtractStringSlice(spec, "tags")
-mapVal, ok := engineframework.ExtractStringMap(spec, "labels")
-boolVal, ok := engineframework.ExtractBool(spec, "enabled")
-intVal, ok := engineframework.ExtractInt(spec, "timeout")
-
-// Extract with defaults
-value := engineframework.ExtractStringWithDefault(spec, "key", "default")
-timeout := engineframework.ExtractIntWithDefault(spec, "timeout", 30)
-
-// Require values (returns error if missing/wrong type)
-value, err := engineframework.RequireString(spec, "key")
-tags, err := engineframework.RequireStringSlice(spec, "tags")
-```
-
-**Handles JSON unmarshal edge cases:**
-
-- `[]any` with string elements → `[]string`
-- `map[string]any` with string values → `map[string]string`
-- `float64` (JSON number) → `int` (if no decimal part)
+forge-dev generates `FromMap` in `zz_generated.spec.go` from the `spec.openapi.yaml` of the engine. `FromMap` turns the `map[string]any` of a request into the typed `Spec` of the engine and refuses an unknown key by name.
 
 ### Git Versioning Utilities
 
@@ -598,14 +584,14 @@ if testsFailed {
 
 **Cause:** JSON unmarshal converts types
 
-**Solution:** Use framework extraction utilities that handle JSON edge cases
+**Solution:** Use the generated `FromMap`, which converts the types of JSON
 
 ```go
 // ❌ Wrong - doesn't handle []any with string elements
-tags := spec["tags"].([]string) // Panics!
+tags := input.Spec["tags"].([]string) // Panics!
 
-// ✅ Correct - handles JSON unmarshal edge cases
-tags, ok := engineframework.ExtractStringSlice(spec, "tags")
+// ✅ Correct - FromMap converts []any to []string
+spec, err := FromMap(input.Spec)
 ```
 
 ### Problem: cli.Bootstrap conflicts with framework

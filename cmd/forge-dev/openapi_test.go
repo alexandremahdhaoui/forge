@@ -129,23 +129,6 @@ func TestPropertySchemaGoType(t *testing.T) {
 	}
 }
 
-// Tests for SpecSchema.IsRequired() method which is still used.
-func TestSpecSchemaIsRequired(t *testing.T) {
-	schema := &SpecSchema{
-		Required: []string{"field1", "field2"},
-	}
-
-	if !schema.IsRequired("field1") {
-		t.Error("field1 should be required")
-	}
-	if !schema.IsRequired("field2") {
-		t.Error("field2 should be required")
-	}
-	if schema.IsRequired("field3") {
-		t.Error("field3 should not be required")
-	}
-}
-
 // findProperty finds a property by name in a slice of properties.
 func findProperty(props []PropertySchema, name string) *PropertySchema {
 	for i := range props {

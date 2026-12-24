@@ -114,16 +114,19 @@
 //	}
 //
 //	func buildFunc(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
-//	    // Extract spec configuration
-//	    outputDir := engineframework.ExtractStringWithDefault(input.Spec, "outputDir", "./build")
+//	    // Read the spec with the generated FromMap
+//	    spec, err := FromMap(input.Spec)
+//	    if err != nil {
+//	        return nil, fmt.Errorf("reading the spec of %q: %w", input.Name, err)
+//	    }
 //
 //	    // Perform build
-//	    if err := runBuild(input.Name, outputDir); err != nil {
+//	    if err := runBuild(input.Name, spec.OutputDir); err != nil {
 //	        return nil, fmt.Errorf("build failed: %w", err)
 //	    }
 //
 //	    // Return versioned artifact
-//	    return engineframework.CreateVersionedArtifact(input.Name, "binary", outputDir+"/"+input.Name)
+//	    return engineframework.CreateVersionedArtifact(input.Name, "binary", spec.OutputDir+"/"+input.Name)
 //	}
 //
 // # TestRunner Framework Example
@@ -148,11 +151,14 @@
 //	}
 //
 //	func runTests(ctx context.Context, input mcptypes.RunInput) (*forge.TestReport, error) {
-//	    // Extract spec configuration
-//	    testPattern := engineframework.ExtractStringWithDefault(input.Spec, "pattern", "./...")
+//	    // Read the spec with the generated FromMap
+//	    spec, err := FromMap(input.Spec)
+//	    if err != nil {
+//	        return nil, fmt.Errorf("reading the spec of stage %q: %w", input.Stage, err)
+//	    }
 //
 //	    // Run tests
-//	    output, err := executeTests(input.Stage, testPattern)
+//	    output, err := executeTests(input.Stage, spec.Pattern)
 //	    if err != nil {
 //	        // Execution error - couldn't run tests
 //	        return nil, fmt.Errorf("failed to execute tests: %w", err)
@@ -189,12 +195,15 @@
 //	}
 //
 //	func createResource(ctx context.Context, input engineframework.CreateInput) (*engineframework.TestEnvArtifact, error) {
-//	    // Extract spec configuration
-//	    version := engineframework.ExtractStringWithDefault(input.Spec, "version", "latest")
+//	    // Read the spec with the generated FromMap
+//	    spec, err := FromMap(input.Spec)
+//	    if err != nil {
+//	        return nil, fmt.Errorf("reading the spec of test environment %q: %w", input.TestID, err)
+//	    }
 //
 //	    // Create resource
 //	    resourceName := fmt.Sprintf("myapp-%s", input.TestID)
-//	    if err := provisionResource(resourceName, version); err != nil {
+//	    if err := provisionResource(resourceName, spec.Version); err != nil {
 //	        return nil, fmt.Errorf("failed to create resource: %w", err)
 //	    }
 //
@@ -206,7 +215,7 @@
 //	        },
 //	        Metadata: map[string]string{
 //	            "my-testenv.resourceName": resourceName,
-//	            "my-testenv.version":      version,
+//	            "my-testenv.version":      spec.Version,
 //	        },
 //	        ManagedResources: []string{input.TmpDir + "/config.yaml"},
 //	    }, nil
@@ -226,7 +235,6 @@
 //
 // The package also provides common utilities:
 //
-//   - Spec Extraction (spec.go): Extract typed values from map[string]any Spec fields
 //   - Git Versioning (version.go): Standardize artifact versioning with git commit hashes
 //
 // See individual framework files (builder.go, testrunner.go, testenvsubengine.go) for detailed usage.

@@ -14,11 +14,6 @@
 
 package main
 
-import (
-	"bytes"
-	"go/format"
-)
-
 // ValidateTemplateData contains the data passed to the validate.go.tmpl template.
 type ValidateTemplateData struct {
 	// PackageName is the Go package name for the generated file.
@@ -39,38 +34,4 @@ type ValidateTemplateData struct {
 	NeedsFmtImport bool
 	// SpecTypesContext holds external spec types info (nil when disabled).
 	SpecTypesContext *SpecTypesContext
-}
-
-// GenerateValidateFile generates the zz_generated.validate.go file content.
-// It uses the validate.go.tmpl template to generate Go code with:
-// - Validate function to validate a Spec struct
-// - ValidateMap function to validate a map[string]interface{}
-func GenerateValidateFile(schema *SpecSchema, config *Config, checksum string) ([]byte, error) {
-	// Prepare template data
-	data := ValidateTemplateData{
-		PackageName:    config.Generate.PackageName,
-		ChecksumHeader: ChecksumHeader(checksum),
-		EngineName:     config.Name,
-		Properties:     schema.Properties,
-	}
-
-	// Parse and execute template
-	tmpl, err := parseTemplate("validate.go.tmpl")
-	if err != nil {
-		return nil, err
-	}
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, data); err != nil {
-		return nil, err
-	}
-
-	// Format the generated code
-	formatted, err := format.Source(buf.Bytes())
-	if err != nil {
-		// Return unformatted code for debugging
-		return buf.Bytes(), err
-	}
-
-	return formatted, nil
 }
