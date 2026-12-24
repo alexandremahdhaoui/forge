@@ -24,23 +24,6 @@ artifactStorePath: .forge/artifact-store.yaml
 #
 # Parallel Engines Documentation:
 #
-# forge://parallel-builder - Runs multiple builders in parallel
-# Example usage in build section:
-#   - name: all-binaries
-#     engine: forge://parallel-builder
-#     spec:
-#       builders:
-#         - name: forge-cli
-#           engine: forge://go-build
-#           spec:
-#             src: ./cmd/forge
-#             dest: ./build/bin
-#         - name: go-test-runner
-#           engine: forge://go-build
-#           spec:
-#             src: ./cmd/go-test
-#             dest: ./build/bin
-#
 # forge://parallel-test-runner - Runs multiple test runners in parallel
 # Example usage in test section:
 #   - name: unit-and-lint
@@ -103,8 +86,6 @@ engines:
     engine: ./cmd/go-lint-tags
   - alias: go-test
     engine: ./cmd/go-test
-  - alias: parallel-builder
-    engine: ./cmd/parallel-builder
   - alias: parallel-test-runner
     engine: ./cmd/parallel-test-runner
   - alias: test-report
@@ -455,11 +436,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: parallel-builder
-    src: ./cmd/parallel-builder
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: parallel-test-runner
     src: ./cmd/parallel-test-runner
     dest: ./build/bin
@@ -563,9 +539,6 @@ build:
     engine: forge://forge-dev
   - name: gen-go-test
     src: ./cmd/go-test
-    engine: forge://forge-dev
-  - name: gen-parallel-builder
-    src: ./cmd/parallel-builder
     engine: forge://forge-dev
   - name: gen-parallel-test-runner
     src: ./cmd/parallel-test-runner

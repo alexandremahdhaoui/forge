@@ -170,6 +170,10 @@ func resolveBuiltin(engineURI, bare, forgeVersion string) (Invocation, error) {
 		return Invocation{}, fmt.Errorf("could not extract package name from engine URI: %s", engineURI)
 	}
 
+	if err := refuseRemovedEngine(engineURI, packageName); err != nil {
+		return Invocation{}, err
+	}
+
 	command, args, err := forgepath.EngineCommand(packageName, forgeVersion)
 	if err != nil {
 		return Invocation{}, fmt.Errorf("failed to resolve engine command for %s: %w", packageName, err)

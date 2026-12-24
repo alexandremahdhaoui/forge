@@ -62,7 +62,7 @@ forge test-all    # Build + run all test stages (fail-fast)
 +----------+ +------------+ +-------------+
 ```
 
-Forge starts each engine as a child process communicating over stdio. The `parallel-builder` and `parallel-test-runner` engines wrap multiple sub-engines for concurrent execution. Engine URIs (`forge://engine-name`, `alias://custom-name`) resolve to MCP servers at runtime. See [DESIGN.md](./DESIGN.md) for the full architecture.
+Forge starts each engine as a child process communicating over stdio. The `parallel-test-runner` engine wraps multiple sub-engines for concurrent execution. Engine URIs (`forge://engine-name`, `alias://custom-name`) resolve to MCP servers at runtime. See [DESIGN.md](./DESIGN.md) for the full architecture.
 
 ## Table of Contents
 
@@ -148,12 +148,12 @@ See [forge-cli.md](./docs/user/forge-cli.md) for the full command reference.
 
 ## What tools are included?
 
-Forge ships 30 CLI tools, all implemented as MCP servers.
+Every tool of Forge is an MCP server.
 
 | Category | Count | Tools | Description |
 |---|---|---|---|
 | Orchestration | 3 | forge, forge-dev, forge-e2e | CLI orchestrator, engine scaffolding, e2e testing |
-| Build Engines | 4 | go-build, container-build, generic-builder, parallel-builder | Go binaries, container images, arbitrary commands, parallel builds |
+| Build Engines | 3 | go-build, container-build, generic-builder | Go binaries, container images, arbitrary commands |
 | Dependency Detection | 3 | go-dependency-detector, go-gen-mocks-dep-detector, go-gen-openapi-dep-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
 | Test Runners | 4 | go-test, go-lint-tags, generic-test-runner, parallel-test-runner | Go tests, build tag verification, arbitrary commands, parallel runs |
@@ -181,7 +181,7 @@ No. `generic-builder` wraps any shell command as a build step. `generic-test-run
 `go-dependency-detector` scans Go AST to record file paths, modification timestamps, and `go.mod` package versions. On subsequent builds, Forge compares current state against stored dependencies and skips unchanged artifacts. See [lazy-rebuild.md](./docs/user/lazy-rebuild.md).
 
 **Can AI agents use Forge directly?**
-Yes. Run `forge --mcp` to start Forge as an MCP server. All 30 engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.
+Yes. Run `forge --mcp` to start Forge as an MCP server. All engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.
 
 **How do test environments work?**
 Testenv sub-engines compose into sequential chains. Each sub-engine (Kind cluster, TLS registry, Helm charts) propagates environment variables to the next via `envPropagation` config. Template expansion (`{{.Env.KUBECONFIG}}`) enables dynamic configuration. See [testing.md](./docs/user/testing.md).

@@ -291,7 +291,6 @@ force flag: deleting an output is how a rebuild is asked for by hand.
 
 ### Parallel Execution
 
-- **parallel-builder**: Wraps N build engines, runs concurrently, collects results.
 - **parallel-test-runner**: Wraps N test runners, runs concurrently, merges TestReports.
   - `primaryCoverageRunner` selects which runner provides coverage data.
   - `TestStats` are summed across all runners.
@@ -451,7 +450,7 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 
 ### Component Catalog
 
-30 CLI tools in `cmd/`, built with Go 1.25.0:
+The tools in `cmd/`, built with Go 1.25.0:
 
 | Name | Location | Category | MCP Tools |
 |------|----------|----------|-----------|
@@ -461,7 +460,6 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | go-build | `cmd/go-build` | Build Engine | `build` |
 | container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
-| parallel-builder | `cmd/parallel-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
 | go-gen-mocks-dep-detector | `cmd/go-gen-mocks-dep-detector` | Dependency Detection | `detectDependencies` |
 | go-gen-openapi-dep-detector | `cmd/go-gen-openapi-dep-detector` | Dependency Detection | `detectDependencies` |

@@ -7,7 +7,7 @@
 ```bash
 git clone https://github.com/alexandremahdhaoui/forge.git
 cd forge
-go run ./cmd/forge build          # Build all 30 engines
+go run ./cmd/forge build          # Build all engines
 go run ./cmd/forge test-all       # Build + run all 7 test stages
 ```
 
@@ -90,7 +90,7 @@ go run ./cmd/forge test integration delete <id>   # Teardown environment
 
 ```
 forge/
-├── cmd/                  # 30 CLI tools, each an MCP server
+├── cmd/                  # The tools, each an MCP server
 │   ├── forge/            # Main orchestrator
 │   ├── forge-dev/        # Engine scaffolding generator
 │   ├── forge-e2e/        # End-to-end test runner
@@ -107,7 +107,7 @@ forge/
 
 ## What does each CLI tool do?
 
-All 30 tools are MCP servers speaking JSON-RPC 2.0 over stdio.
+All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 
 **Orchestration (4):**
 
@@ -117,14 +117,13 @@ All 30 tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `forge-dev` | Engine scaffolding code generator. Creates new engines from OpenAPI specs. |
 | `forge-e2e` | End-to-end test runner for Forge itself. |
 
-**Build Engines (4):**
+**Build Engines (3):**
 
 | Tool | Purpose |
 |---|---|
 | `go-build` | Builds Go binaries with git version injection via ldflags. |
 | `container-build` | Builds container images using Kaniko. |
 | `generic-builder` | Wraps any shell command as a build step. |
-| `parallel-builder` | Runs multiple build engines concurrently. |
 
 **Test Environment (5):**
 

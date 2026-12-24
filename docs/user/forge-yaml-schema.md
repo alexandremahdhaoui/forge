@@ -73,8 +73,8 @@ says otherwise, and a stale lock fails it instead of self-healing into bytes
 nobody can reproduce. Regenerating a lock is `forge-factory lock`, never a
 build. Every build engine holds the invariant that a build writes no
 lockfile; the setting reaches only the engines that declare
-`capabilities.frozen` in their `forge-dev.yaml` (go-build, generic-builder,
-parallel-builder), where it decides whether the lock is proved before
+`capabilities.frozen` in their `forge-dev.yaml` (go-build, generic-builder),
+where it decides whether the lock is proved before
 compiling. There is no flag: the repo declares it once.
 
 **Example:**

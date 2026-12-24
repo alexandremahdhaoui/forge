@@ -220,7 +220,6 @@ func AllEngines(repoRoot string) []Engine {
 		{Name: "forge-e2e", BinaryPath: filepath.Join(buildBin, "forge-e2e"), SupportsMCP: true},
 		{Name: "forge-dev", BinaryPath: filepath.Join(buildBin, "forge-dev"), SupportsMCP: true},
 		{Name: "container-build-simple", BinaryPath: filepath.Join(buildBin, "container-build-simple"), SupportsMCP: true},
-		{Name: "parallel-builder", BinaryPath: filepath.Join(buildBin, "parallel-builder"), SupportsMCP: true},
 		{Name: "go-gen-bpf", BinaryPath: filepath.Join(buildBin, "go-gen-bpf"), SupportsMCP: true},
 		{Name: "go-gen-protobuf", BinaryPath: filepath.Join(buildBin, "go-gen-protobuf"), SupportsMCP: true},
 		{Name: "go-license-header", BinaryPath: filepath.Join(buildBin, "go-license-header"), SupportsMCP: true},

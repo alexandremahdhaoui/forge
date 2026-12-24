@@ -53,8 +53,6 @@ engines:
     path: cmd/license-header
   - name: license-lint
     path: cmd/license-lint
-  - name: parallel-builder
-    path: cmd/parallel-builder
   - name: parallel-test-runner
     path: cmd/parallel-test-runner
   - name: test-report
