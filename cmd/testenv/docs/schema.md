@@ -149,10 +149,10 @@ testEnvironments:
     metadata:
       testenv-kind.clusterName: "forge-test-integration-20250106-abc123"
       testenv-kind.kubeconfigPath: ".forge/tmp/.../kubeconfig"
-      testenv-lcr.registryFQDN: "testenv-lcr.testenv-lcr.svc.cluster.local:31906"
+      testenv-lcr.registryFQDN: "testenv-lcr.testenv-lcr.svc.cluster.local:5000"
     env:
       KUBECONFIG: ".forge/tmp/.../kubeconfig"
-      TESTENV_LCR_FQDN: "testenv-lcr.testenv-lcr.svc.cluster.local:31906"
+      TESTENV_LCR_FQDN: "testenv-lcr.testenv-lcr.svc.cluster.local:5000"
     managedResources:
       - ".forge/tmp/.../kubeconfig"
       - ".forge/tmp/.../ca.crt"
