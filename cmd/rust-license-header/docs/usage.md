@@ -43,11 +43,7 @@ Built-in excluded directories: `target`, `.git`, `build`, `tmp`, `node_modules`.
 
 ## What counts as "already has a header"?
 
-rust-license-header reads a file's leading run of blank lines and `//` line
-comments, before any real code. If any of those lines contains `Copyright`,
-`SPDX-License-Identifier`, or `Licensed under`, the file is left completely
-untouched, including its existing year and holder. A file is only ever
-given a new header if none of its leading comments match any of those.
+The document of [license-header](../../license-header/docs/usage.md) lists the marks of a header and the marks of a generated file. All license engines use the same marks.
 
 ## What year does a new header get?
 
@@ -59,5 +55,4 @@ engine runs again in 2026, that file's header still reads 2024.
 
 - Anything under `target/`, `.git/`, `build/`, `tmp/`, `node_modules/`, or a
   directory named in `excludeDirs`
-- Any file whose first non-empty line starts with `// Code generated`, the
-  same convention `go-lint-licenses` uses for Go files
+- Any generated file

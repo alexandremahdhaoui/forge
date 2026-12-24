@@ -48,10 +48,7 @@ Built-in excluded directories: `target`, `vendor`, `.git`, `build`, `tmp`,
 
 ## What counts as "already has a header"?
 
-Same rule `go-lint-licenses` uses: the leading run of blank lines and `//`
-line comments, before any real code. If any of those lines contains
-`Copyright`, `SPDX-License-Identifier`, or `Licensed under`, the file is
-left completely untouched, including its existing year and holder.
+The document of [license-header](../../license-header/docs/usage.md) lists the marks of a header and the marks of a generated file. All license engines use the same marks. A new header stands below a build tag.
 
 ## What year does a new header get?
 

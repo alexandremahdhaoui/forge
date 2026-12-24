@@ -24,19 +24,13 @@ forge test run verify-license
 
 ## What license patterns are valid?
 
-Files must have one of these patterns in the first 15 lines:
-
-```go
-// Copyright ...
-// SPDX-License-Identifier: ...
-// Licensed under ...
-```
+The document of [license-header](../../license-header/docs/usage.md) lists the marks of a header and the marks of a generated file. All license engines use the same marks. The first comments of a file must hold one mark of a header.
 
 ## What files are checked?
 
 - All `*.go` files recursively
 - Skips: `vendor/`, `.git/`, `.tmp/`, `node_modules/`
-- Skips generated files (files starting with `// Code generated`)
+- Skips generated files
 
 ## How do I add a license header?
 
