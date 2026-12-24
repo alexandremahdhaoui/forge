@@ -22,15 +22,8 @@ import (
 	"os"
 )
 
-// DigestPrefix names the algorithm every digest in the artifact store
-// carries, so a reader never guesses.
 const DigestPrefix = "sha256:"
 
-// DigestFile answers the content digest of one file, as the store records
-// it: "sha256:" and the hex of the file's bytes. Freshness is decided by
-// comparing this, never by a modification time - a touch changes nothing,
-// a one-byte edit changes everything, and a file that came back from a
-// clone with today's date is exactly as fresh as its content says.
 func DigestFile(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -46,9 +39,31 @@ func DigestFile(path string) (string, error) {
 	return DigestPrefix + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// DependencyOf records one path as a dependency with its current digest.
+func DigestFileOrNamesInDirectory(path string) (string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("digesting %s: %w", path, err)
+	}
+
+	if !info.IsDir() {
+		return DigestFile(path)
+	}
+
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return "", fmt.Errorf("digesting the names in %s: %w", path, err)
+	}
+
+	h := sha256.New()
+	for _, entry := range entries {
+		h.Write([]byte(entry.Name() + "\x00"))
+	}
+
+	return DigestPrefix + hex.EncodeToString(h.Sum(nil)), nil
+}
+
 func DependencyOf(path string) (ArtifactDependency, error) {
-	digest, err := DigestFile(path)
+	digest, err := DigestFileOrNamesInDirectory(path)
 	if err != nil {
 		return ArtifactDependency{}, err
 	}

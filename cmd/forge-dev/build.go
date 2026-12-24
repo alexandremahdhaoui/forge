@@ -139,6 +139,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 	// Step 6: Generate the files using templates
 	generatedFiles := []string{}
+	readByGenerators := []string{}
 
 	// The runnable contract is emitted for every language: the inputs a run
 	// needs, derived from runtime: and the spec's required keys.
@@ -187,6 +188,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 		inputs := append([]string{configPath}, config.specPaths(srcDir)...)
 		inputs = append(inputs, usagePath)
+		inputs = append(inputs, readByGenerators...)
 		if license.Path != "" {
 			inputs = append(inputs, license.Path)
 		}
@@ -222,7 +224,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return err
 		}
 
-		files, err := generateExternal(externalCall{
+		paths, err := generateExternal(externalCall{
 			srcDir:      srcDir,
 			config:      config,
 			generator:   config.ConfigGenerator.Engine,
@@ -235,7 +237,8 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return err
 		}
 
-		generatedFiles = append(generatedFiles, files...)
+		generatedFiles = append(generatedFiles, paths.written...)
+		readByGenerators = append(readByGenerators, paths.read...)
 
 		return nil
 	}
@@ -248,7 +251,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return nil, err
 		}
 
-		files, err := generateExternal(externalCall{
+		paths, err := generateExternal(externalCall{
 			srcDir:      srcDir,
 			config:      config,
 			generator:   config.Generator,
@@ -259,7 +262,8 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return nil, err
 		}
 
-		generatedFiles = append(generatedFiles, files...)
+		generatedFiles = append(generatedFiles, paths.written...)
+		readByGenerators = append(readByGenerators, paths.read...)
 
 		if err := generateConfig(); err != nil {
 			return nil, err

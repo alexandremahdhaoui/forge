@@ -143,6 +143,33 @@ func TestShouldRebuild_DependencyChanged(t *testing.T) {
 	}
 }
 
+func TestANewFileInARecordedDirectoryRebuilds(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "bin")
+	writeFile(t, out, "binary")
+
+	listed := filepath.Join(dir, "listed")
+	if err := os.Mkdir(listed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, filepath.Join(listed, "one.yaml"), "a: 1")
+
+	store := storeWith(binaryArtifact(t, out, recorded(t, listed)))
+
+	rebuild, reason, err := shouldRebuild("test-artifact", []string{hostPlatform()}, store)
+	if err != nil || rebuild {
+		t.Fatalf("an unchanged directory must not rebuild, got %v %q %v", rebuild, reason, err)
+	}
+
+	writeFile(t, filepath.Join(listed, "two.yaml"), "a: 1")
+
+	rebuild, reason, err = shouldRebuild("test-artifact", []string{hostPlatform()}, store)
+	if err != nil || !rebuild || reason != "dependency "+listed+" changed" {
+		t.Fatalf("a new file in a recorded directory must rebuild, got %v %q %v", rebuild, reason, err)
+	}
+}
+
 // A touch is not a change. The old rule compared modification times to the
 // second, so a fresh clone, a checkout, or a stray touch rebuilt everything
 // it had no reason to; the digest sees the same bytes and skips.

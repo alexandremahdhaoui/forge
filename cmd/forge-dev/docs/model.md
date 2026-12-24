@@ -69,10 +69,18 @@ normalized model and answers files:
 {"name","version","description","kind","language","packageName",
  "layout","runtime","openapiSpec","protoSpec","wiringSpec","checksum","srcDir"}
 // output
-{"files":[{"path":"zz_generated_gui.rs","content":"..."}],"manifest":false}
+{"files":[{"path":"zz_generated_gui.rs","content":"..."}],"manifest":false,
+ "reads":["../shared/colors.yaml","../shared"]}
 ```
 
-Paths are relative to the engine directory and never escape it. The
+`reads` is optional. The list names every file and every directory that
+the generator read on its own. A path in `reads` is absolute or relative to
+`srcDir`, and may point outside of the engine directory. forge-dev records
+the digest of each file. forge-dev records the sorted names in a listed
+directory, so a new file changes the record. A listed path that does not
+exist fails the build before forge-dev writes the files of the generator.
+
+Paths in `files` are relative to the engine directory and never escape it. The
 generator resolves like every engine: `forge://` through the factory and
 register, so a generator is versioned, proven and cached like anything
 else it generates for.

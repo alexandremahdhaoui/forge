@@ -45,6 +45,7 @@ type GeneratorModel struct {
 type GeneratorOutput struct {
 	Files    []GeneratedFile `json:"files"`
 	Manifest bool            `json:"manifest,omitempty"`
+	Reads    []string        `json:"reads,omitempty"`
 }
 
 type GeneratedFile struct {
@@ -108,7 +109,12 @@ type externalCall struct {
 	configOnly  bool
 }
 
-func generateExternal(call externalCall) ([]string, error) {
+type cellPaths struct {
+	written []string
+	read    []string
+}
+
+func generateExternal(call externalCall) (*cellPaths, error) {
 	srcDir, config, generatorURI := call.srcDir, call.config, call.generator
 
 	model := GeneratorModel{
@@ -181,6 +187,11 @@ func generateExternal(call externalCall) ([]string, error) {
 		return nil, err
 	}
 
+	read, err := existingReads(generatorURI, srcDir, output.Reads)
+	if err != nil {
+		return nil, err
+	}
+
 	written := []string{}
 
 	for _, file := range placed {
@@ -200,7 +211,32 @@ func generateExternal(call externalCall) ([]string, error) {
 		return nil, err
 	}
 
-	return written, nil
+	return &cellPaths{written: written, read: read}, nil
+}
+
+func existingReads(generatorURI, srcDir string, listed []string) ([]string, error) {
+	paths := make([]string, 0, len(listed))
+
+	for _, path := range listed {
+		if path == "" {
+			return nil, fmt.Errorf("generator %s lists an empty path below reads", generatorURI)
+		}
+
+		full := path
+		if !filepath.IsAbs(path) {
+			full = filepath.Join(srcDir, path)
+		}
+
+		if _, err := os.Stat(full); os.IsNotExist(err) {
+			return nil, fmt.Errorf("generator %s lists %s below reads, and %s does not exist", generatorURI, path, full)
+		} else if err != nil {
+			return nil, fmt.Errorf("looking for %s, which generator %s lists below reads: %w", path, generatorURI, err)
+		}
+
+		paths = append(paths, full)
+	}
+
+	return paths, nil
 }
 
 func placeAnsweredPath(generatorURI, outputDir, answered string) (string, error) {
