@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,6 +27,8 @@ import (
 )
 
 const mcpToolCallTimeout = 15 * time.Minute
+
+var errEngineNotStarted = errors.New("the engine did not start")
 
 type engineInvocation struct {
 	command string
@@ -53,7 +56,7 @@ func callMCPEngine(engine engineInvocation, toolName string, params interface{})
 
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to MCP server %s %v: %w", engine.command, engine.args, err)
+		return nil, fmt.Errorf("%w: failed to connect to MCP server %s %v: %w", errEngineNotStarted, engine.command, engine.args, err)
 	}
 	defer func() { _ = session.Close() }()
 
@@ -113,7 +116,7 @@ func newTestenvCommands() *testenvCommands {
 func invokeEngineTool(engineURI string, toolName string, params map[string]any) (interface{}, error) {
 	engine, err := resolveEngineURI(engineURI)
 	if err != nil {
-		return nil, fmt.Errorf("failed to resolve engine %s: %w", engineURI, err)
+		return nil, fmt.Errorf("%w: failed to resolve engine %s: %w", errEngineNotStarted, engineURI, err)
 	}
 
 	return callMCPEngine(engine, toolName, params)
