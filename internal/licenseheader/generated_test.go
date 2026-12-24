@@ -73,7 +73,7 @@ func TestAGeneratedFileGetsNoHeaderOutsideOfAnApacheRepository(t *testing.T) {
 func TestARepositoryWithoutACompleteLicenseGetsANoteThatNamesTheFileAndTheProgram(t *testing.T) {
 	root := newRepository(t, map[string]string{"a.go": "package a\n"})
 	path := filepath.Join(root, "LICENSE")
-	repair := ", so the generated files get no license header. Run the program license-header, then forge build --force"
+	repair := ", so the generated files get no license header. Run the program license-header, then forge build"
 
 	license, err := LicenseAbove(root)
 	require.NoError(t, err)

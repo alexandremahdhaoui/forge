@@ -40,7 +40,7 @@ func LicenseAbove(dir string) (License, error) {
 
 	path := filepath.Join(root, licenseName)
 	noHeader := ", so the generated files get no license header"
-	repair := ". Run the program license-header, then forge build --force"
+	repair := ". Run the program license-header, then forge build"
 
 	license, err := readLicense(root, []string{licenseName})
 
