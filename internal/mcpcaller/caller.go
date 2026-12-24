@@ -25,11 +25,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// toArguments turns whatever a caller passed into the map CallTool wants.
-//
-// This used to be a type switch whose default asserted params.(map[string]any).
-// That branch is only reachable when params is not a map, so it panicked every
-// time it ran. A struct is the normal thing to pass, so it goes through JSON.
 func toArguments(params interface{}) (map[string]any, error) {
 	switch p := params.(type) {
 	case nil:
@@ -52,41 +47,29 @@ func toArguments(params interface{}) (map[string]any, error) {
 	return out, nil
 }
 
-// Caller provides MCP calling and engine resolution functionality.
 type Caller struct {
 	forgeVersion string
 }
 
-// NewCaller creates a new Caller with the specified forge version.
 func NewCaller(forgeVersion string) *Caller {
 	return &Caller{forgeVersion: forgeVersion}
 }
 
-// CallMCP spawns MCP server process and calls tool.
-// This is adapted from cmd/forge/mcp_client.go:callMCPEngine (lines 31-102)
 func (c *Caller) CallMCP(command string, args []string, toolName string, params interface{}) (interface{}, error) {
-	// Create command to spawn MCP server
-	// Append --mcp flag to the args
 	cmdArgs := append(args, "--mcp")
 	cmd := exec.Command(command, cmdArgs...)
-	// Inherit environment variables from parent process
 	cmd.Env = os.Environ()
-
-	// Forward stderr from the MCP server to show build logs
 	cmd.Stderr = os.Stderr
 
-	// Create MCP client
 	client := mcp.NewClient(&mcp.Implementation{
 		Name:    "forge-parallel",
 		Version: c.forgeVersion,
 	}, nil)
 
-	// Create command transport
 	transport := &mcp.CommandTransport{
 		Command: cmd,
 	}
 
-	// Connect to the MCP server
 	ctx := context.Background()
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
@@ -99,7 +82,6 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 		return nil, fmt.Errorf("encoding arguments for %s: %w", toolName, err)
 	}
 
-	// Call the tool
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name:      toolName,
 		Arguments: arguments,
@@ -108,7 +90,6 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 		return nil, fmt.Errorf("MCP tool call failed: %w", err)
 	}
 
-	// Check if result indicates an error
 	if result.IsError {
 		errMsg := "unknown error"
 		if len(result.Content) > 0 {
@@ -119,7 +100,6 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 		return nil, fmt.Errorf("tool call failed: %s", errMsg)
 	}
 
-	// Return the structured content if available
 	if result.StructuredContent != nil {
 		return result.StructuredContent, nil
 	}
@@ -127,9 +107,6 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 	return nil, nil
 }
 
-// ResolveEngine parses engine URI to command and args.
-// Note: This only handles forge:// URIs. alias:// URIs are NOT supported here
-// because alias resolution requires forge.yaml spec access.
 func (c *Caller) ResolveEngine(engineURI string) (string, []string, error) {
 	engineType, inv, err := engineresolver.ParseEngineURI(engineURI, c.forgeVersion)
 	if err != nil {
