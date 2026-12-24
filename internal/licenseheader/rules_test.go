@@ -179,6 +179,13 @@ func TestAnExcludeListThatLeavesNoSourceFileIsRefused(t *testing.T) {
 
 	assert.Len(t, lint(t, root, "src").Problems, 1)
 
+	writeFile(t, root, ".gitignore", hashNotice+"\nout/\n")
+	_, err := LintRepository(t.Context(), root, []string{"**/*.go"})
+	require.ErrorContains(t, err, "the exclude list leaves no source file to check")
+
+	ignoreListOnly := newLicensedRepository(t, map[string]string{"README.md": "text\n", ".gitignore": "out/\n"})
+	assert.Empty(t, lint(t, ignoreListOnly, ".gitignore").Problems)
+
 	documents := newLicensedRepository(t, map[string]string{"README.md": "text\n", "vendor/a.go": "package a\n"})
 	assert.Empty(t, lint(t, documents, "README.md", "vendor").Problems)
 }

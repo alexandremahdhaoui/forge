@@ -35,7 +35,7 @@ Put the entry before the code generators. A new header changes the checksum of a
 | `holder` | Yes | Copyright holder that new headers and a new LICENSE name |
 | `exclude` | No | Files and directories that get no header |
 
-An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path. The engine also refuses an entry that matches every file, and a list that leaves no source file to check.
+An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path. The engine also refuses an entry that matches every file, and a list that leaves no source file to check. An ignore list like `.gitignore` does not count as a source file here.
 
 The setting `exclude` means the same in license-lint. A YAML anchor declares the list once for both engines:
 

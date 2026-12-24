@@ -257,7 +257,8 @@ var languageByName = []struct {
 	{regexp.MustCompile(`^go\.(?:mod|work)$`), slashLanguage},
 	{regexp.MustCompile(`^(?:GNUmakefile|[Mm]akefile)$`), hashLanguage},
 	{regexp.MustCompile(`^\.env(?:rc|\.(?:local|dev|development|prod|production|test|testing|stage|staging|ci|docker))?$|\.env$|^\.(?:bashrc|bash_profile|profile|zshrc|zshenv)$`), shellLanguage},
-	{regexp.MustCompile(`\.[a-z-]*ignore$|^\.gitattributes$`), hashLanguage},
+	{ignoreListName, hashLanguage},
+	{regexp.MustCompile(`^\.gitattributes$`), hashLanguage},
 	{regexp.MustCompile(`^requirements?(?:[-_.].*)?\.txt$|^(?:etc_)?hosts$`), hashLanguage},
 	{regexp.MustCompile(`^\.clang-(?:format|tidy)$`), yamlLanguage},
 	{regexp.MustCompile(`\.conf$`), confLanguage},
@@ -266,6 +267,7 @@ var languageByName = []struct {
 var (
 	dockerfileName      = regexp.MustCompile(`^(?:Dockerfile|Containerfile)(?:\.[^.]+)?$`)
 	besideADockerfile   = regexp.MustCompile(`\.(?:dockerignore|containerignore|md|json|txt|xml|tmpl|tpl|gotpl)$`)
+	ignoreListName      = regexp.MustCompile(`\.[a-z-]*ignore$`)
 	lockFileName        = regexp.MustCompile(`[.-]lock\.(?:ya?ml|toml|hcl)$`)
 	copyOfAFile         = regexp.MustCompile(`(?:\.(?:example|sample|bak))+$`)
 	chezmoiDot          = regexp.MustCompile(`^dot_`)

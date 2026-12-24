@@ -407,15 +407,15 @@ func readRepository(ctx context.Context, root, holder string, exclude []string) 
 	}
 
 	excludesSource := slices.ContainsFunc(repo.files, func(file sourceFile) bool { return file.excludedSource })
-	if excludesSource && !slices.ContainsFunc(repo.files, sourceFile.isChecked) {
+	if excludesSource && !slices.ContainsFunc(repo.files, sourceFile.isCheckedSource) {
 		return repo, errors.New("the exclude list leaves no source file to check: name the foreign files only")
 	}
 
 	return repo, nil
 }
 
-func (f sourceFile) isChecked() bool {
-	return f.state != leftOut && f.state != unknownLanguage
+func (f sourceFile) isCheckedSource() bool {
+	return f.state != leftOut && f.state != unknownLanguage && !ignoreListName.MatchString(f.path)
 }
 
 func listFiles(ctx context.Context, root string) ([]string, error) {
@@ -526,7 +526,7 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 		file.state, file.reason = r.stateOf(path, lang, content)
 	case byExcludeList:
 		state, _ := r.stateOf(path, lang, content)
-		file.excludedSource = isKnown && state != leftOut && r.reasonToLeaveOut(path, inChart, nil) == ""
+		file.excludedSource = isKnown && state != leftOut && !ignoreListName.MatchString(path) && r.reasonToLeaveOut(path, inChart, nil) == ""
 	}
 	if file.state != leftOut && !isKnown {
 		file.state, file.reason = unknownLanguage, endingOf(path)
