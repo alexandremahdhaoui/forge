@@ -313,6 +313,8 @@ func (r repository) notes() []string {
 		switch {
 		case file.state == unknownLanguage:
 			unknown = append(unknown, "no header, unknown language: "+file.path)
+		case file.state == licensed && file.reason != "":
+			notes = append(notes, fmt.Sprintf("%s has the header, but below the header stands the foreign mark %q", file.path, file.reason))
 		case file.reason == asAnsibleVault:
 			notes = append(notes, "left out, encrypted by Ansible Vault: "+file.path)
 		case file.reason == asOwnLicense && !seen[r.licenseAbove(file.path)]:
@@ -597,7 +599,7 @@ func (r repository) stateOf(path string, lang language, content []byte) (fileSta
 	case isGenerated(path, lang, content):
 		return leftOut, asGenerated
 	case carriesHeader(lang, content, r.holder):
-		return licensed, ""
+		return licensed, foreignMarkBesideTheHeader(lang, content, r.holder)
 	}
 
 	if mark := foreignMarkOf(lang, content); mark != "" {

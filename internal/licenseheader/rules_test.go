@@ -148,6 +148,35 @@ func TestAGrantBelowTheFirstCodeIsAForeignMark(t *testing.T) {
 	}
 }
 
+func TestAForeignMarkBelowTheHeaderOfTheHolderIsANoteAndNoProblem(t *testing.T) {
+	rewrapped := strings.ReplaceAll(slashNotice, "you may not use this file except in compliance with the License.\n//", "you may not use this file except in compliance with the License.")
+	files := map[string]string{
+		"noted1.go":   slashNotice + "// Portions Copyright (c) 2020 Someone, MIT, see NOTICE\n\npackage a\n",
+		"noted2.go":   slashNotice + "\npackage a\n\n/*\nReleased under the MIT license\n*/\n",
+		"noted3.c":    "/*\n * Copyright 2026 " + testHolder + "\n * SPDX-License-Identifier: Apache-2.0\n */\nint a;\n/* GPLv2 */\n",
+		"silent1.go":  slashNotice + "\npackage a\n\n// An ordinary comment.\n",
+		"silent2.c":   "/* Copyright 2026 " + testHolder + "\n * SPDX-License-Identifier: Apache-2.0 */\nint a;\nint license;\n",
+		"silent3.go":  strings.ReplaceAll(slashNotice, "http://", "https://") + "\npackage a\n",
+		"silent4.go":  rewrapped + "\npackage a\n",
+		"silent5.xml": "<!-- Copyright 2026 " + testHolder + "\n  SPDX-License-Identifier: Apache-2.0 -->\n<license/>\n",
+	}
+	root := newLicensedRepository(t, files)
+	notes := []string{
+		`noted1.go has the header, but below the header stands the foreign mark "Portions Copyright (c) 2020 Someone, MIT, see NOTICE"`,
+		`noted2.go has the header, but below the header stands the foreign mark "Released under the MIT license"`,
+		`noted3.c has the header, but below the header stands the foreign mark "GPLv2"`,
+	}
+
+	linted := lint(t, root)
+	assert.Empty(t, linted.Problems)
+	assert.Equal(t, notes, linted.Notes)
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+	assert.Equal(t, notes, result.Notes)
+}
+
 func TestTheWholeFileGetsTheSameCheckForForeignMarks(t *testing.T) {
 	block := func(open, text, end string) string { return open + "\n" + text + "\n" + end + "\n" }
 

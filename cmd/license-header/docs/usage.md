@@ -105,6 +105,8 @@ The word `license` in code is no mark, so a `Cargo.toml` with `license = "Apache
 
 A file with a foreign mark and without a header stays untouched, and the engine prints the path and the mark. license-lint fails for such a file until an `exclude` entry names the file. The rule also stops at your own comment about a license, because naming your file is safer than putting your name on foreign code. Write the complete header by hand above such a comment.
 
+A file with the complete header and a foreign mark below the header passes, and both engines print a note with the path and the mark.
+
 The engine cannot see foreign code without a mark. The texts `@author John Smith` and `Adapted from https://example.org` are no marks. Name such code in `exclude` before the first run.
 
 ## Which files get no header?

@@ -89,6 +89,22 @@ func copyrightLineOf(holder string) *regexp.Regexp {
 	)
 }
 
+func foreignMarkBesideTheHeader(lang language, content []byte, holder string) string {
+	copyrightLine := copyrightLineOf(holder)
+
+	var rest strings.Builder
+	for line := range strings.Lines(string(withoutByteOrderMark(content))) {
+		text := strings.ReplaceAll(commentText(line), "https://www.apache.org", "http://www.apache.org")
+		isHeaderLine := strings.Contains(apacheNotice, text) || copyrightLine.MatchString(text) || apacheSPDXLine.MatchString(text)
+		if text != "" && isHeaderLine {
+			line = commentStart.FindString(strings.TrimSpace(line)) + " " + commentEnd.FindString(strings.TrimSpace(line)) + "\n"
+		}
+		rest.WriteString(line)
+	}
+
+	return foreignMarkOf(lang, []byte(rest.String()))
+}
+
 func foreignMarkOf(lang language, content []byte) string {
 	hasNoComments := len(lang.lineComments)+len(lang.blockComments) == 0
 	if hasNoComments {
