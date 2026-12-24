@@ -89,9 +89,8 @@ The testenv system provides a composable, extensible way to create and manage te
 **Responsibilities**:
 - Deploy registry to existing kind cluster (from testenv-kind)
 - Generate registry credentials and TLS certificates
-- Configure /etc/hosts entry
+- Teach the nodes of the cluster the address and the certificate authority of the registry
 - Return registry FQDN and credential paths
-- Cleanup registry deployment
 
 **MCP Tools**:
 - `create`: Deploy container registry

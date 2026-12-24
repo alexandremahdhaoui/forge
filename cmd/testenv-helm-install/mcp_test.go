@@ -179,44 +179,6 @@ func TestAChartWithNoSourceIsRefusedBeforeHelmRuns(t *testing.T) {
 	}
 }
 
-func TestExtractRepoNameFromURL(t *testing.T) {
-	tests := []struct {
-		name string
-		url  string
-		want string
-	}{
-		{
-			name: "podinfo repo",
-			url:  "https://stefanprodan.github.io/podinfo",
-			want: "podinfo",
-		},
-		{
-			name: "with trailing slash",
-			url:  "https://charts.bitnami.com/bitnami/",
-			want: "bitnami",
-		},
-		{
-			name: "simple url",
-			url:  "https://example.com",
-			want: "example.com",
-		},
-		{
-			name: "nested path",
-			url:  "https://charts.example.com/stable/releases",
-			want: "releases",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := extractRepoNameFromURL(tt.url)
-			if got != tt.want {
-				t.Errorf("extractRepoNameFromURL(%q) = %q, want %q", tt.url, got, tt.want)
-			}
-		})
-	}
-}
-
 func TestResolveSemVerTag(t *testing.T) {
 	// Create a temporary git repository with tags
 	tmpDir := t.TempDir()

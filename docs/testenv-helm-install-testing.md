@@ -125,7 +125,7 @@ go build -o ./build/bin/testenv-lcr ./cmd/testenv-lcr
 testenv-lcr provides:
 - TLS-enabled registry with self-signed certificates
 - htpasswd authentication
-- Automatic /etc/hosts configuration
+- No root rights on your machine
 - Registry FQDN: `testenv-lcr.testenv-lcr.svc.cluster.local:5000`
 - CA certificate exported to tmpDir
 - Credentials exported to tmpDir

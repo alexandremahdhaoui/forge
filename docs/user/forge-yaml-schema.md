@@ -695,7 +695,6 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 
 **Environment Variables:**
 - `CONTAINER_ENGINE` - Container engine (docker/podman)
-- `PREPEND_CMD` - Command prefix (e.g., `sudo`)
 
 **Example:**
 ```yaml

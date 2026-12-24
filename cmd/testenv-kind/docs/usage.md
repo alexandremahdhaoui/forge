@@ -46,7 +46,10 @@ This ensures unique clusters per test environment and easy identification of tes
 ## What are the requirements?
 
 - Kind CLI installed and in PATH
-- Docker running
+- `KIND_BINARY` names the kind program
+- Docker or podman running. `CONTAINER_ENGINE` names the program, and the default is `docker`
+
+When the container engine runs without root, testenv-kind starts kind below `systemd-run --user --scope -p Delegate=yes`, because kind needs control groups of its own.
 
 ## What's next?
 
