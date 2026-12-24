@@ -55,23 +55,6 @@ type RunInput struct {
 	// When present, runners should prefer spec fields over individual Args/Env fields
 	// This allows passing configuration from TestSpec.Spec directly through MCP
 	//
-	// Example for parallel-test-runner engine:
-	//   spec: {
-	//     "primaryCoverageRunner": "go-test",
-	//     "runners": [
-	//       {
-	//         "name": "go-test",
-	//         "engine": "forge://go-test",
-	//         "spec": {}
-	//       },
-	//       {
-	//         "name": "go-lint",
-	//         "engine": "forge://go-lint",
-	//         "spec": {}
-	//       }
-	//     ]
-	//   }
-	//
 	// Runners define their own Spec structure. See individual runner MCP documentation for details.
 	Spec map[string]interface{} `json:"spec,omitempty" jsonschema:"Runner-specific configuration from forge.yaml test[].spec"`
 

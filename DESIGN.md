@@ -25,8 +25,7 @@ Forge solves this with an MCP-first architecture. Every component speaks JSON-RP
 4. Run all test stages sequentially with fail-fast behavior.
 5. Track build artifacts with git SHAs and timestamps.
 6. Allow AI agents to invoke all operations via MCP protocol.
-7. Support parallel builds and parallel test execution.
-8. Support custom build engines and test runners via generic wrappers.
+7. Support custom build engines and test runners via generic wrappers.
 
 ## Out of Scope
 
@@ -289,13 +288,6 @@ is stale by the same rule as an edited source; a fresh clone that dates
 every file today is exactly as fresh as its content says. There is no
 force flag: deleting an output is how a rebuild is asked for by hand.
 
-### Parallel Execution
-
-- **parallel-test-runner**: Wraps N test runners, runs concurrently, merges TestReports.
-  - `primaryCoverageRunner` selects which runner provides coverage data.
-  - `TestStats` are summed across all runners.
-  - Any failure produces overall failure.
-
 ## Technical Design
 
 ### Data Model
@@ -471,7 +463,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | go-test | `cmd/go-test` | Test Runner | `run` |
 | go-lint-tags | `cmd/go-lint-tags` | Test Runner | `run` |
 | generic-test-runner | `cmd/generic-test-runner` | Test Runner | `run` |
-| parallel-test-runner | `cmd/parallel-test-runner` | Test Runner | `run` |
 | test-report | `cmd/test-report` | Test Management | `get`, `list`, `delete` |
 | go-format | `cmd/go-format` | Code Quality | `build` |
 | go-lint | `cmd/go-lint` | Code Quality | `run` |

@@ -17,7 +17,8 @@ package engineresolver
 import "fmt"
 
 var repairOfRemovedEngine = map[string]string{
-	"parallel-builder": "write each item of spec.builders as its own entry below build",
+	"parallel-builder":     "write each item of spec.builders as its own entry below build",
+	"parallel-test-runner": "write each item of spec.runners as its own entry below test",
 }
 
 func refuseRemovedEngine(engineURI, name string) error {

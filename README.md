@@ -58,11 +58,11 @@ forge test-all    # Build + run all test stages (fail-fast)
 | go-build | | go-test    | | testenv     |
 | container| | go-lint    | |  +--kind    |
 | generic  | | generic    | |  +--lcr     |
-| parallel | | parallel   | |  +--helm    |
+|          | |            | |  +--helm    |
 +----------+ +------------+ +-------------+
 ```
 
-Forge starts each engine as a child process communicating over stdio. The `parallel-test-runner` engine wraps multiple sub-engines for concurrent execution. Engine URIs (`forge://engine-name`, `alias://custom-name`) resolve to MCP servers at runtime. See [DESIGN.md](./DESIGN.md) for the full architecture.
+Forge starts each engine as a child process communicating over stdio. Engine URIs (`forge://engine-name`, `alias://custom-name`) resolve to MCP servers at runtime. See [DESIGN.md](./DESIGN.md) for the full architecture.
 
 ## Table of Contents
 
@@ -156,7 +156,7 @@ Every tool of Forge is an MCP server.
 | Build Engines | 3 | go-build, container-build, generic-builder | Go binaries, container images, arbitrary commands |
 | Dependency Detection | 3 | go-dependency-detector, go-gen-mocks-dep-detector, go-gen-openapi-dep-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
-| Test Runners | 4 | go-test, go-lint-tags, generic-test-runner, parallel-test-runner | Go tests, build tag verification, arbitrary commands, parallel runs |
+| Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
 | Test Management | 1 | test-report | Aggregate and query test reports |
 | Code Quality | 5 | go-format, go-lint, go-lint-licenses, license-header, license-lint | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |

@@ -47,7 +47,6 @@ tmp/
 /testenv-stub
 /go-verify-license
 /go-test
-/parallel-*
 /generic-test-runner
 /go-lint
 /go-lint-licenses

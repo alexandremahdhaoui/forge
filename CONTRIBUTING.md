@@ -135,14 +135,13 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `testenv-helm-install` | Installs Helm charts from helm-repo, git, OCI, or S3 sources. |
 | `testenv-stub` | Stub testenv for fast testing without real resources. |
 
-**Test Runners (4):**
+**Test Runners (3):**
 
 | Tool | Purpose |
 |---|---|
 | `go-test` | Runs Go tests with coverage reporting. |
 | `go-lint-tags` | Verifies all test files have build tags. |
 | `generic-test-runner` | Wraps any shell command as a test. |
-| `parallel-test-runner` | Runs multiple test runners concurrently. |
 
 **Test Management (1):**
 
