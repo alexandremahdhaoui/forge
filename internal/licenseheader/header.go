@@ -90,6 +90,11 @@ func copyrightLineOf(holder string) *regexp.Regexp {
 }
 
 func foreignMarkOf(lang language, content []byte) string {
+	hasNoComments := len(lang.lineComments)+len(lang.blockComments) == 0
+	if hasNoComments {
+		return ""
+	}
+
 	var lines []string
 	for line := range strings.Lines(string(withoutByteOrderMark(content))) {
 		lines = append(lines, commentText(line))
