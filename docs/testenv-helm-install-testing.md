@@ -293,170 +293,24 @@ pkill -f "http.server 8080"
 
 ## Running Tests
 
-### Environment Variables
-
-#### Skip Test Categories
-
-Use these environment variables to skip test categories during development:
-
 ```bash
-# Skip integration tests (tests requiring external services)
-export SKIP_INTEGRATION_TESTS=true
-
-# Skip end-to-end tests (tests requiring full test environment)
-export SKIP_E2E_TESTS=true
-
-# Run only unit tests
-export SKIP_INTEGRATION_TESTS=true SKIP_E2E_TESTS=true
-go test ./cmd/testenv-helm-install/...
+forge test run unit       # needs no cluster
+forge test run cluster    # creates a Kind cluster, a registry and the charts of forge.yaml
 ```
 
-#### Test Configuration
+The file `cmd/testenv-helm-install/cluster_test.go` holds the tests that install charts. Each test uses its own namespace in the cluster of the stage `cluster`, and a test without this cluster fails.
 
-```bash
-# OCI registry configuration
-export OCI_REGISTRY="localhost:5000"
-export OCI_REGISTRY_USERNAME="admin"
-export OCI_REGISTRY_PASSWORD="password"
+| Test | Source of the chart |
+|------|---------------------|
+| `TestE2E_HelmRepo` | the repository of podinfo |
+| `TestE2E_OCI` | the podinfo chart in the registry `ghcr.io` |
+| `TestE2E_Git` | a git repository on this machine, by branch, tag, commit and version range |
+| `TestE2E_ValueReferences` | the repository of podinfo, with values from a ConfigMap and a Secret |
+| `TestE2E_NestedValues` | the repository of podinfo, with nested values |
+| `TestE2E_MultipleCharts` | the repository of podinfo, two times |
+| `TestE2E_CompleteLifecycle` | the repository of podinfo, installed and deleted |
 
-# Git configuration
-export GIT_CHART_REPO="git://localhost/helm-charts"
-export GIT_CHART_BRANCH="main"
-export GIT_CHART_PATH="charts/my-chart"
-
-# S3 configuration
-export S3_ENDPOINT="http://localhost:9000"
-export S3_ACCESS_KEY="minioadmin"
-export S3_SECRET_KEY="minioadmin"
-export S3_BUCKET="helm-charts"
-export S3_REGION="us-east-1"
-
-# HTTP configuration
-export HTTP_CHART_URL="http://localhost:8080"
-```
-
-### Test Execution
-
-#### Unit Tests Only
-
-```bash
-# Run unit tests (no external dependencies)
-export SKIP_INTEGRATION_TESTS=true SKIP_E2E_TESTS=true
-./build/bin/forge test unit run
-
-# Or directly with go test
-go test -tags=unit ./cmd/testenv-helm-install/...
-```
-
-#### Integration Tests
-
-```bash
-# Start required services first
-docker run -d --name minio-test -p 9000:9000 -p 9001:9001 \
-  -e "MINIO_ROOT_USER=minioadmin" -e "MINIO_ROOT_PASSWORD=minioadmin" \
-  quay.io/minio/minio server /data --console-address ":9001"
-
-docker run -d --name test-oci-registry -p 5000:5000 registry:2
-
-# Set environment variables
-export S3_ENDPOINT="http://localhost:9000"
-export S3_ACCESS_KEY="minioadmin"
-export S3_SECRET_KEY="minioadmin"
-export OCI_REGISTRY="localhost:5000"
-
-# Run integration tests
-./build/bin/forge test integration run
-
-# Or with go test
-go test -tags=integration ./cmd/testenv-helm-install/...
-
-# Cleanup
-docker stop minio-test test-oci-registry
-docker rm minio-test test-oci-registry
-```
-
-#### End-to-End Tests
-
-```bash
-# E2E tests require full test environment (Kind cluster + all services)
-./build/bin/forge test e2e run
-
-# This will:
-# 1. Create Kind cluster via testenv-kind
-# 2. Setup OCI registry via testenv-lcr (if configured)
-# 3. Run all E2E tests
-# 4. Cleanup test environment
-```
-
-#### Run All Tests
-
-```bash
-# Build all + run all test stages (fail-fast, auto-cleanup)
-./build/bin/forge test-all
-
-# This runs:
-# 1. forge build (build all artifacts)
-# 2. forge test verify-tags run (verify build tags)
-# 3. forge test unit run (unit tests)
-# 4. forge test lint run (linters)
-# 5. forge test integration run (integration tests)
-# 6. forge test e2e run (end-to-end tests)
-```
-
-### Test Workflow Best Practices
-
-#### Development Workflow
-
-```bash
-# 1. Start with unit tests (fast feedback)
-export SKIP_INTEGRATION_TESTS=true SKIP_E2E_TESTS=true
-go test -v ./cmd/testenv-helm-install/...
-
-# 2. Run integration tests when changing external integrations
-unset SKIP_INTEGRATION_TESTS
-# Start required services (MinIO, OCI registry, etc.)
-go test -tags=integration -v ./cmd/testenv-helm-install/...
-
-# 3. Run E2E tests before committing
-./build/bin/forge test e2e run
-
-# 4. Final verification
-./build/bin/forge test-all
-```
-
-#### CI/CD Workflow
-
-```yaml
-# Example GitHub Actions workflow
-- name: Run unit tests
-  run: |
-    export SKIP_INTEGRATION_TESTS=true SKIP_E2E_TESTS=true
-    ./build/bin/forge test unit run
-
-- name: Run integration tests
-  run: |
-    # Start MinIO and OCI registry
-    docker run -d --name minio -p 9000:9000 -p 9001:9001 \
-      -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-      quay.io/minio/minio server /data --console-address ":9001"
-    docker run -d --name registry -p 5000:5000 registry:2
-
-    # Run tests
-    export S3_ENDPOINT=http://localhost:9000
-    export S3_ACCESS_KEY=minioadmin
-    export S3_SECRET_KEY=minioadmin
-    export OCI_REGISTRY=localhost:5000
-    ./build/bin/forge test integration run
-
-- name: Run E2E tests
-  run: ./build/bin/forge test e2e run
-
-- name: Cleanup
-  if: always()
-  run: |
-    docker stop minio registry || true
-    docker rm minio registry || true
-```
+No stage tests an S3 source against a real server.
 
 ## Troubleshooting
 

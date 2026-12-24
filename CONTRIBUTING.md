@@ -80,7 +80,7 @@ go run ./cmd/forge test run cluster          # Run tests inside a new Kind clust
 
 The stage `unit-nonroot` exists for machines where the tests run as root. Root can create a directory below `/`, so a test with a wrong absolute path passes for root and fails for every other user. The stage runs the unit tests as a user who cannot write to `/`.
 
-Only the stage `cluster` creates a Kind cluster with a TLS registry and a Helm chart. That stage takes longer and requires Docker. A test that needs the cluster carries the build tag `cluster`. The stage `integration` requires `clang` with BPF support.
+Only the stage `cluster` creates a Kind cluster with a TLS registry and a Helm chart. That stage takes longer and requires Docker or Podman, and no root rights. A test that needs the cluster carries the build tag `cluster`. The stage `integration` requires `clang` with BPF support.
 
 **Test environment management:**
 
