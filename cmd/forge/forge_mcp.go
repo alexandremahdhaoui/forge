@@ -15,12 +15,16 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"sync"
+	"syscall"
 
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
@@ -32,7 +36,8 @@ import (
 var (
 	oneToolCallAtATime sync.Mutex
 	callInProgress     = context.Background()
-	startDirectory     workdir.Directory
+	lifeOfTheServer    = context.Background()
+	startDirectory    workdir.Directory
 )
 
 func init() {
@@ -46,7 +51,7 @@ func init() {
 func setupCWD(ctx context.Context, cwd string) (func(), error) {
 	oneToolCallAtATime.Lock()
 
-	if err := ctx.Err(); err != nil {
+	if err := cmp.Or(ctx.Err(), lifeOfTheServer.Err()); err != nil {
 		oneToolCallAtATime.Unlock()
 		return nil, fmt.Errorf("the call ended before its turn came: %w", err)
 	}
@@ -57,9 +62,13 @@ func setupCWD(ctx context.Context, cwd string) (func(), error) {
 		return nil, err
 	}
 
-	callInProgress = ctx
+	call, endCall := context.WithCancel(ctx)
+	forgetServer := context.AfterFunc(lifeOfTheServer, endCall)
+	callInProgress = call
 	savedConfigPath := configPath
 	cleanup := func() {
+		forgetServer()
+		endCall()
 		_ = saved.Enter()
 		configPath = savedConfigPath
 		callInProgress = context.Background()
@@ -280,8 +289,18 @@ func runMCPServer() error {
 		Description: "List available build targets and test stages defined in forge.yaml. Optionally filter by category ('build' or 'test'). Use the returned names with build, test-run, and other tools.",
 	}, handleListTool)
 
-	// Run the MCP server
-	return server.RunDefault()
+	return runUntilASignal(server)
+}
+
+func runUntilASignal(server *mcpserver.Server) error {
+	ctx, listenNoMore := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer listenNoMore()
+
+	context.AfterFunc(ctx, listenNoMore)
+
+	lifeOfTheServer = ctx
+
+	return server.Run(ctx)
 }
 
 // handleBuildTool handles the "build" tool call from MCP clients.

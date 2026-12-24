@@ -15,6 +15,8 @@ An entry is an address or an absolute directory. An entry covers everything belo
 
 Forge always allows `github.com/alexandremahdhaoui` and everything below it. No entry is needed for this address.
 
+The allow list protects only the programs that forge starts. When you start an engine yourself inside the repository of a stranger, such as `go-build --mcp`, no allow list protects you, exactly like with a plain `go build`.
+
 ## Engines
 
 Forge compares the address of an engine after it applied aliases, the registry and `go.work`. The short name `forge://go-build` means `github.com/alexandremahdhaoui/forge/cmd/go-build`. An engine that stands in a directory follows the rule for repositories.
@@ -58,7 +60,7 @@ func TestForgeBuildsTheProject(t *testing.T) {
 | A checkout that belongs to another user of the machine | Git reads no remote there, so forge denies the repository. Make your user the owner, trust the repository with `git config --global --add safe.directory DIRECTORY`, or add the directory to the list. |
 | The root of a workspace without git | `forge factory` and `forge ci` use a program in `.forge/bin` only when it is a link into the store of `forge factory sync`. Otherwise forge looks for the program outside the workspace. |
 | Several tool calls to one `forge --mcp` | Forge answers them one after another, because a call may change the directory and the variables of the server. |
-| A cancelled tool call | Forge stops every program that the call started, and the next call begins. The steps `create` and `delete` of a test environment run to their end, so no half of a cluster stays on the machine. |
+| A cancelled tool call, or a stop of `forge --mcp` with Ctrl-C | Forge stops the process group of each engine of the call. A program that leaves its process group, for example with `setsid`, keeps running. The steps `create` and `delete` of a test environment run to their end, so no half of a cluster stays on the machine. |
 | An unpacked archive with its own `.git/config` | Forge trusts the remote in this file and cannot prove it. Never run forge in an archive of a stranger. |
 | A symbolic link in the path of the current directory | Forge replaces the link with its target at the start. Forge checks the target, and every program that forge starts sees the target in `PWD`. |
 | A directory whose name is no valid UTF-8 | Forge shows no line, because no line in a YAML file can hold this name. Rename the directory, or allow the directory above it. |
