@@ -31,17 +31,33 @@ import (
 )
 
 const (
-	documentOfOwn = "openapi: 3.0.3\ncomponents: {schemas: {Spec: {type: object, properties: {tags: {type: string}}}}}\n"
+	documentOfOwn = `openapi: 3.0.3
+components:
+  schemas:
+    Spec:
+      type: object
+      properties:
+        tags:
+          type: string
+`
 
 	projectWithOwnEngine = `name: small
 artifactStorePath: .forge/artifact-store.yaml
 engines:
-  - {alias: own, engine: ./own}
-  - {alias: silent, engine: ./silent}
+  - alias: own
+    engine: ./own
+  - alias: silent
+    engine: ./silent
   - alias: both
     type: builder
-    builder: [{engine: "forge://own"}, {engine: "forge://silent"}]
+    builder:
+      - engine: forge://own
+      - engine: forge://silent
 test:
+`
+
+	oneStage = `  - name: unit
+    runner: forge://own
 `
 )
 
@@ -50,7 +66,7 @@ func projectWithStages(t *testing.T, stages string) (dir, configPath string) {
 
 	dir = t.TempDir()
 	for name, content := range map[string]string{
-		"forge.yaml": projectWithOwnEngine + stages, "own/forge-dev.yaml": "openapi: {specPath: ./own.yaml}\n",
+		"forge.yaml": projectWithOwnEngine + stages, "own/forge-dev.yaml": "openapi:\n  specPath: ./own.yaml\n",
 		"own/own.yaml": documentOfOwn, "silent/main.go": "package main\n",
 	} {
 		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
@@ -76,7 +92,7 @@ func askForDocuments(t *testing.T, dir string, addresses ...string) (*mcp.CallTo
 }
 
 func TestTheToolDocumentsAnswersEachAddressWithItsDocumentOrARefusal(t *testing.T) {
-	dir, _ := projectWithStages(t, "  - {name: unit, runner: \"forge://own\"}\n")
+	dir, _ := projectWithStages(t, oneStage)
 
 	_, got := askForDocuments(t, dir,
 		"forge://own", "alias://own", "forge://silent", "alias://both", "alias://missing", "forge://denied.example/x/y/cmd/z")
@@ -94,7 +110,7 @@ func TestTheToolDocumentsAnswersEachAddressWithItsDocumentOrARefusal(t *testing.
 }
 
 func TestTheToolDocumentsAnswersNothingInADeniedRepository(t *testing.T) {
-	dir, _ := projectWithStages(t, "  - {name: unit, runner: \"forge://own\"}\n")
+	dir, _ := projectWithStages(t, oneStage)
 	config := t.TempDir()
 	require.NoError(t, allowlisttest.WriteConfig(config, "example.com"))
 	t.Setenv("XDG_CONFIG_HOME", config)
@@ -104,17 +120,21 @@ func TestTheToolDocumentsAnswersNothingInADeniedRepository(t *testing.T) {
 }
 
 func TestAMistakeInASecondStageWithTheSameRunnerIsFoundAtItsPlace(t *testing.T) {
-	dir, configPath := projectWithStages(t, `  - {name: unit, runner: "forge://own", spec: {tags: unit}}
-  - {name: e2e, runner: "forge://own", spec: {tag: e2e}}
+	dir, configPath := projectWithStages(t, oneStage+`    spec:
+      tags: unit
+  - name: e2e
+    runner: forge://own
+    spec:
+      tag: e2e
 `)
 	askForDocuments(t, dir)
 
 	_, _, err := checkConfig(configPath, func(ref engineReference) { t.Errorf("forge started %s", ref.URI) })
-	require.ErrorContains(t, err, configPath+`:11:47: the key "tag" is unknown, the keys are tags`)
+	require.ErrorContains(t, err, configPath+`:21:7: the key "tag" is unknown, the keys are tags`)
 }
 
 func TestAnEngineWithoutADocumentKeepsItsSpecAndGetsAWarning(t *testing.T) {
-	dir, configPath := projectWithStages(t, "  - {name: unit, runner: \"forge://silent\", spec: {anything: 1}}\n")
+	dir, configPath := projectWithStages(t, "  - name: unit\n    runner: forge://silent\n    spec:\n      anything: 1\n")
 	askForDocuments(t, dir)
 
 	spec, err := forge.ReadSpecFromPath(configPath)

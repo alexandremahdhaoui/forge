@@ -358,10 +358,13 @@ components:
       additionalProperties: true
     Status:
       type: string
-      enum: [passed, failed]
+      enum:
+        - passed
+        - failed
     Run:
       type: object
-      required: [status]
+      required:
+        - status
       properties:
         status:
           $ref: '#/components/schemas/Status'

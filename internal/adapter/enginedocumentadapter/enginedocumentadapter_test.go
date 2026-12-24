@@ -36,7 +36,7 @@ import (
 
 const (
 	toolOfEngine = "TOOL_OF_THE_ENGINE_IN_THIS_TEST"
-	document     = "openapi: 3.0.3\ncomponents: {schemas: {Spec: {type: object}}}\n"
+	document     = "openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      type: object\n"
 )
 
 func TestMain(m *testing.M) {
@@ -138,7 +138,7 @@ func TestTheDocumentOfAnEngineInADirectoryIsReadWithoutAStart(t *testing.T) {
 	require.ErrorIs(t, err, ErrNoDocument)
 	require.ErrorContains(t, err, "holds no forge-dev.yaml")
 
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "forge-dev.yaml"), []byte("openapi: {specPath: ./own.yaml}\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "forge-dev.yaml"), []byte("openapi:\n  specPath: ./own.yaml\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "own.yaml"), []byte(document), 0o600))
 
 	got, err := Read(context.Background(), "forge://own", "v1.2.3")

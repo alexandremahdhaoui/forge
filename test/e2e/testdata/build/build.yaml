@@ -22,54 +22,161 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             build:
-              - {name: format-code, src: ., engine: "forge://go-format"}
-              - {name: app, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", platforms: [linux/amd64, linux/arm64]}
-              - {name: other, src: ./cmd/other, dest: ./build/bin, engine: "forge://go-build"}
+              - name: format-code
+                src: .
+                engine: "forge://go-format"
+              - name: app
+                src: ./cmd/app
+                dest: ./build/bin
+                engine: "forge://go-build"
+                platforms:
+                  - linux/amd64
+                  - linux/arm64
+              - name: other
+                src: ./cmd/other
+                dest: ./build/bin
+                engine: "forge://go-build"
       - &module
         command: write-file
-        input: {path: go.mod, content: "module example.com/small\n\ngo 1.25\n"}
+        input:
+          path: go.mod
+          content: "module example.com/small\n\ngo 1.25\n"
       - &app
         command: write-file
-        input: {path: cmd/app/main.go, content: "package main\n\nimport \"example.com/small/greet\"\n\nfunc main() { println(greet.Word) }\n"}
+        input:
+          path: cmd/app/main.go
+          content: "package main\n\nimport \"example.com/small/greet\"\n\nfunc main() { println(greet.Word) }\n"
       - &greet
         command: write-file
-        input: {path: greet/greet.go, content: "package greet\n\nconst Word = \"hello\"\n"}
+        input:
+          path: greet/greet.go
+          content: "package greet\n\nconst Word = \"hello\"\n"
       - &other
         command: write-file
-        input: {path: cmd/other/main.go, content: "package main\n\nfunc main() {}\n"}
+        input:
+          path: cmd/other/main.go
+          content: "package main\n\nfunc main() {}\n"
       - &commit
         command: git-commit
     steps:
-      - {mode: cli, command: build, input: {_args: [app]}, expected: {stderr: {contains: ["Successfully built 2 artifact(s)"]}}}
-      - {command: check-file-exists, input: {path: build/bin/app}}
-      - {command: check-file-exists, input: {path: build/bin/app_linux_arm64}}
-      - {command: check-file-absent, input: {path: build/bin/other}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - app
+        expected:
+          stderr:
+            contains:
+              - "Successfully built 2 artifact(s)"
       - command: check-file-exists
-        input: {path: .forge/artifact-store.yaml}
-        expected: {content: {contains: ["version:", "name: app", "type: binary", "arch: arm64", "greet/greet.go", "sha256:"]}}
+        input:
+          path: build/bin/app
+      - command: check-file-exists
+        input:
+          path: build/bin/app_linux_arm64
+      - command: check-file-absent
+        input:
+          path: build/bin/other
+      - command: check-file-exists
+        input:
+          path: .forge/artifact-store.yaml
+        expected:
+          content:
+            contains:
+              - "version:"
+              - "name: app"
+              - "type: binary"
+              - "arch: arm64"
+              - "greet/greet.go"
+              - "sha256:"
 
   - name: "a build without a change does nothing, and a changed file or a lost program builds again"
-    setup: [*project, *module, *app, *greet, *other, *commit]
+    setup:
+      - *project
+      - *module
+      - *app
+      - *greet
+      - *other
+      - *commit
     steps:
-      - {mode: cli, command: build, input: {_args: [app]}, expected: {stderr: {contains: ["Successfully built 2 artifact(s)"]}}}
-      - {mode: cli, command: build, input: {_args: [app]}, expected: {stderr: {contains: ["Artifact app is up to date"]}}}
-      - {command: write-file, input: {path: greet/greet.go, content: "package greet\n\nconst Word = \"goodbye\"\n"}}
-      - {mode: cli, command: build, input: {_args: [app]}, expected: {stderr: {contains: ["Successfully built 2 artifact(s)"]}}}
-      - {command: write-file, input: {path: build/bin/app, content: ""}}
-      - {mode: cli, command: build, input: {_args: [app]}, expected: {stderr: {contains: ["Successfully built"]}}}
-      - {mode: cli, command: build, input: {_args: [app]}, expected: {stderr: {contains: ["Artifact app is up to date"]}}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - app
+        expected:
+          stderr:
+            contains:
+              - "Successfully built 2 artifact(s)"
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - app
+        expected:
+          stderr:
+            contains:
+              - "Artifact app is up to date"
+      - command: write-file
+        input:
+          path: greet/greet.go
+          content: "package greet\n\nconst Word = \"goodbye\"\n"
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - app
+        expected:
+          stderr:
+            contains:
+              - "Successfully built 2 artifact(s)"
+      - command: write-file
+        input:
+          path: build/bin/app
+          content: ""
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - app
+        expected:
+          stderr:
+            contains:
+              - "Successfully built"
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - app
+        expected:
+          stderr:
+            contains:
+              - "Artifact app is up to date"
 
   - name: "the format entry formats the source"
     setup:
       - *project
       - *module
-      - {command: write-file, input: {path: cmd/app/main.go, content: "package main\nfunc   main(){println( \"hello\" )}\n"}}
+      - command: write-file
+        input:
+          path: cmd/app/main.go
+          content: "package main\nfunc   main(){println( \"hello\" )}\n"
       - *commit
     steps:
-      - {mode: cli, command: build, input: {_args: [format-code]}, expected: {stderr: {contains: ["Successfully built 1 artifact(s)"]}}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - format-code
+        expected:
+          stderr:
+            contains:
+              - "Successfully built 1 artifact(s)"
       - command: check-file-exists
-        input: {path: cmd/app/main.go}
-        expected: {content: "package main\n\nfunc main() { println(\"hello\") }\n"}
+        input:
+          path: cmd/app/main.go
+        expected:
+          content: "package main\n\nfunc main() { println(\"hello\") }\n"
 
   - name: "a build of one entry formats nothing, and a build without a name formats the source and builds every program"
     setup:
@@ -77,15 +184,40 @@ testCases:
       - *module
       - *app
       - *greet
-      - {command: write-file, input: {path: cmd/other/main.go, content: "package main\nfunc   main(){}\n"}}
+      - command: write-file
+        input:
+          path: cmd/other/main.go
+          content: "package main\nfunc   main(){}\n"
       - *commit
     steps:
-      - {mode: cli, command: build, input: {_args: [other]}}
-      - {command: check-file-exists, input: {path: cmd/other/main.go}, expected: {content: "package main\nfunc   main(){}\n"}}
-      - {mode: cli, command: build, expected: {stderr: {contains: ["forge://go-format", "forge://go-build"]}}}
-      - {command: check-file-exists, input: {path: cmd/other/main.go}, expected: {content: "package main\n\nfunc main() {}\n"}}
-      - {command: check-file-exists, input: {path: build/bin/app}}
-      - {command: check-file-exists, input: {path: build/bin/other}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - other
+      - command: check-file-exists
+        input:
+          path: cmd/other/main.go
+        expected:
+          content: "package main\nfunc   main(){}\n"
+      - mode: cli
+        command: build
+        expected:
+          stderr:
+            contains:
+              - "forge://go-format"
+              - "forge://go-build"
+      - command: check-file-exists
+        input:
+          path: cmd/other/main.go
+        expected:
+          content: "package main\n\nfunc main() {}\n"
+      - command: check-file-exists
+        input:
+          path: build/bin/app
+      - command: check-file-exists
+        input:
+          path: build/bin/other
 
   - name: "an alias with three builders runs all of them"
     setup:
@@ -98,14 +230,40 @@ testCases:
               - alias: three-steps
                 type: builder
                 builder:
-                  - {engine: "forge://generic-builder", spec: {command: sh, args: ["-c", "echo one >> steps.txt"]}}
-                  - {engine: "forge://generic-builder", spec: {command: sh, args: ["-c", "echo two >> steps.txt"]}}
-                  - {engine: "forge://generic-builder", spec: {command: sh, args: ["-c", "echo three >> steps.txt"]}}
+                  - engine: "forge://generic-builder"
+                    spec:
+                      command: sh
+                      args:
+                        - "-c"
+                        - "echo one >> steps.txt"
+                  - engine: "forge://generic-builder"
+                    spec:
+                      command: sh
+                      args:
+                        - "-c"
+                        - "echo two >> steps.txt"
+                  - engine: "forge://generic-builder"
+                    spec:
+                      command: sh
+                      args:
+                        - "-c"
+                        - "echo three >> steps.txt"
             build:
-              - {name: all, src: ., engine: "alias://three-steps"}
+              - name: all
+                src: .
+                engine: "alias://three-steps"
     steps:
-      - {mode: cli, command: build, expected: {stderr: {contains: ["Multi-engine builder detected"]}}}
-      - {command: check-file-exists, input: {path: steps.txt}, expected: {content: "one\ntwo\nthree\n"}}
+      - mode: cli
+        command: build
+        expected:
+          stderr:
+            contains:
+              - "Multi-engine builder detected"
+      - command: check-file-exists
+        input:
+          path: steps.txt
+        expected:
+          content: "one\ntwo\nthree\n"
 
   - name: "a later engine reads the record of an earlier engine during the first build"
     setup:
@@ -115,17 +273,37 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             engines:
-              - {alias: second-engine, type: builder, builder: [{engine: "forge://generic-builder"}]}
+              - alias: second-engine
+                type: builder
+                builder:
+                  - engine: "forge://generic-builder"
             build:
-              - {name: recorded-first, src: ., engine: "forge://generic-builder", spec: {command: "true"}}
+              - name: recorded-first
+                src: .
+                engine: "forge://generic-builder"
+                spec:
+                  command: "true"
               - name: reads-the-record
                 src: .
                 engine: "alias://second-engine"
-                spec: {command: sh, args: ["-c", "grep 'name: recorded-first' .forge/artifact-store.yaml > found.txt"]}
+                spec:
+                  command: sh
+                  args:
+                    - "-c"
+                    - "grep 'name: recorded-first' .forge/artifact-store.yaml > found.txt"
     steps:
-      - {command: check-file-absent, input: {path: .forge/artifact-store.yaml}}
-      - {mode: cli, command: build}
-      - {command: check-file-exists, input: {path: found.txt}, expected: {content: {contains: ["name: recorded-first"]}}}
+      - command: check-file-absent
+        input:
+          path: .forge/artifact-store.yaml
+      - mode: cli
+        command: build
+      - command: check-file-exists
+        input:
+          path: found.txt
+        expected:
+          content:
+            contains:
+              - "name: recorded-first"
 
   - name: "the arguments and the variables of an entry reach the compiler"
     setup:
@@ -135,36 +313,115 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             build:
-              - {name: plain, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build"}
-              - {name: with-args, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", spec: {args: [-tags, special]}}
-              - {name: with-env, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", spec: {env: {GOFLAGS: "-tags=special"}}}
-              - {name: with-platform, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", spec: {env: {GOOS: windows}}}
+              - name: plain
+                src: ./cmd/app
+                dest: ./build/bin
+                engine: "forge://go-build"
+              - name: with-args
+                src: ./cmd/app
+                dest: ./build/bin
+                engine: "forge://go-build"
+                spec:
+                  args:
+                    - -tags
+                    - special
+              - name: with-env
+                src: ./cmd/app
+                dest: ./build/bin
+                engine: "forge://go-build"
+                spec:
+                  env:
+                    GOFLAGS: "-tags=special"
+              - name: with-platform
+                src: ./cmd/app
+                dest: ./build/bin
+                engine: "forge://go-build"
+                spec:
+                  env:
+                    GOOS: windows
             test:
               - name: programs
                 runner: "forge://generic-test-runner"
-                spec: {command: sh, args: ["-c", "for name in plain with-args with-env; do ./build/bin/$name; done 2> said.txt"]}
+                spec:
+                  command: sh
+                  args:
+                    - "-c"
+                    - "for name in plain with-args with-env; do ./build/bin/$name; done 2> said.txt"
       - *module
-      - {command: write-file, input: {path: cmd/app/main.go, content: "package main\n\nfunc main() { println(word) }\n"}}
-      - {command: write-file, input: {path: cmd/app/plain.go, content: "//go:build !special\n\npackage main\n\nconst word = \"plain\"\n"}}
-      - {command: write-file, input: {path: cmd/app/special.go, content: "//go:build special\n\npackage main\n\nconst word = \"special\"\n"}}
+      - command: write-file
+        input:
+          path: cmd/app/main.go
+          content: "package main\n\nfunc main() { println(word) }\n"
+      - command: write-file
+        input:
+          path: cmd/app/plain.go
+          content: "//go:build !special\n\npackage main\n\nconst word = \"plain\"\n"
+      - command: write-file
+        input:
+          path: cmd/app/special.go
+          content: "//go:build special\n\npackage main\n\nconst word = \"special\"\n"
       - *commit
     steps:
-      - {mode: cli, command: build, input: {_args: [plain]}}
-      - {mode: cli, command: build, input: {_args: [with-args]}}
-      - {mode: cli, command: build, input: {_args: [with-env]}}
-      - {mode: cli, command: test, input: {_args: [run, programs]}}
-      - {command: check-file-exists, input: {path: said.txt}, expected: {content: "plain\nspecial\nspecial\n"}}
-      - {mode: cli, command: build, input: {_args: [with-platform]}, expected: {exitCode: 1, stderr: {contains: ["the platform is declared on the build entry as platforms:"]}}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - plain
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - with-args
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - with-env
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - programs
+      - command: check-file-exists
+        input:
+          path: said.txt
+        expected:
+          content: "plain\nspecial\nspecial\n"
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - with-platform
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "the platform is declared on the build entry as platforms:"
 
   - name: "a program that does not compile fails the build"
     setup:
       - *project
       - *module
-      - {command: write-file, input: {path: cmd/other/main.go, content: "package main\n\nfunc main() { missing() }\n"}}
+      - command: write-file
+        input:
+          path: cmd/other/main.go
+          content: "package main\n\nfunc main() { missing() }\n"
       - *commit
     steps:
-      - {mode: cli, command: build, input: {_args: [other]}, expected: {exitCode: 1, stderr: {contains: ["go build for"]}}}
-      - {command: check-file-absent, input: {path: build/bin/other}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - other
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "go build for"
+      - command: check-file-absent
+        input:
+          path: build/bin/other
 
   - name: "a build leaves an entry that a stage needs to this stage"
     setup:
@@ -174,15 +431,44 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             build:
-              - {name: free, src: ., engine: "forge://generic-builder", spec: {command: "true"}}
-              - {name: owned, src: ., engine: "forge://generic-builder", spec: {command: "touch", args: ["owned.txt"]}}
+              - name: free
+                src: .
+                engine: "forge://generic-builder"
+                spec:
+                  command: "true"
+              - name: owned
+                src: .
+                engine: "forge://generic-builder"
+                spec:
+                  command: "touch"
+                  args:
+                    - "owned.txt"
             test:
-              - {name: integration, runner: "forge://generic-test-runner", needs: [owned], spec: {command: "true"}}
+              - name: integration
+                runner: "forge://generic-test-runner"
+                needs:
+                  - owned
+                spec:
+                  command: "true"
     steps:
-      - {mode: cli, command: build, expected: {stderr: {contains: ["Skipping owned (built by the integration stage that needs it)"]}}}
-      - {command: check-file-absent, input: {path: owned.txt}}
-      - {mode: cli, command: test, input: {_args: [run, integration]}}
-      - {command: check-file-exists, input: {path: owned.txt}}
+      - mode: cli
+        command: build
+        expected:
+          stderr:
+            contains:
+              - "Skipping owned (built by the integration stage that needs it)"
+      - command: check-file-absent
+        input:
+          path: owned.txt
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - integration
+      - command: check-file-exists
+        input:
+          path: owned.txt
 
   - name: "an alias of one builder or of two builders hands its settings to the engines"
     setup:
@@ -192,30 +478,77 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             build:
-              - {name: one, src: ., engine: "alias://one"}
-              - {name: two, src: ., engine: "alias://two"}
+              - name: one
+                src: .
+                engine: "alias://one"
+              - name: two
+                src: .
+                engine: "alias://two"
             engines:
-              - {alias: one, type: builder, builder: [{engine: "forge://generic-builder", spec: {command: touch, args: [one.txt]}}]}
+              - alias: one
+                type: builder
+                builder:
+                  - engine: "forge://generic-builder"
+                    spec:
+                      command: touch
+                      args:
+                        - one.txt
               - alias: two
                 type: builder
                 builder:
-                  - {engine: "forge://generic-builder", spec: {command: touch, args: [two.txt]}}
-                  - {engine: "forge://generic-builder", spec: {command: touch, args: [three.txt]}}
+                  - engine: "forge://generic-builder"
+                    spec:
+                      command: touch
+                      args:
+                        - two.txt
+                  - engine: "forge://generic-builder"
+                    spec:
+                      command: touch
+                      args:
+                        - three.txt
     steps:
-      - {mode: cli, command: build}
-      - {command: check-file-exists, input: {path: one.txt}}
-      - {command: check-file-exists, input: {path: two.txt}}
-      - {command: check-file-exists, input: {path: three.txt}}
+      - mode: cli
+        command: build
+      - command: check-file-exists
+        input:
+          path: one.txt
+      - command: check-file-exists
+        input:
+          path: two.txt
+      - command: check-file-exists
+        input:
+          path: three.txt
 
   - name: "a build refuses the flag platforms"
-    setup: [*project]
+    setup:
+      - *project
     steps:
-      - {mode: cli, command: build, input: {_args: [--platforms, linux/amd64]}, expected: {exitCode: 1, stderr: {contains: ["unknown flag \"--platforms\""]}}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - --platforms
+            - linux/amd64
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "unknown flag \"--platforms\""
 
   - name: "a build refuses the name of an entry that does not exist"
-    setup: [*project]
+    setup:
+      - *project
     steps:
-      - {mode: cli, command: build, input: {_args: [nope]}, expected: {exitCode: 1, stderr: {contains: ["no artifact found with name: nope"]}}}
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - nope
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "no artifact found with name: nope"
 
   - name: "an engine that does not exist fails by name"
     setup:
@@ -225,6 +558,14 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             build:
-              - {name: app, src: ., engine: "forge://no-such-engine"}
+              - name: app
+                src: .
+                engine: "forge://no-such-engine"
     steps:
-      - {mode: cli, command: build, expected: {exitCode: 1, stderr: {contains: ["no-such-engine"]}}}
+      - mode: cli
+        command: build
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "no-such-engine"

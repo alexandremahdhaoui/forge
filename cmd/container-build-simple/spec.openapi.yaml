@@ -36,7 +36,8 @@ components:
     Spec:
       type: object
       description: Configuration for the container-build-simple engine
-      required: [from]
+      required:
+        - from
       properties:
         base:
           type: string

@@ -18,7 +18,9 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: "golangci-lint"
-      args: ["run", "./..."]
+      args:
+        - "run"
+        - "./..."
 ```
 
 Run with: `forge test lint run`
@@ -56,7 +58,9 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: "gosec"
-      args: ["-quiet", "./..."]
+      args:
+        - "-quiet"
+        - "./..."
 ```
 
 **Shell script linter:**
@@ -66,7 +70,8 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: "shellcheck"
-      args: ["scripts/*.sh"]
+      args:
+        - "scripts/*.sh"
 ```
 
 **Python tests:**
@@ -76,7 +81,9 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: "pytest"
-      args: ["--verbose", "tests/"]
+      args:
+        - "--verbose"
+        - "tests/"
       context: "./python-service"
 ```
 

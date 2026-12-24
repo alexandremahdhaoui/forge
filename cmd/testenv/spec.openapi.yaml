@@ -25,7 +25,8 @@ components:
       description: testenv has no setting. The alias in forge.yaml holds the list of engines, and each engine has its own spec.
     CreateInput:
       type: object
-      required: [stage]
+      required:
+        - stage
       properties:
         stage:
           type: string
@@ -33,14 +34,16 @@ components:
           description: Name of the test stage in forge.yaml
     CreateOutput:
       type: object
-      required: [testID]
+      required:
+        - testID
       properties:
         testID:
           type: string
           description: ID of the new test environment
     DeleteInput:
       type: object
-      required: [testID]
+      required:
+        - testID
       properties:
         testID:
           type: string

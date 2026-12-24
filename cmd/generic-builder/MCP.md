@@ -112,7 +112,9 @@ build:
     engine: forge://generic-builder
     spec:
       command: gofumpt
-      args: ["-w", "./..."]
+      args:
+        - "-w"
+        - "./..."
       context: .
 
   - name: generate-mocks
@@ -121,7 +123,10 @@ build:
     engine: forge://generic-builder
     spec:
       command: mockery
-      args: ["--all", "--output", "{{ .Dest }}"]
+      args:
+        - "--all"
+        - "--output"
+        - "{{ .Dest }}"
 ```
 
 ## Use Cases

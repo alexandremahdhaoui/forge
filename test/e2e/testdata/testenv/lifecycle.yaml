@@ -22,60 +22,220 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             engines:
-              - {alias: stub, type: testenv, testenv: [{engine: "forge://testenv-stub"}]}
-              - {alias: silent, type: testenv, testenv: [{engine: "forge://testenv-stub", spec: {envPropagation: {disabled: true}}}]}
+              - alias: stub
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-stub"
+              - alias: silent
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-stub"
+                    spec:
+                      envPropagation:
+                        disabled: true
             test:
               - name: stub
                 runner: "forge://generic-test-runner"
                 testenv: "alias://stub"
-                spec: {command: sh, args: ["-c", "echo active=$TESTENV_STUB_ACTIVE > ran.txt"]}
+                spec:
+                  command: sh
+                  args:
+                    - "-c"
+                    - "echo active=$TESTENV_STUB_ACTIVE > ran.txt"
               - name: silent
                 runner: "forge://generic-test-runner"
                 testenv: "alias://silent"
-                spec: {command: sh, args: ["-c", "echo active=$TESTENV_STUB_ACTIVE > ran.txt"]}
+                spec:
+                  command: sh
+                  args:
+                    - "-c"
+                    - "echo active=$TESTENV_STUB_ACTIVE > ran.txt"
     steps:
       - id: create
         mode: cli
         command: test
-        input: {_args: [create-env, stub]}
-        expected: {stdout: {matches: "^test-stub-"}}
-        capture: {output: stdout}
-      - {mode: cli, command: test, input: {_args: [list-env, stub]}, expected: {stdout: {contains: ["ID", "NAME", "STATUS", '{{ index .Steps "create" "output" }}']}}}
+        input:
+          _args:
+            - create-env
+            - stub
+        expected:
+          stdout:
+            matches: "^test-stub-"
+        capture:
+          output: stdout
       - mode: cli
         command: test
-        input: {_args: [get-env, stub, '{{ index .Steps "create" "output" }}']}
-        expected: {stdout: {contains: ["id:", "name:", "status:", "tmpDir:", "files:", "metadata:"]}}
+        input:
+          _args:
+            - list-env
+            - stub
+        expected:
+          stdout:
+            contains:
+              - "ID"
+              - "NAME"
+              - "STATUS"
+              - '{{ index .Steps "create" "output" }}'
       - mode: cli
         command: test
-        input: {_args: [get-env, stub, '{{ index .Steps "create" "output" }}', -o, json]}
+        input:
+          _args:
+            - get-env
+            - stub
+            - '{{ index .Steps "create" "output" }}'
+        expected:
+          stdout:
+            contains:
+              - "id:"
+              - "name:"
+              - "status:"
+              - "tmpDir:"
+              - "files:"
+              - "metadata:"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get-env
+            - stub
+            - '{{ index .Steps "create" "output" }}'
+            - -o
+            - json
         expected:
           id: '{{ index .Steps "create" "output" }}'
           name: stub
           status: created
-          tmpDir: {matches: '{{ index .Steps "create" "output" }}$'}
-          files: {testenv-stub.marker: {notEmpty: true}}
-          metadata: {notEmpty: true}
-      - {mode: cli, command: test, input: {_args: [run, stub, '{{ index .Steps "create" "output" }}']}}
-      - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=true\n"}}
-      - {mode: cli, command: test, input: {_args: [list, stub]}, expected: {stdout: {contains: ["passed"]}}}
-      - {mode: cli, command: test, input: {_args: [get-env, stub, no-such-environment]}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}
-      - {mode: cli, command: test, input: {_args: [delete-env, stub, test-stub-20990101-deadbeef]}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}
-      - {mode: cli, command: test, input: {_args: [delete-env, stub, '{{ index .Steps "create" "output" }}']}, expected: {exitCode: 1, stderr: {contains: ["still holds 1 test report(s)"]}}}
-      - {mode: cli, command: test, input: {_args: [delete-env, stub, '{{ index .Steps "create" "output" }}', --force]}, expected: {stdout: {contains: ["Deleted:"]}}}
-      - {mode: cli, command: test, input: {_args: [list, stub]}, expected: {stdout: {contains: ["No test reports found for stage: stub"]}}}
-      - {mode: cli, command: test, input: {_args: [get-env, stub, '{{ index .Steps "create" "output" }}']}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}
+          tmpDir:
+            matches: '{{ index .Steps "create" "output" }}$'
+          files:
+            testenv-stub.marker:
+              notEmpty: true
+          metadata:
+            notEmpty: true
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - stub
+            - '{{ index .Steps "create" "output" }}'
+      - command: check-file-exists
+        input:
+          path: ran.txt
+        expected:
+          content: "active=true\n"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - list
+            - stub
+        expected:
+          stdout:
+            contains:
+              - "passed"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get-env
+            - stub
+            - no-such-environment
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "not found"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - delete-env
+            - stub
+            - test-stub-20990101-deadbeef
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "not found"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - delete-env
+            - stub
+            - '{{ index .Steps "create" "output" }}'
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "still holds 1 test report(s)"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - delete-env
+            - stub
+            - '{{ index .Steps "create" "output" }}'
+            - --force
+        expected:
+          stdout:
+            contains:
+              - "Deleted:"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - list
+            - stub
+        expected:
+          stdout:
+            contains:
+              - "No test reports found for stage: stub"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get-env
+            - stub
+            - '{{ index .Steps "create" "output" }}'
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "not found"
 
   - name: "a run creates its environment and hands the variables to the tests"
-    setup: [*project]
+    setup:
+      - *project
     steps:
-      - {mode: cli, command: test, input: {_args: [run, stub]}}
-      - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=true\n"}}
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - stub
+      - command: check-file-exists
+        input:
+          path: ran.txt
+        expected:
+          content: "active=true\n"
 
   - name: "a setting of an environment engine reaches the engine"
-    setup: [*project]
+    setup:
+      - *project
     steps:
-      - {mode: cli, command: test, input: {_args: [run, silent]}}
-      - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=\n"}}
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - silent
+      - command: check-file-exists
+        input:
+          path: ran.txt
+        expected:
+          content: "active=\n"
 
   - name: "a list of variables decides what the tests see"
     setup:
@@ -85,24 +245,85 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             engines:
-              - {alias: stub-only, type: testenv, testenv: [{engine: "forge://testenv-stub", spec: {envPropagation: {whitelist: [TESTENV_STUB_ACTIVE]}}}]}
-              - {alias: other-only, type: testenv, testenv: [{engine: "forge://testenv-stub", spec: {envPropagation: {whitelist: [OTHER]}}}]}
-              - {alias: stub-blocked, type: testenv, testenv: [{engine: "forge://testenv-stub", spec: {envPropagation: {blacklist: [TESTENV_STUB_ACTIVE]}}}]}
+              - alias: stub-only
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-stub"
+                    spec:
+                      envPropagation:
+                        whitelist:
+                          - TESTENV_STUB_ACTIVE
+              - alias: other-only
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-stub"
+                    spec:
+                      envPropagation:
+                        whitelist:
+                          - OTHER
+              - alias: stub-blocked
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-stub"
+                    spec:
+                      envPropagation:
+                        blacklist:
+                          - TESTENV_STUB_ACTIVE
             test:
               - name: engine-whitelist
                 runner: "forge://generic-test-runner"
                 testenv: "alias://other-only"
-                spec: &command {command: sh, args: ["-c", "echo active=$TESTENV_STUB_ACTIVE > ran.txt"]}
-              - {name: engine-blacklist, runner: "forge://generic-test-runner", testenv: "alias://stub-blocked", spec: *command}
-              - {name: engine-allowed, runner: "forge://generic-test-runner", testenv: "alias://stub-only", spec: *command}
+                spec: &command
+                  command: sh
+                  args:
+                    - "-c"
+                    - "echo active=$TESTENV_STUB_ACTIVE > ran.txt"
+              - name: engine-blacklist
+                runner: "forge://generic-test-runner"
+                testenv: "alias://stub-blocked"
+                spec: *command
+              - name: engine-allowed
+                runner: "forge://generic-test-runner"
+                testenv: "alias://stub-only"
+                spec: *command
     steps:
-      - {mode: cli, command: test, input: {_args: [run, engine-whitelist]}}
-      - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=\n"}}
-      - {command: write-file, input: {path: ran.txt, content: ""}}
-      - {mode: cli, command: test, input: {_args: [run, engine-blacklist]}}
-      - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=\n"}}
-      - {mode: cli, command: test, input: {_args: [run, engine-allowed]}}
-      - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=true\n"}}
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - engine-whitelist
+      - command: check-file-exists
+        input:
+          path: ran.txt
+        expected:
+          content: "active=\n"
+      - command: write-file
+        input:
+          path: ran.txt
+          content: ""
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - engine-blacklist
+      - command: check-file-exists
+        input:
+          path: ran.txt
+        expected:
+          content: "active=\n"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - engine-allowed
+      - command: check-file-exists
+        input:
+          path: ran.txt
+        expected:
+          content: "active=true\n"
 
   - name: "a list of variables at a stage is refused by name"
     setup:
@@ -112,26 +333,73 @@ testCases:
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             test:
-              - {name: unit, runner: "forge://generic-test-runner", envPropagation: {whitelist: [OTHER]}, spec: {command: "true"}}
+              - name: unit
+                runner: "forge://generic-test-runner"
+                envPropagation:
+                  whitelist:
+                    - OTHER
+                spec:
+                  command: "true"
     steps:
-      - {mode: cli, command: test, input: {_args: [run, unit]}, expected: {exitCode: 1, stderr: {contains: ["the key \"envPropagation\" is unknown", "forge.yaml lost this key, write the filter into spec"]}}}
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - unit
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "the key \"envPropagation\" is unknown"
+              - "forge.yaml lost this key, write the filter into spec"
 
   - name: "a missing variable of an environment engine fails by name"
     setup:
-      - {command: set-env, input: {KIND_BINARY: null}}
+      - command: set-env
+        input:
+          KIND_BINARY: null
       - command: write-forge-yaml
         input:
           _raw: |
             name: small
             artifactStorePath: .forge/artifact-store.yaml
             engines:
-              - {alias: broken, type: testenv, testenv: [{engine: "forge://testenv-kind"}]}
+              - alias: broken
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-kind"
             test:
-              - {name: broken, runner: "forge://generic-test-runner", testenv: "alias://broken", spec: {command: "true"}}
+              - name: broken
+                runner: "forge://generic-test-runner"
+                testenv: "alias://broken"
+                spec:
+                  command: "true"
     steps:
-      - {mode: cli, command: test, input: {_args: [create-env, broken]}, expected: {exitCode: 1, stderr: {contains: ["KIND_BINARY"]}}}
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - create-env
+            - broken
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "KIND_BINARY"
 
   - name: "a stage that does not exist fails by name"
-    setup: [*project]
+    setup:
+      - *project
     steps:
-      - {mode: cli, command: test, input: {_args: [create-env, nope]}, expected: {exitCode: 1, stderr: {contains: ["nope"]}}}
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - create-env
+            - nope
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "nope"

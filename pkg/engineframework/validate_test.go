@@ -29,10 +29,15 @@ components:
   schemas:
     Spec:
       type: object
-      required: [command]
+      required:
+        - command
       properties:
-        command: { type: string }
-        args: { type: array, items: { type: string } }
+        command:
+          type: string
+        args:
+          type: array
+          items:
+            type: string
 `
 
 func TestValidateSpecNamesTheFieldAndTheRepair(t *testing.T) {
@@ -58,11 +63,11 @@ func TestValidateSpecChecksAnAbsentSpecLikeAnEmptyOne(t *testing.T) {
 }
 
 func TestValidateSpecNamesTheDocumentThatNobodyCanRead(t *testing.T) {
-	output := ValidateSpec("openapi: 3.0.3\ncomponents: { schemas: { Spec: { not: {} } } }\n", nil)
+	output := ValidateSpec("openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      not: {}\n", nil)
 
 	assert.False(t, output.Valid)
 	assert.Equal(t, []mcptypes.ValidationError{{
-		Field:   "spec.openapi.yaml:2:34 components.schemas.Spec.not",
+		Field:   "spec.openapi.yaml:5:7 components.schemas.Spec.not",
 		Message: `no reader checks the word "not", remove not`,
 	}}, output.Errors)
 }

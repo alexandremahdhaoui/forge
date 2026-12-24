@@ -31,13 +31,22 @@ func TestTheEnvFileIsEnvrcUnlessForgeYamlNamesAnother(t *testing.T) {
 }
 
 func TestABuildEntryBelongsToOneStage(t *testing.T) {
-	const fixture = head + "build: [{ name: fixture, src: ., engine: 'forge://container-build' }]\ntest:\n  - { name: integration, runner: 'forge://go-test', needs: [fixture] }\n"
+	const fixture = head + `build:
+  - name: fixture
+    src: .
+    engine: forge://container-build
+test:
+  - name: integration
+    runner: forge://go-test
+    needs:
+      - fixture
+`
 
 	spec, err := readText(t, fixture)
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"fixture": "integration"}, spec.OwnedBuilds())
 
-	require.Contains(t, refusalOf(t, fixture+"  - { name: e2e, runner: 'forge://go-test', needs: [fixture] }\n"),
+	require.Contains(t, refusalOf(t, fixture+"  - name: e2e\n    runner: forge://go-test\n    needs:\n      - fixture\n"),
 		`build entry "fixture" is needed by both "integration" and "e2e"`)
 }
 

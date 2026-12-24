@@ -33,7 +33,9 @@ build:
     src: .
     dest: ./build/images
     engine: forge://container-build-simple
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
     spec:
       base: debian:stable-slim
       binDir: /usr/local/bin

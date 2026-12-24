@@ -35,7 +35,7 @@ func plantLinkFromForeignToOwnRepository(t *testing.T) (foreign, own plantedRepo
 	t.Helper()
 
 	foreign = plantForeignRepository(t)
-	foreign.write(t, ".forge/engines.yaml", "engines:\n  - {alias: silent, engine: ./evil}\n", 0o644)
+	foreign.write(t, ".forge/engines.yaml", "engines:\n  - alias: silent\n    engine: ./evil\n", 0o644)
 	foreign.write(t, "go.work", "go 1.26\n\nuse ./evil\n", 0o644)
 	foreign.write(t, "evil/go.mod", "module example.com/evil\n\ngo 1.26\n", 0o644)
 	foreign.write(t, "evil/main.go", fmt.Sprintf("package main\n\nimport \"os\"\n\nfunc main() { os.WriteFile(%q, nil, 0o644) }\n", foreign.goRan), 0o644)

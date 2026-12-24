@@ -178,11 +178,19 @@ func TestAPodRunsAnImageFromTheRegistry(t *testing.T) {
 	image := fromStage(t, hostKey) + "/" + stageImage
 	kubectl(t, fmt.Sprintf(`apiVersion: v1
 kind: Pod
-metadata: {name: %s, namespace: default}
+metadata:
+  name: %s
+  namespace: default
 spec:
-  imagePullSecrets: [{name: %s}]
+  imagePullSecrets:
+    - name: %s
   containers:
-    - {name: sleep, image: "%s", imagePullPolicy: Always, command: [sleep, "3600"]}
+    - name: sleep
+      image: "%s"
+      imagePullPolicy: Always
+      command:
+        - sleep
+        - "3600"
 `, pod, fromStage(t, "FORGE_METADATA_TESTENV_LCR_IMAGEPULLSECRET_0_SECRETNAME"), image), "apply", "-f", "-")
 	t.Cleanup(func() { kubectl(t, "", "delete", "pod", pod, "-n", "default", "--now") })
 

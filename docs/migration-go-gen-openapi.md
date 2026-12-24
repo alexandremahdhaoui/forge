@@ -9,8 +9,10 @@ The `go-gen-openapi` tool has been refactored to follow the standard forge build
 **Old configuration location:**
 ```yaml
 generateOpenAPI:     # Root-level configuration (DEPRECATED)
-  defaults: {...}
-  specs: [...]
+  defaults:
+    sourceDir: ./api
+  specs:
+    - name: my-api
 ```
 
 **New configuration location:**
@@ -18,7 +20,8 @@ generateOpenAPI:     # Root-level configuration (DEPRECATED)
 build:               # Standard build section
   - name: my-api-v1
     engine: forge://go-gen-openapi
-    spec: {...}
+    spec:
+      sourceFile: ./api/my-api.v1.yaml
 ```
 
 ### Why This Changed
@@ -52,7 +55,10 @@ You must migrate your configuration to continue using `go-gen-openapi` with the 
 generateOpenAPI:
   specs:
     - name: example-api
-      versions: [v1, v2, v3]  # Multiple versions in one entry
+      versions:  # Multiple versions in one entry
+        - v1
+        - v2
+        - v3
 ```
 
 **NEW:** Separate BuildSpec for each API version
@@ -60,15 +66,18 @@ generateOpenAPI:
 build:
   - name: example-api-v1    # One BuildSpec for v1
     engine: forge://go-gen-openapi
-    spec: {...}
+    spec:
+      sourceFile: ./api/example-api.v1.yaml
 
   - name: example-api-v2    # One BuildSpec for v2
     engine: forge://go-gen-openapi
-    spec: {...}
+    spec:
+      sourceFile: ./api/example-api.v2.yaml
 
   - name: example-api-v3    # One BuildSpec for v3
     engine: forge://go-gen-openapi
-    spec: {...}
+    spec:
+      sourceFile: ./api/example-api.v3.yaml
 ```
 
 **Why:** This aligns with forge's "one BuildSpec = one artifact" pattern, enabling independent builds and clear artifact tracking per version.
@@ -172,14 +181,17 @@ generateOpenAPI:
   specs:
     # Example 1: Users API with two versions, client only
     - name: users-api
-      versions: [v1, v2]
+      versions:
+        - v1
+        - v2
       client:
         enabled: true
         packageName: usersclient
 
     # Example 2: Products API with one version, both client and server
     - name: products-api
-      versions: [v1]
+      versions:
+        - v1
       client:
         enabled: true
         packageName: productsclient
@@ -402,7 +414,10 @@ generateOpenAPI:
     destinationDir: ./pkg/generated
   specs:
     - name: users-api
-      versions: [v1, v2, v3]
+      versions:
+        - v1
+        - v2
+        - v3
       client:
         enabled: true
         packageName: usersclient
@@ -454,7 +469,8 @@ generateOpenAPI:
     destinationDir: ./pkg/generated
   specs:
     - name: products-api
-      versions: [v1]
+      versions:
+        - v1
       client:
         enabled: true
         packageName: productsclient
@@ -494,7 +510,8 @@ generateOpenAPI:
     destinationDir: ./pkg/generated
   specs:
     - name: internal-api
-      versions: [v1]
+      versions:
+        - v1
       client:
         enabled: true
         packageName: internalclient
@@ -503,7 +520,8 @@ generateOpenAPI:
         packageName: internalserver
 
     - name: public-api
-      versions: [v1]
+      versions:
+        - v1
       destinationDir: ./pkg/public    # Override default
       client:
         enabled: true

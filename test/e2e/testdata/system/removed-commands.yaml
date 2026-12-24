@@ -15,6 +15,27 @@
 testCases:
   - name: "a removed command says that its project is archived"
     steps:
-      - {mode: cli, command: ws, input: {_args: [list]}, expected: {exitCode: 1, stderr: {contains: ["forge no longer has the command ws, because its project forge-station is archived"]}}}
-      - {mode: cli, command: ui, expected: {exitCode: 1, stderr: {contains: ["forge no longer has the command ui, because its project forge-ui is archived"]}}}
-      - {mode: cli, command: workspace,expected: {exitCode: 1, stderr: {contains: ["forge no longer has the command workspace, because its project forge-station is archived"]}}}
+      - mode: cli
+        command: ws
+        input:
+          _args:
+            - list
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge no longer has the command ws, because its project forge-station is archived"
+      - mode: cli
+        command: ui
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge no longer has the command ui, because its project forge-ui is archived"
+      - mode: cli
+        command: workspace
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge no longer has the command workspace, because its project forge-station is archived"

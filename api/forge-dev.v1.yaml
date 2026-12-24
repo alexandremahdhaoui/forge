@@ -22,7 +22,11 @@ components:
   schemas:
     Config:
       type: object
-      required: [name, kind, version, generate]
+      required:
+        - name
+        - kind
+        - version
+        - generate
       properties:
         name:
           type: string
@@ -35,7 +39,11 @@ components:
           description: Kind of the program. builder, test-runner, testenv-subengine, dependency-detector, mcp-server, rest-api, cli, binary, or a kind of the generator
         profile:
           type: string
-          enum: [builder, test-runner, testenv-subengine, dependency-detector]
+          enum:
+            - builder
+            - test-runner
+            - testenv-subengine
+            - dependency-detector
           description: Old key for the kind of an engine. Write the value into kind
         generator:
           type: string
@@ -57,11 +65,13 @@ components:
             tools:
               type: array
               description: Tools of a program of the kind mcp-server
-              items: { $ref: "#/components/schemas/ToolConfig" }
+              items:
+                $ref: "#/components/schemas/ToolConfig"
             commands:
               type: array
               description: Commands of a program of the kind cli
-              items: { $ref: "#/components/schemas/CommandConfig" }
+              items:
+                $ref: "#/components/schemas/CommandConfig"
           additionalProperties: true
         version:
           type: string
@@ -87,7 +97,8 @@ components:
           $ref: "#/components/schemas/GenerateConfig"
     ConfigGeneratorConfig:
       type: object
-      required: [engine]
+      required:
+        - engine
       properties:
         engine:
           type: string
@@ -99,7 +110,10 @@ components:
           description: Directory for the written files, below the directory of forge-dev.yaml
     ToolConfig:
       type: object
-      required: [name, description, input]
+      required:
+        - name
+        - description
+        - input
       properties:
         name:
           type: string
@@ -122,7 +136,9 @@ components:
           description: The generated code checks the key spec of the input and gives the program a typed value
     CommandConfig:
       type: object
-      required: [name, description]
+      required:
+        - name
+        - description
       properties:
         name:
           type: string
@@ -139,11 +155,13 @@ components:
         env:
           type: array
           description: Environment variables that must be set
-          items: { type: string }
+          items:
+            type: string
         files:
           type: array
           description: Files that must exist, as paths from the root of the repository
-          items: { type: string }
+          items:
+            type: string
     CapabilitiesConfig:
       type: object
       description: Abilities of a builder
@@ -167,7 +185,8 @@ components:
     OpenAPIConfig:
       type: object
       description: OpenAPI document of the program
-      required: [specPath]
+      required:
+        - specPath
       properties:
         specPath:
           type: string
@@ -176,7 +195,8 @@ components:
     ProtoConfig:
       type: object
       description: Protobuf file of the program
-      required: [specPath]
+      required:
+        - specPath
       properties:
         specPath:
           type: string
@@ -185,7 +205,8 @@ components:
     WiringConfig:
       type: object
       description: File that connects drivers, controllers and adapters
-      required: [specPath]
+      required:
+        - specPath
       properties:
         specPath:
           type: string
@@ -194,7 +215,8 @@ components:
     GenerateConfig:
       type: object
       description: Names in the generated code
-      required: [packageName]
+      required:
+        - packageName
       properties:
         packageName:
           type: string
@@ -229,7 +251,8 @@ components:
     SpecTypesConfig:
       type: object
       description: Go package for the types of the spec
-      required: [enabled]
+      required:
+        - enabled
       properties:
         enabled:
           type: boolean

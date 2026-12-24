@@ -40,7 +40,9 @@ engines:
       - engine: forge://testenv-lcr
         spec:
           enabled: true
-          imagePullSecretNamespaces: [default, my-app]
+          imagePullSecretNamespaces:
+            - default
+            - my-app
       - engine: forge://testenv-helm-install
         spec:
           charts:

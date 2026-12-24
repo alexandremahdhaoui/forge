@@ -121,14 +121,14 @@ components:
 
 | OpenAPI | Go Type | Example |
 |---------|---------|---------|
-| `string` | `string` | `outputDir: {type: string}` |
-| `boolean` | `bool` | `verbose: {type: boolean}` |
-| `integer` | `int` | `retries: {type: integer}` |
-| `number` | `float64` | `timeout: {type: number}` |
-| `array` + `items: {type: string}` | `[]string` | tags array |
-| `array` + `items: {type: integer}` | `[]int` | ports array |
-| `object` + `additionalProperties: {type: string}` | `map[string]string` | env vars |
-| `string` + `enum: [a, b, c]` | `string` (validated) | log levels |
+| `string` | `string` | the key `outputDir` |
+| `boolean` | `bool` | the key `verbose` |
+| `integer` | `int` | the key `retries` |
+| `number` | `float64` | the key `timeout` |
+| `array` with `items` of `type: string` | `[]string` | tags array |
+| `array` with `items` of `type: integer` | `[]int` | ports array |
+| `object` with `additionalProperties` of `type: string` | `map[string]string` | env vars |
+| `string` with a list `enum` | `string` (validated) | log levels |
 
 **Limits:** A list or a map can hold a named schema through `$ref`. A schema with `oneOf` becomes a Go type that nobody can read from `forge.yaml`, and forge-dev refuses every word that the reader in `pkg/documentcontroller` does not check, for example `anyOf` and `not`.
 

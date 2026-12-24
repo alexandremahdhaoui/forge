@@ -56,7 +56,10 @@ engines:
       - engine: forge://generic-builder
         spec:
           command: "gofmt"
-          args: ["-l", "-w", "."]
+          args:
+            - "-l"
+            - "-w"
+            - "."
 
 build:
   - name: format-code
@@ -76,7 +79,9 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: "golangci-lint"
-      args: ["run", "./..."]
+      args:
+        - "run"
+        - "./..."
 ```
 
 ## How do I handle environment variables?
@@ -96,7 +101,11 @@ engines:
       - engine: forge://generic-builder
         spec:
           command: "go"
-          args: ["build", "-o", "bin/myapp", "./cmd/myapp"]
+          args:
+            - "build"
+            - "-o"
+            - "bin/myapp"
+            - "./cmd/myapp"
           env:
             CGO_ENABLED: "0"
             GOOS: "linux"
@@ -119,7 +128,8 @@ engines:
       - engine: forge://generic-builder
         spec:
           command: "./scripts/complex-build.sh"
-          args: ["--env=prod"]
+          args:
+            - "--env=prod"
 ```
 
 ## Migration checklist

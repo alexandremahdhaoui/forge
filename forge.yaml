@@ -155,7 +155,11 @@ test:
   - name: lint-tags
     runner: "forge://go-lint-tags"
     spec:
-      expectedTags: [unit, integration, e2e, cluster]
+      expectedTags:
+        - unit
+        - integration
+        - e2e
+        - cluster
 
   - name: lint-license
     runner: "forge://license-lint"
@@ -175,7 +179,8 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: sh
-      args: ["hack/unit-nonroot.sh"]
+      args:
+        - "hack/unit-nonroot.sh"
 
   - name: integration
     runner: "forge://go-test"
@@ -204,12 +209,14 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: sh
-      args: ["hack/generated-check.sh"]
+      args:
+        - "hack/generated-check.sh"
 
   - name: cluster
     runner: "forge://go-test"
     testenv: "alias://setup-cluster"
-    needs: [for-testing-purposes]
+    needs:
+      - for-testing-purposes
 
 build:
   - name: license-headers
@@ -229,127 +236,177 @@ build:
     src: ./cmd/forge
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-build
     src: ./cmd/go-build
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: container-build
     src: ./cmd/container-build
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: container-build-simple
     src: ./cmd/container-build-simple
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: testenv-kind
     src: ./cmd/testenv-kind
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: testenv-lcr
     src: ./cmd/testenv-lcr
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: testenv-helm-install
     src: ./cmd/testenv-helm-install
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: testenv-stub
     src: ./cmd/testenv-stub
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-test
     src: ./cmd/go-test
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-lint-licenses
     src: ./cmd/go-lint-licenses
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-lint-tags
     src: ./cmd/go-lint-tags
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: testenv
     src: ./cmd/testenv
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-format
     src: ./cmd/go-format
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: license-header
     src: ./cmd/license-header
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: license-lint
     src: ./cmd/license-lint
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: rust-license-header
     src: ./cmd/rust-license-header
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-lint
     src: ./cmd/go-lint
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-gen-mocks
     src: ./cmd/go-gen-mocks
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-gen-openapi
     src: ./cmd/go-gen-openapi
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-gen-protobuf
     src: ./cmd/go-gen-protobuf
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-gen-bpf
     src: ./cmd/go-gen-bpf
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: generic-builder
     src: ./cmd/generic-builder
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: generic-test-runner
     src: ./cmd/generic-test-runner
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: go-dependency-detector
     src: ./cmd/go-dependency-detector
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
   - name: forge-dev
     src: ./cmd/forge-dev
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
 
   # Mock generation
   - name: generated-mocks

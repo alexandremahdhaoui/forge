@@ -37,14 +37,16 @@ components:
     Spec:
       type: object
       description: Where the state lives.
-      required: [path]
+      required:
+        - path
       properties:
         path:
           type: string
           description: The state repository.
     StateGetInput:
       type: object
-      required: [kind]
+      required:
+        - kind
       properties:
         kind:
           type: string
@@ -58,11 +60,15 @@ components:
           description: Engine specific configuration.
     Status:
       type: string
-      enum: [pending, passed, failed]
+      enum:
+        - pending
+        - passed
+        - failed
       description: What a read came to.
     StateGetOutput:
       type: object
-      required: [found]
+      required:
+        - found
       properties:
         found:
           type: boolean
@@ -74,7 +80,8 @@ components:
           $ref: '#/components/schemas/Status'
     StateListOutput:
       type: object
-      required: [keys]
+      required:
+        - keys
       properties:
         keys:
           type: array

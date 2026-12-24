@@ -34,7 +34,9 @@ components:
     ChartSpec:
       type: object
       description: One Helm release, where its chart comes from and how it is installed.
-      required: [name, sourceType]
+      required:
+        - name
+        - sourceType
       properties:
         name:
           type: string
@@ -49,7 +51,12 @@ components:
         sourceType:
           type: string
           description: Where the chart comes from
-          enum: [helm-repo, git, oci, s3, local]
+          enum:
+            - helm-repo
+            - git
+            - oci
+            - s3
+            - local
         url:
           type: string
           description: >-
@@ -84,7 +91,9 @@ components:
         ociProvider:
           type: string
           description: Signature verification provider for an oci source
-          enum: [cosign, notation]
+          enum:
+            - cosign
+            - notation
         ociLayerMediaType:
           type: string
           description: Media type of the layer holding the chart, for an oci source
@@ -135,12 +144,16 @@ components:
     ValueReference:
       type: object
       description: Values taken from a ConfigMap or a Secret that is already in the cluster.
-      required: [kind, name]
+      required:
+        - kind
+        - name
       properties:
         kind:
           type: string
           description: Resource the values are read from
-          enum: [ConfigMap, Secret]
+          enum:
+            - ConfigMap
+            - Secret
         name:
           type: string
           minLength: 1

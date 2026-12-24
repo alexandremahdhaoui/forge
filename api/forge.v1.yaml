@@ -22,7 +22,9 @@ components:
   schemas:
     Spec:
       type: object
-      required: [name, artifactStorePath]
+      required:
+        - name
+        - artifactStorePath
       properties:
         name:
           type: string
@@ -38,19 +40,23 @@ components:
         build:
           type: array
           description: Artifacts that forge builds, in this order
-          items: { $ref: "#/components/schemas/BuildSpec" }
+          items:
+            $ref: "#/components/schemas/BuildSpec"
         test:
           type: array
           description: Test stages, in this order
-          items: { $ref: "#/components/schemas/TestSpec" }
+          items:
+            $ref: "#/components/schemas/TestSpec"
         run:
           type: array
           description: Programs that forge run starts
-          items: { $ref: "#/components/schemas/RunSpec" }
+          items:
+            $ref: "#/components/schemas/RunSpec"
         engines:
           type: array
           description: Short names for engines and groups of engines
-          items: { $ref: "#/components/schemas/EngineConfig" }
+          items:
+            $ref: "#/components/schemas/EngineConfig"
         frozen:
           type: boolean
           description: A build refuses a dependency lock file that does not fit, and never repairs the lock file. The default is true
@@ -58,7 +64,10 @@ components:
           $ref: "#/components/schemas/Factory"
     BuildSpec:
       type: object
-      required: [name, src, engine]
+      required:
+        - name
+        - src
+        - engine
       properties:
         name:
           type: string
@@ -90,7 +99,9 @@ components:
           description: Settings of the engine
     TestSpec:
       type: object
-      required: [name, runner]
+      required:
+        - name
+        - runner
       properties:
         name:
           type: string
@@ -123,7 +134,10 @@ components:
             x-refers: artifact
     RunSpec:
       type: object
-      required: [name, src, factory]
+      required:
+        - name
+        - src
+        - factory
       properties:
         name:
           type: string
@@ -144,7 +158,8 @@ components:
           $ref: "#/components/schemas/Command"
     EngineConfig:
       type: object
-      required: [alias]
+      required:
+        - alias
       properties:
         alias:
           type: string
@@ -157,19 +172,24 @@ components:
           description: Address or directory of one engine, for example ./cmd/my-engine
         type:
           type: string
-          enum: [builder, testenv]
+          enum:
+            - builder
+            - testenv
           description: Kind of a group of engines. An entry with the key engine has no type
         builder:
           type: array
           description: Engines that build one after the other, for the type builder
-          items: { $ref: "#/components/schemas/BuilderEngineSpec" }
+          items:
+            $ref: "#/components/schemas/BuilderEngineSpec"
         testenv:
           type: array
           description: Engines that create the parts of a test environment one after the other, for the type testenv
-          items: { $ref: "#/components/schemas/TestenvEngineSpec" }
+          items:
+            $ref: "#/components/schemas/TestenvEngineSpec"
     BuilderEngineSpec:
       type: object
-      required: [engine]
+      required:
+        - engine
       properties:
         engine:
           type: string
@@ -182,7 +202,8 @@ components:
           description: Settings of the engine
     TestenvEngineSpec:
       type: object
-      required: [engine]
+      required:
+        - engine
       properties:
         engine:
           type: string
@@ -206,11 +227,13 @@ components:
         args:
           type: array
           description: Arguments of the program
-          items: { type: string }
+          items:
+            type: string
         env:
           type: object
           description: Environment variables of the program
-          additionalProperties: { type: string }
+          additionalProperties:
+            type: string
         context:
           type: string
           description: Directory in which the program starts
@@ -256,5 +279,8 @@ components:
           description: Description in the manifest file
         manifest:
           type: string
-          enum: [own, committed, generated]
+          enum:
+            - own
+            - committed
+            - generated
           description: own keeps the manifest of the repository. committed writes the manifest into git. generated keeps the written manifest out of git

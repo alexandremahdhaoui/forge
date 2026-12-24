@@ -148,7 +148,10 @@ run:
   - name: my-tool
     src: ./cmd/my-tool
     factory: git@github.com:x/some-factory.git
-    spec: { command: sh, args: [run.sh] }   # omitted: the built artifact execs
+    spec:   # omitted: the built artifact execs
+      command: sh
+      args:
+        - run.sh
 ```
 
 `name` and `src` and `factory` are required. The factory is the trust
@@ -563,7 +566,8 @@ test:
   - name: cluster
     runner: "forge://go-test"
     testenv: "alias://setup-cluster"
-    needs: [for-testing-purposes]
+    needs:
+      - for-testing-purposes
 
 build:
   - name: forge

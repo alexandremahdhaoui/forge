@@ -20,7 +20,9 @@ engines:
       - engine: forge://generic-builder
         spec:
           command: "protoc"
-          args: ["--go_out=.", "api/service.proto"]
+          args:
+            - "--go_out=."
+            - "api/service.proto"
 
 build:
   - name: generate-proto
@@ -62,7 +64,9 @@ engines:
       - engine: forge://generic-builder
         spec:
           command: "prettier"
-          args: ["--write", "src/**/*.ts"]
+          args:
+            - "--write"
+            - "src/**/*.ts"
           context: "./frontend"
 
 build:
@@ -80,7 +84,11 @@ engines:
       - engine: forge://generic-builder
         spec:
           command: "docker"
-          args: ["build", "-t", "myapp:latest", "."]
+          args:
+            - "build"
+            - "-t"
+            - "myapp:latest"
+            - "."
           env:
             DOCKER_BUILDKIT: "1"
 

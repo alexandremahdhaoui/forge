@@ -13,11 +13,13 @@ testCases:
         mode: cli
         command: config
         input:
-          _args: ["validate"]
+          _args:
+            - "validate"
         expected:
           exitCode: 0
           stdout:
-            contains: ["Configuration is valid"]
+            contains:
+              - "Configuration is valid"
 
   - name: "missing-name"
     description: "A forge.yaml without a name field fails validation"
@@ -30,11 +32,13 @@ testCases:
         mode: cli
         command: config
         input:
-          _args: ["validate"]
+          _args:
+            - "validate"
         expected:
           exitCode: 1
           stderr:
-            contains: ["forge.yaml:1:1: the key \"name\" is missing, add name"]
+            contains:
+              - "forge.yaml:1:1: the key \"name\" is missing, add name"
 
   - name: "an unknown key fails validation with its place"
     setup:
@@ -44,10 +48,29 @@ testCases:
             name: test-project
             artifactStorePath: .forge/artifact-store.yaml
             build:
-              - { name: app, src: ./cmd/app, engine: "forge://go-build", depends: [other] }
+              - name: app
+                src: ./cmd/app
+                engine: "forge://go-build"
+                depends:
+                  - other
     steps:
-      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:4:62: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"]}}}
-      - {mode: cli, command: build, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:4:62: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"]}}}
+      - mode: cli
+        command: config
+        input:
+          _args:
+            - "validate"
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge.yaml:7:5: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"
+      - mode: cli
+        command: build
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge.yaml:7:5: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"
 
   - name: "a wrong key in a second stage with the same runner and below an alias fails at both places"
     setup:
@@ -60,12 +83,33 @@ testCases:
               - alias: setup
                 type: testenv
                 testenv:
-                  - {engine: "forge://testenv-stub", spec: {planted: 1}}
+                  - engine: "forge://testenv-stub"
+                    spec:
+                      planted: 1
             test:
-              - {name: one, runner: "forge://generic-test-runner", spec: {command: "true"}}
-              - {name: two, runner: "forge://generic-test-runner", testenv: "alias://setup", spec: {command: "true", arg: [x]}}
+              - name: one
+                runner: "forge://generic-test-runner"
+                spec:
+                  command: "true"
+              - name: two
+                runner: "forge://generic-test-runner"
+                testenv: "alias://setup"
+                spec:
+                  command: "true"
+                  arg:
+                    - x
     steps:
-      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:7:49: the key \"planted\" is unknown", "forge.yaml:10:106: the key \"arg\" is unknown"]}}}
+      - mode: cli
+        command: config
+        input:
+          _args:
+            - "validate"
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge.yaml:9:11: the key \"planted\" is unknown"
+              - "forge.yaml:20:7: the key \"arg\" is unknown"
 
   - name: "a missing key below spec of a second stage fails"
     setup:
@@ -75,10 +119,24 @@ testCases:
             name: test-project
             artifactStorePath: .forge/artifact-store.yaml
             test:
-              - {name: one, runner: "forge://generic-test-runner", spec: {command: "true"}}
-              - {name: two, runner: "forge://generic-test-runner"}
+              - name: one
+                runner: "forge://generic-test-runner"
+                spec:
+                  command: "true"
+              - name: two
+                runner: "forge://generic-test-runner"
     steps:
-      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["two", "command"]}}}
+      - mode: cli
+        command: config
+        input:
+          _args:
+            - "validate"
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "two"
+              - "command"
 
   - name: "a correct file with an alias passes"
     setup:
@@ -91,11 +149,25 @@ testCases:
               - alias: setup
                 type: testenv
                 testenv:
-                  - {engine: "forge://testenv-stub"}
+                  - engine: "forge://testenv-stub"
             test:
-              - {name: two, runner: "forge://generic-test-runner", testenv: "alias://setup", spec: {command: "true"}}
+              - name: two
+                runner: "forge://generic-test-runner"
+                testenv: "alias://setup"
+                spec:
+                  command: "true"
     steps:
-      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 0, stdout: {contains: ["forge://testenv-stub (testenv-subengine: setup[0])", "Configuration is valid"]}}}
+      - mode: cli
+        command: config
+        input:
+          _args:
+            - "validate"
+        expected:
+          exitCode: 0
+          stdout:
+            contains:
+              - "forge://testenv-stub (testenv-subengine: setup[0])"
+              - "Configuration is valid"
 
   - name: "invalid-engine-uri"
     description: "A forge.yaml with an invalid engine URI fails validation"
@@ -115,8 +187,10 @@ testCases:
         mode: cli
         command: config
         input:
-          _args: ["validate"]
+          _args:
+            - "validate"
         expected:
           exitCode: 1
           stderr:
-            contains: ["forge.yaml:7:17: the value \"not-a-valid-uri\" does not match the pattern ://"]
+            contains:
+              - "forge.yaml:7:17: the value \"not-a-valid-uri\" does not match the pattern ://"

@@ -571,7 +571,9 @@ docs:
     title: "Forge Architecture"
     description: "Overview of forge architecture"
     url: "docs/architecture.md"
-    tags: ["architecture", "overview"]
+    tags:
+      - architecture
+      - overview
 `
 	if err := os.WriteFile(filepath.Join(docsDir, "docs-list.yaml"), []byte(listYAML), 0o644); err != nil {
 		t.Fatalf("Failed to write docs-list.yaml: %v", err)

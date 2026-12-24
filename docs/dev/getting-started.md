@@ -47,7 +47,8 @@ components:
       properties:
         outputDir:
           type: string
-      required: [outputDir]
+      required:
+        - outputDir
 ```
 
 3. Generate and implement:

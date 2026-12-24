@@ -74,7 +74,8 @@ run:
     factory: ` + factoryURL + `
     spec:
       command: sh
-      args: ["run.sh"]
+      args:
+        - run.sh
 `,
 		"run.sh":     "#!/bin/sh\necho \"interp $*\"\n",
 		".envrc":     "",

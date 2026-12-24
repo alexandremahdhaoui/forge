@@ -19,7 +19,9 @@ build:
     engine: forge://generic-builder
     spec:
       command: gofumpt
-      args: ["-w", "./..."]
+      args:
+        - "-w"
+        - "./..."
 ```
 
 Run the build:
@@ -91,7 +93,9 @@ build:
     engine: forge://generic-builder
     spec:
       command: ./scripts/build.sh
-      args: ["{{ .Name }}", "{{ .Version }}"]
+      args:
+        - "{{ .Name }}"
+        - "{{ .Version }}"
       env:
         BUILD_MODE: production
 ```

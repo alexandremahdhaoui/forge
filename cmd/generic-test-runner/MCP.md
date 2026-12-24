@@ -98,13 +98,17 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: golangci-lint
-      args: ["run", "./..."]
+      args:
+        - "run"
+        - "./..."
 
   - name: security
     runner: forge://generic-test-runner
     spec:
       command: gosec
-      args: ["-fmt=json", "./..."]
+      args:
+        - "-fmt=json"
+        - "./..."
 ```
 
 Run with:

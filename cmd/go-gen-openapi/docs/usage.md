@@ -74,14 +74,18 @@ build:
     spec:
       sourceFile: ./api/example-api.v1.yaml
       destinationDir: ./pkg/generated
-      client: { enabled: true, packageName: exampleclient }
+      client:
+        enabled: true
+        packageName: exampleclient
 
   - name: example-api-v2
     engine: forge://go-gen-openapi
     spec:
       sourceFile: ./api/example-api.v2.yaml
       destinationDir: ./pkg/generated
-      client: { enabled: true, packageName: exampleclientv2 }
+      client:
+        enabled: true
+        packageName: exampleclientv2
 ```
 
 ## What environment variables are available?

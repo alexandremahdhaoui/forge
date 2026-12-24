@@ -56,9 +56,14 @@ build:
       bpf2goVersion: "v0.12.0"
       goPackage: "bpf"
       outputStem: "zz_generated"
-      tags: ["linux"]
-      types: ["event", "config"]
-      cflags: ["-I./include", "-D__TARGET_ARCH_x86"]
+      tags:
+        - "linux"
+      types:
+        - "event"
+        - "config"
+      cflags:
+        - "-I./include"
+        - "-D__TARGET_ARCH_x86"
 ```
 
 ## What are the prerequisites?

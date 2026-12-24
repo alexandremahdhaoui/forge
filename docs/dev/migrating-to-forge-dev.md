@@ -149,8 +149,8 @@ components:
 | `bool` | `type: boolean` |
 | `int` | `type: integer` |
 | `float64` | `type: number` |
-| `[]string` | `type: array` + `items: {type: string}` |
-| `map[string]string` | `type: object` + `additionalProperties: {type: string}` |
+| `[]string` | `type: array` with `items` of `type: string` |
+| `map[string]string` | `type: object` with `additionalProperties` of `type: string` |
 
 ### Step 3: Extract business logic to a separate file
 

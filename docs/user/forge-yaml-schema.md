@@ -166,15 +166,21 @@ engines:
       - engine: "forge://generic-builder"
         spec:
           command: "go"
-          args: ["mod", "tidy"]
+          args:
+            - "mod"
+            - "tidy"
       - engine: "forge://generic-builder"
         spec:
           command: "go"
-          args: ["generate", "./..."]
+          args:
+            - "generate"
+            - "./..."
       - engine: "forge://generic-builder"
         spec:
           command: "controller-gen"
-          args: ["object:headerFile=./hack/boilerplate.go.txt", "paths=./..."]
+          args:
+            - "object:headerFile=./hack/boilerplate.go.txt"
+            - "paths=./..."
 ```
 
 **Example: Multi-Step Test Environment**
@@ -402,7 +408,9 @@ build:
     src: ./cmd/forge
     dest: ./build/bin
     engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
+    platforms:
+      - linux/amd64
+      - linux/arm64
 ```
 
 #### `spec` (map, optional)
@@ -775,7 +783,8 @@ test:
   - name: e2e
     runner: "forge://go-test"
     spec:
-      packages: [./test/e2e/...]
+      packages:
+        - ./test/e2e/...
 
   - name: lint
     runner: "forge://go-lint"
@@ -888,7 +897,8 @@ test:
   - name: integration
     runner: forge://go-test
     testenv: alias://setup-integration
-    needs: [for-testing-purposes]
+    needs:
+      - for-testing-purposes
 ```
 
 ### Complete TestSpec Examples
@@ -1023,7 +1033,8 @@ test:
   - name: e2e
     runner: "forge://go-test"
     spec:
-      packages: [./test/e2e/...]
+      packages:
+        - ./test/e2e/...
 
   # Linting
   - name: lint

@@ -39,7 +39,7 @@ func loadOne(t *testing.T, content string) ([]TestFile, error) {
 func TestAFileWithAMistakeIsRefusedByName(t *testing.T) {
 	for name, tc := range map[string]struct{ content, want string }{
 		"a wrong key of a step": {
-			"testCases:\n  - name: a\n    steps:\n      - {mode: cli, command: version, expectd: {exitCode: 0}}\n",
+			"testCases:\n  - name: a\n    steps:\n      - mode: cli\n        command: version\n        expectd:\n          exitCode: 0\n",
 			"field expectd not found",
 		},
 		"a wrong key of a case": {
@@ -51,7 +51,7 @@ func TestAFileWithAMistakeIsRefusedByName(t *testing.T) {
 			"holds no case",
 		},
 		"a case without a name": {
-			"testCases:\n  - steps:\n      - {mode: cli, command: version, expected: {exitCode: 0}}\n",
+			"testCases:\n  - steps:\n      - mode: cli\n        command: version\n        expected:\n          exitCode: 0\n",
 			"case 1 has no name",
 		},
 		"a case without a step": {
@@ -59,7 +59,7 @@ func TestAFileWithAMistakeIsRefusedByName(t *testing.T) {
 			`case "a" has no steps`,
 		},
 		"a wrong check of a text": {
-			"testCases:\n  - name: a\n    steps:\n      - {mode: cli, command: version, expected: {stdout: {contain: [a]}}}\n",
+			"testCases:\n  - name: a\n    steps:\n      - mode: cli\n        command: version\n        expected:\n          stdout:\n            contain:\n              - a\n",
 			`case "a", step 1: stdout holds the unknown check "contain"`,
 		},
 	} {

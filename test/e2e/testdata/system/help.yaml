@@ -9,7 +9,11 @@ testCases:
         expected:
           exitCode: 0
           stdout:
-            contains: ["Usage:", "build", "test", "version"]
+            contains:
+              - "Usage:"
+              - "build"
+              - "test"
+              - "version"
 
   - name: "forge-no-args"
     description: "Verify forge with no arguments shows usage and exits non-zero"
@@ -20,4 +24,8 @@ testCases:
         expected:
           exitCode: 1
           stdout:
-            contains: ["Usage:", "build", "test", "version"]
+            contains:
+              - "Usage:"
+              - "build"
+              - "test"
+              - "version"

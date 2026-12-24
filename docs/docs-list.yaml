@@ -24,109 +24,163 @@ docs:
     title: "Forge Design Document"
     description: "System design, architecture, and component catalog"
     url: "DESIGN.md"
-    tags: ["architecture", "design", "overview"]
+    tags:
+      - "architecture"
+      - "design"
+      - "overview"
 
   - name: "testenv-architecture"
     title: "Test Environment Architecture"
     description: "Design and architecture of the test environment system"
     url: "docs/architecture/testenv-architecture.md"
-    tags: ["architecture", "testenv", "design"]
+    tags:
+      - "architecture"
+      - "testenv"
+      - "design"
 
   # User Guides and Usage
   - name: "getting-started"
     title: "Getting Started"
     description: "Build your project with forge in 5 minutes"
     url: "docs/user/getting-started.md"
-    tags: ["getting-started", "quick-start"]
+    tags:
+      - "getting-started"
+      - "quick-start"
 
   - name: "forge-cli"
     title: "Forge Command Reference"
     description: "Complete forge command-line interface reference and usage guide"
     url: "docs/user/forge-cli.md"
-    tags: ["usage", "cli", "reference", "commands"]
+    tags:
+      - "usage"
+      - "cli"
+      - "reference"
+      - "commands"
 
   - name: "testing"
     title: "Testing with Forge"
     description: "Run tests, manage test environments, and generate reports"
     url: "docs/user/testing.md"
-    tags: ["usage", "testing", "testenv"]
+    tags:
+      - "usage"
+      - "testing"
+      - "testenv"
 
   - name: "forge-yaml-schema"
     title: "forge.yaml Schema Reference"
     description: "Complete field-by-field documentation of forge.yaml configuration"
     url: "docs/user/forge-yaml-schema.md"
-    tags: ["reference", "schema", "configuration"]
+    tags:
+      - "reference"
+      - "schema"
+      - "configuration"
 
   # User Guides
   - name: "generic-builder"
     title: "Generic Builder"
     description: "Wrap any CLI command as a forge build engine"
     url: "docs/user/generic-builder.md"
-    tags: ["usage", "generic-builder", "build"]
+    tags:
+      - "usage"
+      - "generic-builder"
+      - "build"
 
   - name: "generic-test-runner"
     title: "Generic Test Runner"
     description: "Wrap any CLI command as a forge test runner"
     url: "docs/user/generic-test-runner.md"
-    tags: ["usage", "generic-test-runner", "test"]
+    tags:
+      - "usage"
+      - "generic-test-runner"
+      - "test"
 
   - name: "lazy-rebuild"
     title: "Lazy Rebuild"
     description: "Skip rebuilding unchanged artifacts automatically"
     url: "docs/user/lazy-rebuild.md"
-    tags: ["usage", "optimization", "build"]
+    tags:
+      - "usage"
+      - "optimization"
+      - "build"
 
   - name: "allow-list"
     title: "Allow List"
     description: "Name the engines and repositories that forge may start"
     url: "docs/user/allow-list.md"
-    tags: ["usage", "security", "configuration"]
+    tags:
+      - "usage"
+      - "security"
+      - "configuration"
 
   - name: "migrating-from-makefile"
     title: "Migrating from Makefile"
     description: "Replace your Makefile with declarative YAML"
     url: "docs/user/migrating-from-makefile.md"
-    tags: ["usage", "migration", "makefile"]
+    tags:
+      - "usage"
+      - "migration"
+      - "makefile"
 
   # Development Guides
   - name: "getting-started-dev"
     title: "Getting Started: Development"
     description: "Start developing forge engines in 5 minutes"
     url: "docs/dev/getting-started.md"
-    tags: ["development", "getting-started", "engines"]
+    tags:
+      - "development"
+      - "getting-started"
+      - "engines"
 
   - name: "forge-dev"
     title: "forge-dev Code Generator"
     description: "Generate type-safe engine code from OpenAPI specs"
     url: "docs/dev/forge-dev.md"
-    tags: ["development", "code-generation", "forge-dev"]
+    tags:
+      - "development"
+      - "code-generation"
+      - "forge-dev"
 
   - name: "migrating-to-forge-dev"
     title: "Migrating to forge-dev"
     description: "Replace boilerplate with generated code"
     url: "docs/dev/migrating-to-forge-dev.md"
-    tags: ["development", "migration", "forge-dev"]
+    tags:
+      - "development"
+      - "migration"
+      - "forge-dev"
 
   - name: "creating-build-engine"
     title: "Creating Build Engines"
     description: "Implement custom build logic for forge"
     url: "docs/dev/creating-build-engine.md"
-    tags: ["development", "build-engine", "engines"]
+    tags:
+      - "development"
+      - "build-engine"
+      - "engines"
 
   - name: "creating-test-runner"
     title: "Creating Test Runners"
     description: "Execute tests and generate structured reports for forge"
     url: "docs/dev/creating-test-runner.md"
-    tags: ["development", "test-runner", "engines"]
+    tags:
+      - "development"
+      - "test-runner"
+      - "engines"
 
   - name: "creating-testenv-orchestrator"
     title: "Creating Testenv Orchestrators"
     description: "Compose subengines into complete test environments"
     url: "docs/dev/creating-testenv-orchestrator.md"
-    tags: ["development", "testenv", "orchestrator"]
+    tags:
+      - "development"
+      - "testenv"
+      - "orchestrator"
 
   - name: "creating-testenv-subengine"
     title: "Creating Testenv Subengines"
     description: "Provision specific resources for test environments"
     url: "docs/dev/creating-testenv-subengine.md"
-    tags: ["development", "testenv", "subengine"]
+    tags:
+      - "development"
+      - "testenv"
+      - "subengine"

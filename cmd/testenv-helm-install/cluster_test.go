@@ -192,7 +192,7 @@ func TestE2E_Git(t *testing.T) {
 	commit := func(message string) {
 		for file, content := range map[string]string{
 			"Chart.yaml":               "apiVersion: v2\nname: greeting\nversion: 1.0.0\n",
-			"templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: '{{ .Release.Name }}'}\ndata: {message: " + message + "}\n",
+			"templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: '{{ .Release.Name }}'\ndata:\n  message: " + message + "\n",
 		} {
 			if err := os.WriteFile(filepath.Join(chart, file), []byte(content), 0o644); err != nil {
 				t.Fatalf("writing %s: %v", file, err)
@@ -247,19 +247,26 @@ func TestE2E_ValueReferences(t *testing.T) {
 
 	answerOf(t, `apiVersion: v1
 kind: Namespace
-metadata: {name: `+namespace+`}
+metadata:
+  name: `+namespace+`
 ---
 apiVersion: v1
 kind: ConfigMap
-metadata: {name: helm-values, namespace: `+namespace+`}
+metadata:
+  name: helm-values
+  namespace: `+namespace+`
 data:
   values.yaml: |
     replicaCount: 2
-    ui: {message: from the config map, color: green}
+    ui:
+      message: from the config map
+      color: green
 ---
 apiVersion: v1
 kind: Secret
-metadata: {name: helm-secrets, namespace: `+namespace+`}
+metadata:
+  name: helm-secrets
+  namespace: `+namespace+`
 stringData:
   message: from the secret
 `, "kubectl", "apply", "--filename", "-")

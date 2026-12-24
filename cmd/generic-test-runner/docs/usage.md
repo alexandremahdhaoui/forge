@@ -16,7 +16,8 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: gosec
-      args: ["./..."]
+      args:
+        - "./..."
 ```
 
 Run with:
@@ -52,7 +53,9 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: gosec
-      args: ["-fmt=json", "./..."]
+      args:
+        - "-fmt=json"
+        - "./..."
 ```
 
 Custom test script:
@@ -62,7 +65,8 @@ test:
     runner: forge://generic-test-runner
     spec:
       command: ./run-tests.sh
-      args: ["--verbose"]
+      args:
+        - "--verbose"
       env:
         DEBUG: "true"
 ```

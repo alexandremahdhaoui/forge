@@ -57,14 +57,14 @@ func TestTheDocumentOfForgeYamlAndTheGoTypesHaveTheSameKeys(t *testing.T) {
 func TestAnUnknownKeyIsRefusedAtEveryObjectOfForgeYaml(t *testing.T) {
 	for name, text := range map[string]string{
 		"file":          head + "planted: x\n",
-		"build":         head + "build:\n  - { name: a, src: ., engine: 'forge://go-build', planted: x }\n",
-		"test":          head + "test:\n  - { name: a, runner: 'forge://go-test', planted: x }\n",
-		"run":           head + "run:\n  - { name: a, src: ., factory: f, planted: x }\n",
-		"spec of a run": head + "run:\n  - { name: a, src: ., factory: f, spec: { planted: x } }\n",
-		"engine":        head + "engines:\n  - { alias: a, engine: ./cmd/a, planted: x }\n",
-		"builder":       head + "engines:\n  - { alias: a, type: builder, builder: [{ engine: 'forge://go-build', planted: x }] }\n",
-		"testenv":       head + "engines:\n  - { alias: a, type: testenv, testenv: [{ engine: 'forge://testenv-kind', planted: x }] }\n",
-		"factory":       head + "factory: { planted: x }\n",
+		"build":         head + "build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    planted: x\n",
+		"test":          head + "test:\n  - name: a\n    runner: forge://go-test\n    planted: x\n",
+		"run":           head + "run:\n  - name: a\n    src: .\n    factory: f\n    planted: x\n",
+		"spec of a run": head + "run:\n  - name: a\n    src: .\n    factory: f\n    spec:\n      planted: x\n",
+		"engine":        head + "engines:\n  - alias: a\n    engine: ./cmd/a\n    planted: x\n",
+		"builder":       head + "engines:\n  - alias: a\n    type: builder\n    builder:\n      - engine: forge://go-build\n        planted: x\n",
+		"testenv":       head + "engines:\n  - alias: a\n    type: testenv\n    testenv:\n      - engine: forge://testenv-kind\n        planted: x\n",
+		"factory":       head + "factory:\n  planted: x\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Contains(t, refusalOf(t, text), `the key "planted" is unknown, the keys are `)
@@ -75,9 +75,17 @@ func TestAnUnknownKeyIsRefusedAtEveryObjectOfForgeYaml(t *testing.T) {
 func TestEveryMistakeOfForgeYamlIsNamedWithItsPlace(t *testing.T) {
 	_, err := readText(t, `artifactStorePath: ""
 build:
-  - { name: a, src: ., engine: go-build, platforms: [linux] }
+  - name: a
+    src: .
+    engine: go-build
+    platforms:
+      - linux
 test:
-  - { name: unit, runner: "forge://go-test", needs: [b], manual: yes }
+  - name: unit
+    runner: forge://go-test
+    needs:
+      - b
+    manual: yes
 `)
 
 	var refusal *documentcontroller.Refusal
@@ -97,34 +105,57 @@ test:
 		`test[0].needs[0] the artifact "b" is unknown, the artifacts are a`,
 		`test[0].manual the value yes is no boolean, write true or false without quotes`,
 	}, places)
-	require.Contains(t, err.Error(), `forge.yaml:3:32: the value "go-build" does not match`)
+	require.Contains(t, err.Error(), `forge.yaml:5:13: the value "go-build" does not match`)
 }
 
 func TestASettingThatWouldReachTheEngineWithAnotherMeaningIsRefused(t *testing.T) {
 	for setting, repair := range map[string]string{
-		"<<: *base":           `forge.yaml:5:59: the key "<<" is unknown, no reader merges keys`,
-		"mode: 0755":          `forge.yaml:5:65: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 or "0755"`,
-		"cache: no":           `forge.yaml:5:66: the value no is false in YAML 1.1`,
-		"x: { ? [a, b] : c }": `forge.yaml:5:67: the value is no string`,
+		"<<: *base":                      `forge.yaml:13:7: the key "<<" is unknown, no reader merges keys`,
+		"mode: 0755":                     `forge.yaml:13:13: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 or "0755"`,
+		"cache: no":                      `forge.yaml:13:14: the value no is false in YAML 1.1`,
+		"x:\n        ? - a\n        : c": `forge.yaml:14:13: the value is no string`,
 	} {
-		text := head + "build:\n  - { name: a, src: ., engine: 'forge://a', spec: &base { a: 1 } }\n  - { name: b, src: ., engine: 'forge://a', spec: { a: 1, " + setting + " } }\n"
+		text := head + `build:
+  - name: a
+    src: .
+    engine: forge://a
+    spec: &base
+      a: 1
+  - name: b
+    src: .
+    engine: forge://a
+    spec:
+      ` + setting + "\n"
 		require.Contains(t, refusalOf(t, text), repair)
 	}
 }
 
 func TestTheSettingsOfAnEngineReachTheSpecWithEveryKey(t *testing.T) {
 	spec, err := readText(t, head+`build:
-  - { name: a, src: ., engine: "alias://both", spec: { cu: 1, context: ./b } }
+  - name: a
+    src: .
+    engine: alias://both
+    spec:
+      cu: 1
+      context: ./b
 engines:
   - alias: both
     type: builder
     builder:
-      - { engine: "forge://go-build", spec: { tags: [x], env: { A: b } } }
-      - { engine: "forge://generic-builder" }
+      - engine: forge://go-build
+        spec:
+          tags:
+            - x
+          env:
+            A: b
+      - engine: forge://generic-builder
   - alias: stack
     type: testenv
     testenv:
-      - { engine: "forge://testenv-kind", deferTemplates: true, spec: { waitTimeout: 5 } }
+      - engine: forge://testenv-kind
+        deferTemplates: true
+        spec:
+          waitTimeout: 5
 `)
 
 	require.NoError(t, err)
@@ -136,15 +167,15 @@ engines:
 
 func TestARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 	for text, repair := range map[string]string{
-		"cu: { compoURL: x }\n":              `the key "cu" is unknown, .*\. forge\.yaml lost this key, delete the key, forge has no command cu`,
-		"kindenv: { namespace: x }\n":        `the key "kindenv" is unknown, .*\. forge\.yaml lost this key, write the settings into spec of testenv-kind below engines\[\]\.testenv\[\]`,
-		"localContainerRegistry: { x: y }\n": `forge\.yaml lost this key, write the settings into spec of testenv-lcr below engines\[\]\.testenv\[\]`,
-		"generateOpenAPI: { x: y }\n":        `forge\.yaml lost this key, follow docs/migration-go-gen-openapi\.md`,
-		"build: [{ name: a, src: ., engine: 'forge://go-build', context: ../b }]\n":                                   `forge\.yaml:3:56:.*\. forge\.yaml lost this key, build the artifact in the repository that holds its source`,
-		"test: [{ name: a, runner: 'forge://go-test', envPropagation: { disabled: true } }]\n":                        `forge\.yaml lost this key, write the filter into spec of the item below engines\[\]\.testenv\[\]`,
-		"run: [{ name: a, src: ., factory: f }, { name: b, src: ., factory: f, engine: 'forge://generic-runner' }]\n": `forge\.yaml:3:71: .*\. forge\.yaml lost this key, delete the key, forge starts spec\.command itself`,
-		"engines: [{ alias: a, type: test-runner, testRunner: [{ engine: 'forge://go-test' }] }]\n":                   `forge\.yaml lost this key, delete the alias and write its engine and its spec into the test stage`,
-		"engines: [{ alias: a, type: dependency-detector, dependencyDetector: [{ engine: 'forge://x' }] }]\n":         `forge\.yaml lost this key, delete the alias, no program uses it`,
+		"cu:\n  compoURL: x\n":              `the key "cu" is unknown, .*\. forge\.yaml lost this key, delete the key, forge has no command cu`,
+		"kindenv:\n  namespace: x\n":        `the key "kindenv" is unknown, .*\. forge\.yaml lost this key, write the settings into spec of testenv-kind below engines\[\]\.testenv\[\]`,
+		"localContainerRegistry:\n  x: y\n": `forge\.yaml lost this key, write the settings into spec of testenv-lcr below engines\[\]\.testenv\[\]`,
+		"generateOpenAPI:\n  x: y\n":        `forge\.yaml lost this key, follow docs/migration-go-gen-openapi\.md`,
+		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    context: ../b\n":                                           `forge\.yaml:7:5:.*\. forge\.yaml lost this key, build the artifact in the repository that holds its source`,
+		"test:\n  - name: a\n    runner: forge://go-test\n    envPropagation:\n      disabled: true\n":                                 `forge\.yaml lost this key, write the filter into spec of the item below engines\[\]\.testenv\[\]`,
+		"run:\n  - name: a\n    src: .\n    factory: f\n  - name: b\n    src: .\n    factory: f\n    engine: forge://generic-runner\n": `forge\.yaml:10:5: .*\. forge\.yaml lost this key, delete the key, forge starts spec\.command itself`,
+		"engines:\n  - alias: a\n    type: test-runner\n    testRunner:\n      - engine: forge://go-test\n":                            `forge\.yaml lost this key, delete the alias and write its engine and its spec into the test stage`,
+		"engines:\n  - alias: a\n    type: dependency-detector\n    dependencyDetector:\n      - engine: forge://x\n":                  `forge\.yaml lost this key, delete the alias, no program uses it`,
 	} {
 		require.Regexp(t, repair, refusalOf(t, head+text))
 	}
@@ -152,21 +183,21 @@ func TestARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 
 func TestAnEntryOfEnginesNamesOneEngineOrOneGroup(t *testing.T) {
 	for _, target := range []string{"./cmd/mine", "../tools/cmd/mine", "/abs/cmd/mine", "forge://example.invalid/tools/cmd/mine@v1.0.0"} {
-		spec, err := readText(t, head+"engines: [{ alias: mine, engine: '"+target+"' }]\n")
+		spec, err := readText(t, head+"engines:\n  - alias: mine\n    engine: "+target+"\n")
 		require.NoError(t, err, target)
 		require.Equal(t, map[string]string{"mine": target}, spec.Registry())
 	}
 
 	for entry, reason := range map[string]string{
-		"{ alias: a, engine: cmd/a }":                  "does not match the pattern",
-		"{ alias: a, engine: ./cmd/a, type: builder }": "names an engine",
-		"{ alias: a }":                             "type is required",
-		"{ alias: a, type: builder }":              "type=builder requires at least one builder",
-		"{ alias: a, type: testenv, testenv: [] }": "type=testenv requires at least one testenv",
-		"{ alias: a, type: builder, testenv: [{ engine: 'forge://testenv-kind' }] }": "type=builder but contains testenv",
-		"{ alias: a, type: testenv, builder: [{ engine: 'forge://go-build' }] }":     "type=testenv but contains builder",
+		"":                    "type is required",
+		"    engine: cmd/a\n": "does not match the pattern",
+		"    engine: ./cmd/a\n    type: builder\n":                                "names an engine",
+		"    type: builder\n":                                                     "type=builder requires at least one builder",
+		"    type: testenv\n    testenv: []\n":                                    "type=testenv requires at least one testenv",
+		"    type: builder\n    testenv:\n      - engine: forge://testenv-kind\n": "type=builder but contains testenv",
+		"    type: testenv\n    builder:\n      - engine: forge://go-build\n":     "type=testenv but contains builder",
 	} {
-		require.Contains(t, refusalOf(t, head+"engines: ["+entry+"]\n"), reason, entry)
+		require.Contains(t, refusalOf(t, head+"engines:\n  - alias: a\n"+entry), reason, entry)
 	}
 }
 
