@@ -25,21 +25,3 @@ type RunSpec struct {
 
 	Spec map[string]interface{} `json:"spec,omitempty"`
 }
-
-func (r *RunSpec) Validate() error {
-	errs := NewValidationErrors()
-
-	if err := ValidateRequired(r.Name, "name", "RunSpec"); err != nil {
-		errs.Add(err)
-	}
-
-	if err := ValidateRequired(r.Src, "src", "RunSpec"); err != nil {
-		errs.Add(err)
-	}
-
-	if err := ValidateRequired(r.Factory, "factory", "RunSpec"); err != nil {
-		errs.Add(err)
-	}
-
-	return errs.ErrorOrNil()
-}

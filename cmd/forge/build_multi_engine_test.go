@@ -70,9 +70,9 @@ func TestResolveEngine_MultiEngineAlias(t *testing.T) {
 				Alias: "multi-builder",
 				Type:  forge.BuilderEngineConfigType,
 				Builder: []forge.BuilderEngineSpec{
-					{Engine: "forge://generic-builder", Spec: forge.EngineSpec{Command: "echo", Args: []string{"step1"}}},
-					{Engine: "forge://generic-builder", Spec: forge.EngineSpec{Command: "echo", Args: []string{"step2"}}},
-					{Engine: "forge://generic-builder", Spec: forge.EngineSpec{Command: "echo", Args: []string{"step3"}}},
+					{Engine: "forge://generic-builder", Spec: map[string]any{"command": "echo"}},
+					{Engine: "forge://generic-builder", Spec: map[string]any{"command": "echo"}},
+					{Engine: "forge://generic-builder", Spec: map[string]any{"command": "echo"}},
 				},
 			},
 			{
@@ -135,8 +135,8 @@ func TestBuildLogic_MultiEngineDetection(t *testing.T) {
 				Alias: "generate-all",
 				Type:  forge.BuilderEngineConfigType,
 				Builder: []forge.BuilderEngineSpec{
-					{Engine: "forge://generic-builder", Spec: forge.EngineSpec{Command: "echo", Args: []string{"step1"}}},
-					{Engine: "forge://generic-builder", Spec: forge.EngineSpec{Command: "echo", Args: []string{"step2"}}},
+					{Engine: "forge://generic-builder", Spec: map[string]any{"command": "echo"}},
+					{Engine: "forge://generic-builder", Spec: map[string]any{"command": "echo"}},
 				},
 			},
 		},

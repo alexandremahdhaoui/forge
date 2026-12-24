@@ -34,7 +34,20 @@ testCases:
         expected:
           exitCode: 1
           stderr:
-            contains: ["name is required"]
+            contains: ["forge.yaml:1:1: the key \"name\" is missing, add name"]
+
+  - name: "an unknown key fails validation with its place"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: test-project
+            artifactStorePath: .forge/artifact-store.yaml
+            build:
+              - { name: app, src: ./cmd/app, engine: "forge://go-build", depends: [other] }
+    steps:
+      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:4:62: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"]}}}
+      - {mode: cli, command: build, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:4:62: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"]}}}
 
   - name: "invalid-engine-uri"
     description: "A forge.yaml with an invalid engine URI fails validation"
@@ -58,4 +71,4 @@ testCases:
         expected:
           exitCode: 1
           stderr:
-            contains: ["must contain protocol separator"]
+            contains: ["forge.yaml:7:17: the value \"not-a-valid-uri\" does not match the pattern ://"]

@@ -16,12 +16,10 @@ package forge
 
 import (
 	"errors"
-	"fmt"
 	"os"
 
+	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/flaterrors"
-
-	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -69,54 +67,13 @@ func (s *Spec) FrozenBuild() bool {
 	return s.Frozen == nil || *s.Frozen
 }
 
-// Validate validates the Spec
 func (s *Spec) Validate() error {
 	errs := NewValidationErrors()
-
-	// Validate required fields
-	if err := ValidateRequired(s.Name, "name", "Spec"); err != nil {
-		errs.Add(err)
-	}
-	if err := ValidateRequired(s.ArtifactStorePath, "artifactStorePath", "Spec"); err != nil {
-		errs.Add(err)
-	}
-	if err := ValidateRequired(s.EnvFile, "envFile", "Spec"); err != nil {
-		errs.Add(err)
-	}
-
-	// Validate all build specs
-	for i, bs := range s.Build {
-		if err := bs.Validate(); err != nil {
-			// Add context about which build spec failed
-			errs.AddErrorf("build[%d] (%s): %v", i, bs.Name, err)
-		}
-	}
-
-	// Validate all test specs
-	for i, ts := range s.Test {
-		if err := ts.Validate(); err != nil {
-			// Add context about which test spec failed
-			errs.AddErrorf("test[%d] (%s): %v", i, ts.Name, err)
-		}
-	}
-
-	// A stage's needs name build entries, and an entry has one owner: two
-	// stages claiming one entry would each believe the other built it.
-	entries := map[string]bool{}
-	for _, bs := range s.Build {
-		entries[bs.Name] = true
-	}
 
 	owners := map[string]string{}
 
 	for _, ts := range s.Test {
 		for _, need := range ts.Needs {
-			if !entries[need] {
-				errs.AddErrorf("test stage %q needs %q, which no build entry declares", ts.Name, need)
-
-				continue
-			}
-
 			if owner, taken := owners[need]; taken {
 				errs.AddErrorf("build entry %q is needed by both %q and %q; an entry has one owning stage", need, owner, ts.Name)
 
@@ -127,16 +84,8 @@ func (s *Spec) Validate() error {
 		}
 	}
 
-	for i, rs := range s.Run {
-		if err := rs.Validate(); err != nil {
-			errs.AddErrorf("run[%d] (%s): %v", i, rs.Name, err)
-		}
-	}
-
-	// Validate all engine configs
 	for i, ec := range s.Engines {
 		if err := ec.Validate(); err != nil {
-			// Add context about which engine config failed
 			errs.AddErrorf("engines[%d] (%s): %v", i, ec.Alias, err)
 		}
 	}
@@ -174,41 +123,20 @@ func ReadSpecFromPath(path string) (Spec, error) {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}
 
-	// Check for deprecated generateOpenAPI configuration before unmarshaling
-	// We need to check the raw YAML since the field is removed from the struct
-	var rawSpec map[string]interface{}
-	if err := yaml.Unmarshal(b, &rawSpec); err != nil {
-		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
-	}
-	if _, hasGenerateOpenAPI := rawSpec["generateOpenAPI"]; hasGenerateOpenAPI {
-		return Spec{}, errors.New("generateOpenAPI configuration is no longer supported. Please migrate to build section. See docs/migration-go-gen-openapi.md for migration instructions")
-	}
-
-	// Two engines once had first-class keys at the top of forge.yaml while
-	// every other engine is configured under the entry that names it. The
-	// keys are gone; the same settings live on the testenv entry's spec.
-	for _, retired := range []string{"kindenv", "localContainerRegistry"} {
-		if _, has := rawSpec[retired]; has {
-			return Spec{}, fmt.Errorf("%s: is not a forge.yaml key; configure the engine under the testenv entry that names it (engines[].testenv[].spec)", retired)
-		}
-	}
-
-	if err := refuseRemovedKeys(rawSpec); err != nil {
+	if err := refuseText(path, string(b)); err != nil {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}
 
-	out := Spec{} //nolint:exhaustruct // unmarshal
+	out := Spec{} //nolint:exhaustruct
 
-	if err := yaml.Unmarshal(b, &out); err != nil {
+	if err := documentcontroller.Decode(string(b), &out); err != nil {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}
 
-	// Apply default to EnvFile
 	if out.EnvFile == "" {
 		out.EnvFile = ".envrc"
 	}
 
-	// Validate the spec
 	if err := out.Validate(); err != nil {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}

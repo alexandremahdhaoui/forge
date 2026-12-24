@@ -114,7 +114,6 @@ func TestBuilderOrchestrator_SingleEngine(t *testing.T) {
 	builderSpecs := []forge.BuilderEngineSpec{
 		{
 			Engine: "forge://go-build",
-			Spec:   forge.EngineSpec{},
 		},
 	}
 	buildSpecs := []map[string]any{
@@ -170,9 +169,9 @@ func TestBuilderOrchestrator_MultipleEngines(t *testing.T) {
 
 	// Prepare specs - 3 builders
 	builderSpecs := []forge.BuilderEngineSpec{
-		{Engine: "forge://go-build", Spec: forge.EngineSpec{}},
-		{Engine: "forge://generic-builder", Spec: forge.EngineSpec{Command: "echo"}},
-		{Engine: "forge://go-build", Spec: forge.EngineSpec{}},
+		{Engine: "forge://go-build"},
+		{Engine: "forge://generic-builder", Spec: map[string]any{"command": "echo"}},
+		{Engine: "forge://go-build"},
 	}
 	buildSpecs := []map[string]any{
 		{"name": "test-app", "src": "./cmd/test-app"},
@@ -232,9 +231,9 @@ func TestBuilderOrchestrator_EngineFailure(t *testing.T) {
 
 	// Prepare specs - 3 builders (should stop at 2nd)
 	builderSpecs := []forge.BuilderEngineSpec{
-		{Engine: "forge://go-build", Spec: forge.EngineSpec{}},
-		{Engine: "forge://generic-builder", Spec: forge.EngineSpec{}},
-		{Engine: "forge://go-build", Spec: forge.EngineSpec{}}, // Should not be called
+		{Engine: "forge://go-build"},
+		{Engine: "forge://generic-builder"},
+		{Engine: "forge://go-build"},
 	}
 	buildSpecs := []map[string]any{
 		{"name": "test-app", "src": "./cmd/test-app"},
@@ -277,10 +276,10 @@ func TestBuilderOrchestrator_ConfigInjection(t *testing.T) {
 	builderSpecs := []forge.BuilderEngineSpec{
 		{
 			Engine: "forge://generic-builder",
-			Spec: forge.EngineSpec{
-				Command: "custom-command",
-				Args:    []string{"arg1", "arg2"},
-				Env:     map[string]string{"KEY": "value"},
+			Spec: map[string]any{
+				"command": "custom-command",
+				"args":    []any{"arg1", "arg2"},
+				"tags":    []any{"unit"},
 			},
 		},
 	}
@@ -311,6 +310,9 @@ func TestBuilderOrchestrator_ConfigInjection(t *testing.T) {
 	}
 	if specMap["command"] != "custom-command" {
 		t.Errorf("Expected command to be injected in spec, got: %v", specMap["command"])
+	}
+	if specMap["tags"] == nil {
+		t.Errorf("Expected every key of the alias in spec, got: %v", specMap)
 	}
 	if params["tmpDir"] != "/tmp" {
 		t.Errorf("Expected tmpDir to be injected, got: %v", params["tmpDir"])

@@ -99,6 +99,29 @@ testCases:
       - {mode: cli, command: test, input: {_args: [run, integration]}}
       - {command: check-file-exists, input: {path: owned.txt}}
 
+  - name: "an alias of one builder or of two builders hands its settings to the engines"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            build:
+              - {name: one, src: ., engine: "alias://one"}
+              - {name: two, src: ., engine: "alias://two"}
+            engines:
+              - {alias: one, type: builder, builder: [{engine: "forge://generic-builder", spec: {command: touch, args: [one.txt]}}]}
+              - alias: two
+                type: builder
+                builder:
+                  - {engine: "forge://generic-builder", spec: {command: touch, args: [two.txt]}}
+                  - {engine: "forge://generic-builder", spec: {command: touch, args: [three.txt]}}
+    steps:
+      - {mode: cli, command: build}
+      - {command: check-file-exists, input: {path: one.txt}}
+      - {command: check-file-exists, input: {path: two.txt}}
+      - {command: check-file-exists, input: {path: three.txt}}
+
   - name: "a build refuses the flag platforms"
     setup: [*project]
     steps:

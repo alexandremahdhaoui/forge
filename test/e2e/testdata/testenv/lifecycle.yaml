@@ -81,13 +81,12 @@ testCases:
               - {alias: other-only, type: testenv, testenv: [{engine: "forge://testenv-stub", spec: {envPropagation: {whitelist: [OTHER]}}}]}
               - {alias: stub-blocked, type: testenv, testenv: [{engine: "forge://testenv-stub", spec: {envPropagation: {blacklist: [TESTENV_STUB_ACTIVE]}}}]}
             test:
-              - &stage
-                name: engine-whitelist
+              - name: engine-whitelist
                 runner: "forge://generic-test-runner"
                 testenv: "alias://other-only"
-                spec: {command: sh, args: ["-c", "echo active=$TESTENV_STUB_ACTIVE > ran.txt"]}
-              - {<<: *stage, name: engine-blacklist, testenv: "alias://stub-blocked"}
-              - {<<: *stage, name: engine-allowed, testenv: "alias://stub-only"}
+                spec: &command {command: sh, args: ["-c", "echo active=$TESTENV_STUB_ACTIVE > ran.txt"]}
+              - {name: engine-blacklist, runner: "forge://generic-test-runner", testenv: "alias://stub-blocked", spec: *command}
+              - {name: engine-allowed, runner: "forge://generic-test-runner", testenv: "alias://stub-only", spec: *command}
     steps:
       - {mode: cli, command: test, input: {_args: [run, engine-whitelist]}}
       - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=\n"}}
@@ -107,7 +106,7 @@ testCases:
             test:
               - {name: unit, runner: "forge://generic-test-runner", envPropagation: {whitelist: [OTHER]}, spec: {command: "true"}}
     steps:
-      - {mode: cli, command: test, input: {_args: [run, unit]}, expected: {exitCode: 1, stderr: {contains: ["test[0].envPropagation: is no longer a key of forge.yaml"]}}}
+      - {mode: cli, command: test, input: {_args: [run, unit]}, expected: {exitCode: 1, stderr: {contains: ["the key \"envPropagation\" is unknown", "forge.yaml lost this key, write the filter into spec"]}}}
 
   - name: "a missing variable of an environment engine fails by name"
     setup:

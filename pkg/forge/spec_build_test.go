@@ -17,6 +17,7 @@
 package forge
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -181,7 +182,7 @@ func TestParseDependsOn(t *testing.T) {
 						tt.description, tt.errContains)
 					return
 				}
-				if !containsSubstring(err.Error(), tt.errContains) {
+				if !strings.Contains(err.Error(), tt.errContains) {
 					t.Errorf("%s: ParseDependsOn() error = %q, want error containing %q",
 						tt.description, err.Error(), tt.errContains)
 				}
@@ -263,15 +264,4 @@ func equalMaps(a, b map[string]interface{}) bool {
 	}
 
 	return true
-}
-
-func TestABuildEntryNeedsOnlyNameSrcAndEngine(t *testing.T) {
-	spec := BuildSpec{
-		Name:   "test-artifact",
-		Src:    "./cmd/test",
-		Engine: "forge://go-build",
-	}
-	if err := spec.Validate(); err != nil {
-		t.Errorf("Validate() refused a complete build entry: %v", err)
-	}
 }

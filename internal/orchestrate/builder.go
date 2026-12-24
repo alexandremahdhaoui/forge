@@ -79,26 +79,8 @@ func (o *BuilderOrchestrator) Orchestrate(
 				clonedSpec[k] = v
 			}
 
-			// Inject builder-specific config from EngineSpec into nested "spec" map
-			// This is required because engines look for config in input.Spec, not top-level fields
-			specMap := make(map[string]any)
-			if builderSpec.Spec.Command != "" {
-				specMap["command"] = builderSpec.Spec.Command
-			}
-			if len(builderSpec.Spec.Args) > 0 {
-				specMap["args"] = builderSpec.Spec.Args
-			}
-			if len(builderSpec.Spec.Env) > 0 {
-				specMap["env"] = builderSpec.Spec.Env
-			}
-			if builderSpec.Spec.EnvFile != "" {
-				specMap["envFile"] = builderSpec.Spec.EnvFile
-			}
-			if builderSpec.Spec.Context != "" {
-				specMap["context"] = builderSpec.Spec.Context
-			}
-			if len(specMap) > 0 {
-				clonedSpec["spec"] = specMap
+			if len(builderSpec.Spec) > 0 {
+				clonedSpec["spec"] = builderSpec.Spec
 			}
 
 			specsForBuilder[j] = clonedSpec

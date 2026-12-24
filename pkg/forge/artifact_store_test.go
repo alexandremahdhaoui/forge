@@ -725,17 +725,7 @@ func TestGetArtifactStorePath_WithConfiguredPath(t *testing.T) {
 	}
 
 	// Create forge.yaml with custom artifact store path
-	spec := Spec{
-		Name:              "test-project",
-		ArtifactStorePath: "/custom/path/artifacts.yaml",
-	}
-
-	data, err := yaml.Marshal(spec)
-	if err != nil {
-		t.Fatalf("Failed to marshal spec: %v", err)
-	}
-
-	if err := os.WriteFile("forge.yaml", data, 0o644); err != nil {
+	if err := os.WriteFile("forge.yaml", []byte("name: test-project\nartifactStorePath: /custom/path/artifacts.yaml\n"), 0o644); err != nil {
 		t.Fatalf("Failed to write forge.yaml: %v", err)
 	}
 
@@ -764,17 +754,7 @@ func TestGetArtifactStorePath_WithDefaultPath(t *testing.T) {
 	}
 
 	// Create forge.yaml without artifact store path
-	spec := Spec{
-		Name:              "test-project",
-		ArtifactStorePath: ".forge/artifacts.yaml",
-	}
-
-	data, err := yaml.Marshal(spec)
-	if err != nil {
-		t.Fatalf("Failed to marshal spec: %v", err)
-	}
-
-	if err := os.WriteFile("forge.yaml", data, 0o644); err != nil {
+	if err := os.WriteFile("forge.yaml", []byte("name: test-project\nartifactStorePath: .forge/artifacts.yaml\n"), 0o644); err != nil {
 		t.Fatalf("Failed to write forge.yaml: %v", err)
 	}
 

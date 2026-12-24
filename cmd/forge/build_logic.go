@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"runtime"
 	"strings"
@@ -364,7 +365,14 @@ func platformNeedsRebuild(artifactName, platform string, store forge.ArtifactSto
 	return false, "", nil
 }
 
-// buildWithSingleEngine handles building with a single engine (either direct forge:// URI or single-engine alias).
+func settingsOfAlias(alias *forge.EngineConfig) map[string]any {
+	if alias == nil || len(alias.Builder) == 0 {
+		return nil
+	}
+
+	return alias.Builder[0].Spec
+}
+
 func buildWithSingleEngine(
 	command string,
 	args []string,
@@ -379,54 +387,20 @@ func buildWithSingleEngine(
 	// Prepare specs with injected directories and config
 	specsWithConfig := make([]map[string]any, len(specs))
 	for i, spec := range specs {
-		// Clone the spec
-		clonedSpec := make(map[string]any)
-		for k, v := range spec {
-			clonedSpec[k] = v
-		}
+		input := maps.Clone(spec)
+		input["tmpDir"] = dirs.TmpDir
+		input["buildDir"] = dirs.BuildDir
+		input["rootDir"] = dirs.RootDir
 
-		// Inject directories
-		clonedSpec["tmpDir"] = dirs.TmpDir
-		clonedSpec["buildDir"] = dirs.BuildDir
-		clonedSpec["rootDir"] = dirs.RootDir
-
-		// The repo's frozen setting reaches only an engine that declared it
-		// reads one. Sent to every engine it would be silently ignored by
-		// most, and an engine that never declared it refuses it by name.
 		if readsFrozen {
-			clonedSpec["frozen"] = frozenBuild
+			input["frozen"] = frozenBuild
 		}
 
-		// Inject engine-specific config if provided (from alias)
-		// For generic engines, promote spec fields to top level for backward compatibility
-		if engineConfig != nil && engineConfig.Type == forge.BuilderEngineConfigType && len(engineConfig.Builder) > 0 {
-			builderSpec := engineConfig.Builder[0].Spec
-			if builderSpec.Command != "" {
-				clonedSpec["command"] = builderSpec.Command
-			}
-			if len(builderSpec.Args) > 0 {
-				clonedSpec["args"] = builderSpec.Args
-			}
-			if len(builderSpec.Env) > 0 {
-				clonedSpec["env"] = builderSpec.Env
-			}
-			if builderSpec.EnvFile != "" {
-				clonedSpec["envFile"] = builderSpec.EnvFile
-			}
-			if builderSpec.Context != "" {
-				clonedSpec["context"] = builderSpec.Context
-			}
-		} else if nestedSpec, ok := spec["spec"].(map[string]interface{}); ok {
-			// Keep the spec nested - engines expect it in input.Spec
-			// Convert to map[string]any for consistency
-			specMap := make(map[string]any)
-			for k, v := range nestedSpec {
-				specMap[k] = v
-			}
-			clonedSpec["spec"] = specMap
+		if settings := settingsOfAlias(engineConfig); len(settings) > 0 {
+			input["spec"] = settings
 		}
 
-		specsWithConfig[i] = clonedSpec
+		specsWithConfig[i] = input
 	}
 
 	// Call MCP engine (use build for single spec, buildBatch for multiple)

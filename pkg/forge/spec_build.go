@@ -14,10 +14,7 @@
 
 package forge
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // Build holds the list of artifacts to build
 type Build []BuildSpec
@@ -62,35 +59,6 @@ type DependsOnSpec struct {
 
 	// Spec contains engine-specific configuration for the dependency detector
 	Spec map[string]interface{} `json:"spec,omitempty"`
-}
-
-// Validate validates the BuildSpec
-func (bs *BuildSpec) Validate() error {
-	errs := NewValidationErrors()
-
-	// Validate required fields
-	if err := ValidateRequired(bs.Name, "name", "BuildSpec"); err != nil {
-		errs.Add(err)
-	}
-	if err := ValidateRequired(bs.Src, "src", "BuildSpec"); err != nil {
-		errs.Add(err)
-	}
-
-	// Validate engine URI
-	if err := ValidateURI(bs.Engine, "BuildSpec.engine"); err != nil {
-		errs.Add(err)
-	}
-
-	// A platform is os/arch and nothing else: the name a binary travels
-	// under is built from it, so a malformed one would ship silently.
-	for _, platform := range bs.Platforms {
-		if parts := strings.Split(platform, "/"); len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-			errs.Add(fmt.Errorf(
-				"BuildSpec.platforms: %q is not <os>/<arch> (e.g. linux/amd64)", platform))
-		}
-	}
-
-	return errs.ErrorOrNil()
 }
 
 // ParseDependsOn extracts and validates dependsOn field from BuildSpec.Spec

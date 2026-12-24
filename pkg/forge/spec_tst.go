@@ -30,32 +30,6 @@ type TestSpec struct {
 	Needs []string `json:"needs,omitempty"`
 }
 
-func (ts *TestSpec) Validate() error {
-	errs := NewValidationErrors()
-
-	if err := ValidateRequired(ts.Name, "name", "TestSpec"); err != nil {
-		errs.Add(err)
-	}
-
-	for _, need := range ts.Needs {
-		if err := ValidateRequired(need, "needs", "TestSpec"); err != nil {
-			errs.Add(err)
-		}
-	}
-
-	if err := ValidateURI(ts.Runner, "TestSpec.runner"); err != nil {
-		errs.Add(err)
-	}
-
-	if ts.Testenv != "" {
-		if err := ValidateURI(ts.Testenv, "TestSpec.testenv"); err != nil {
-			errs.Add(err)
-		}
-	}
-
-	return errs.ErrorOrNil()
-}
-
 type TestEnvironment struct {
 	ID string `json:"id"`
 

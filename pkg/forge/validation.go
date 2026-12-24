@@ -86,20 +86,6 @@ func (ve *ValidationErrors) ErrorOrNil() error {
 	return nil
 }
 
-// ValidateURI validates that a URI string is not empty and follows basic format
-func ValidateURI(uri, context string) error {
-	if uri == "" {
-		return fmt.Errorf("%s: URI cannot be empty", context)
-	}
-
-	// Basic check for protocol separator
-	if !strings.Contains(uri, "://") {
-		return fmt.Errorf("%s: URI %q must contain protocol separator (://)", context, uri)
-	}
-
-	return nil
-}
-
 // ValidateRequired validates that a string field is not empty
 func ValidateRequired(value, fieldName, context string) error {
 	if value == "" {

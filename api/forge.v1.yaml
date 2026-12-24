@@ -1,0 +1,260 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: forge.yaml
+  version: v1
+  description: Keys of the file forge.yaml. The schema Spec describes the whole file
+paths: {}
+components:
+  schemas:
+    Spec:
+      type: object
+      required: [name, artifactStorePath]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Name of the repository
+        envFile:
+          type: string
+          description: Shell file that forge reads before it builds, tests or runs something. The default is .envrc
+        artifactStorePath:
+          type: string
+          minLength: 1
+          description: File in which forge records every built artifact
+        build:
+          type: array
+          description: Artifacts that forge builds, in this order
+          items: { $ref: "#/components/schemas/BuildSpec" }
+        test:
+          type: array
+          description: Test stages, in this order
+          items: { $ref: "#/components/schemas/TestSpec" }
+        run:
+          type: array
+          description: Programs that forge run starts
+          items: { $ref: "#/components/schemas/RunSpec" }
+        engines:
+          type: array
+          description: Short names for engines and groups of engines
+          items: { $ref: "#/components/schemas/EngineConfig" }
+        frozen:
+          type: boolean
+          description: A build refuses a dependency lock file that does not fit, and never repairs the lock file. The default is true
+        factory:
+          $ref: "#/components/schemas/Factory"
+    BuildSpec:
+      type: object
+      required: [name, src, engine]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          x-defines: artifact
+          description: Name of the artifact
+        src:
+          type: string
+          minLength: 1
+          description: Directory or file of the source
+        dest:
+          type: string
+          description: Directory for the result, for example ./build/bin
+        engine:
+          type: string
+          format: engine
+          pattern: "://"
+          description: Address of the engine, for example forge://go-build
+        platforms:
+          type: array
+          description: Systems to build for. An artifact with platforms is a part of the release
+          items:
+            type: string
+            pattern: "^[^/]+/[^/]+$"
+            description: System and processor, for example linux/amd64
+        spec:
+          type: object
+          x-spec-of: engine
+          description: Settings of the engine
+    TestSpec:
+      type: object
+      required: [name, runner]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          x-defines: stage
+          description: Name of the stage
+        testenv:
+          type: string
+          format: engine
+          pattern: "://"
+          description: Address of the engine that creates the test environment, for example alias://setup
+        runner:
+          type: string
+          format: engine
+          pattern: "://"
+          description: Address of the engine that runs the tests, for example forge://go-test
+        spec:
+          type: object
+          x-spec-of: runner
+          description: Settings of the runner
+        manual:
+          type: boolean
+          description: forge test-all leaves this stage out, and forge test run starts the stage by its name
+        needs:
+          type: array
+          description: Artifacts that only this stage builds before its tests
+          items:
+            type: string
+            minLength: 1
+            x-refers: artifact
+    RunSpec:
+      type: object
+      required: [name, src, factory]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Name of the program
+        src:
+          type: string
+          minLength: 1
+          description: Directory of the source
+        factory:
+          type: string
+          minLength: 1
+          description: Git address of the factory that holds the versions of the dependencies
+        factoryRevision:
+          type: string
+          description: Git revision of the factory. The default is the newest revision
+        spec:
+          $ref: "#/components/schemas/Command"
+    EngineConfig:
+      type: object
+      required: [alias]
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          x-defines: alias
+          description: Short name. alias://NAME and forge://NAME point to this entry
+        engine:
+          type: string
+          pattern: "^(forge://|\\.{0,2}/)"
+          description: Address or directory of one engine, for example ./cmd/my-engine
+        type:
+          type: string
+          enum: [builder, testenv]
+          description: Kind of a group of engines. An entry with the key engine has no type
+        builder:
+          type: array
+          description: Engines that build one after the other, for the type builder
+          items: { $ref: "#/components/schemas/BuilderEngineSpec" }
+        testenv:
+          type: array
+          description: Engines that create the parts of a test environment one after the other, for the type testenv
+          items: { $ref: "#/components/schemas/TestenvEngineSpec" }
+    BuilderEngineSpec:
+      type: object
+      required: [engine]
+      properties:
+        engine:
+          type: string
+          format: engine
+          pattern: "://"
+          description: Address of the engine
+        spec:
+          type: object
+          x-spec-of: engine
+          description: Settings of the engine
+    TestenvEngineSpec:
+      type: object
+      required: [engine]
+      properties:
+        engine:
+          type: string
+          format: engine
+          pattern: "://"
+          description: Address of the engine
+        spec:
+          type: object
+          x-spec-of: engine
+          description: Settings of the engine
+        deferTemplates:
+          type: boolean
+          description: The engine receives a text with {{ }} as written, and forge does not fill in the text
+    Command:
+      type: object
+      description: Command that starts the program. Without command, forge starts the built artifact
+      properties:
+        command:
+          type: string
+          description: Program to start in place of the built artifact
+        args:
+          type: array
+          description: Arguments of the program
+          items: { type: string }
+        env:
+          type: object
+          description: Environment variables of the program
+          additionalProperties: { type: string }
+        context:
+          type: string
+          description: Directory in which the program starts
+    Factory:
+      type: object
+      description: Facts about this repository for forge-factory, which writes the manifest files. forge reads none of these keys
+      properties:
+        module:
+          type: string
+          description: Module path of a Go repository
+        goVersion:
+          type: string
+          description: Go version in go.mod, in quotes
+        crate:
+          type: string
+          description: Name of the crate of a Rust repository
+        cargoMembers:
+          type: string
+          description: More directories of the cargo workspace, separated by a comma
+        package:
+          type: string
+          description: Package of a Python repository
+        entrypoint:
+          type: string
+          description: Function that starts a Python program, for example my_package.main:main
+        requiresPython:
+          type: string
+          description: Python versions that the repository supports. The default is >=3.12
+        toolConfig:
+          type: string
+          description: Text that forge-factory copies into pyproject.toml
+        bin:
+          type: string
+          description: Program file of a TypeScript repository
+        allowBuilds:
+          type: string
+          description: npm packages that may run a build script, separated by a comma
+        version:
+          type: string
+          description: Version in the manifest file. The default is 0.1.0
+        description:
+          type: string
+          description: Description in the manifest file
+        manifest:
+          type: string
+          enum: [own, committed, generated]
+          description: own keeps the manifest of the repository. committed writes the manifest into git. generated keeps the written manifest out of git

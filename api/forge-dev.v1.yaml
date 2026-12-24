@@ -1,0 +1,226 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: forge-dev.yaml
+  version: v1
+  description: Keys of the file forge-dev.yaml. The schema Config describes the whole file
+paths: {}
+components:
+  schemas:
+    Config:
+      type: object
+      required: [name, kind, version, generate]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          pattern: "^[a-z][a-z0-9-]*$"
+          description: Name of the program, in lowercase letters, digits and hyphens
+        kind:
+          type: string
+          minLength: 1
+          description: Kind of the program. builder, test-runner, testenv-subengine, dependency-detector, mcp-server, rest-api, cli, binary, or a kind of the generator
+        profile:
+          type: string
+          enum: [builder, test-runner, testenv-subengine, dependency-detector]
+          description: Old key for the kind of an engine. Write the value into kind
+        generator:
+          type: string
+          format: engine
+          pattern: "^forge://"
+          description: Address of the engine that writes the code of this directory. A kind that forge-dev does not know needs a generator
+        configGenerator:
+          description: Engine that writes the code for flags, environment variables and defaults
+          oneOf:
+            - type: string
+              format: engine
+              pattern: "^forge://"
+            - $ref: "#/components/schemas/ConfigGeneratorConfig"
+        layout:
+          type: object
+          x-spec-of: generator
+          description: Structure of the program. forge-dev reads tools and commands, and a generator defines its own keys
+          additionalProperties: true
+        version:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          description: Version of the program, for example 0.1.0
+        description:
+          type: string
+          description: One sentence about the program
+        language:
+          type: string
+          description: Language of the generated code. forge-dev writes go, rust, python and typescript, and a generator can write another language. The default is go
+        runtime:
+          $ref: "#/components/schemas/RuntimeConfig"
+        capabilities:
+          $ref: "#/components/schemas/CapabilitiesConfig"
+        openapi:
+          $ref: "#/components/schemas/OpenAPIConfig"
+        proto:
+          $ref: "#/components/schemas/ProtoConfig"
+        wiring:
+          $ref: "#/components/schemas/WiringConfig"
+        generate:
+          $ref: "#/components/schemas/GenerateConfig"
+    ConfigGeneratorConfig:
+      type: object
+      required: [engine]
+      properties:
+        engine:
+          type: string
+          format: engine
+          pattern: "^forge://"
+          description: Address of the engine
+        outputDir:
+          type: string
+          description: Directory for the written files, below the directory of forge-dev.yaml
+    ToolConfig:
+      type: object
+      required: [name, description, input]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          description: Name of the tool
+        description:
+          type: string
+          minLength: 1
+          description: One sentence about the tool
+        input:
+          type: string
+          pattern: "^[A-Z][A-Za-z0-9]*$"
+          description: Schema of the input in spec.openapi.yaml
+        output:
+          type: string
+          pattern: "^[A-Z][A-Za-z0-9]*$"
+          description: Schema of the output in spec.openapi.yaml. Without output, the tool returns only an error
+        useSpec:
+          type: boolean
+          description: The generated code checks the key spec of the input and gives the program a typed value
+    CommandConfig:
+      type: object
+      required: [name, description]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          description: Name of the command
+        description:
+          type: string
+          minLength: 1
+          description: One sentence about the command, for the help text
+    RuntimeConfig:
+      type: object
+      description: Conditions that must be true before the program starts
+      properties:
+        env:
+          type: array
+          description: Environment variables that must be set
+          items: { type: string }
+        files:
+          type: array
+          description: Files that must exist, as paths from the root of the repository
+          items: { type: string }
+    CapabilitiesConfig:
+      type: object
+      description: Abilities of a builder
+      properties:
+        platforms:
+          description: Systems that the builder can build for. any, host, or a list such as [linux/amd64]
+          oneOf:
+            - type: string
+            - type: array
+              items: { type: string }
+        frozen:
+          type: boolean
+          description: The builder checks the dependency lock file and never repairs the file
+        incremental:
+          type: boolean
+          description: forge skips this builder when no recorded input changed
+    OpenAPIConfig:
+      type: object
+      description: OpenAPI document of the program
+      required: [specPath]
+      properties:
+        specPath:
+          type: string
+          minLength: 1
+          description: Path of the document from the directory of forge-dev.yaml
+    ProtoConfig:
+      type: object
+      description: Protobuf file of the program
+      required: [specPath]
+      properties:
+        specPath:
+          type: string
+          minLength: 1
+          description: Path of the file from the directory of forge-dev.yaml
+    WiringConfig:
+      type: object
+      description: File that connects drivers, controllers and adapters
+      required: [specPath]
+      properties:
+        specPath:
+          type: string
+          minLength: 1
+          description: Path of the file from the directory of forge-dev.yaml
+    GenerateConfig:
+      type: object
+      description: Names in the generated code
+      required: [packageName]
+      properties:
+        packageName:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          description: Name of the Go package
+        buildFunc:
+          type: string
+          description: Function of a builder. The default is Build
+        runFunc:
+          type: string
+          description: Function of a test runner. The default is Run
+        createFunc:
+          type: string
+          description: Function of a test environment that creates. The default is Create
+        deleteFunc:
+          type: string
+          description: Function of a test environment that deletes. The default is Delete
+        specTypes:
+          $ref: "#/components/schemas/SpecTypesConfig"
+        handlersFunc:
+          type: string
+          pattern: "^[A-Z][A-Za-z0-9_]*$"
+          description: Function that returns the handlers of the tools. The default is NewHandlers
+        docsBaseURL:
+          type: string
+          pattern: "^https?://.*[^/]$"
+          description: Address of the raw files of this repository, without a slash at the end
+    SpecTypesConfig:
+      type: object
+      description: Go package for the types of the spec
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Write the types into their own package
+        outputPath:
+          type: string
+          description: Directory of the package, as a path from the root of the Go module
+        packageName:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          description: Name of the package
