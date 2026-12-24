@@ -17,10 +17,12 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -41,21 +43,33 @@ type lazyFixture struct {
 	store    string
 }
 
+var buildForgeOnce = sync.OnceValues(func() (string, error) {
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		return "", err
+	}
+
+	build := exec.Command("go", "build", "-o", filepath.Join("build", "bin", "forge"), "./cmd/forge")
+	build.Dir = repoRoot
+	build.Env = append(os.Environ(), "GOWORK=off")
+
+	if out, err := build.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("building forge: %w: %s", err, out)
+	}
+
+	return repoRoot, nil
+})
+
 func newLazyFixture(t *testing.T) *lazyFixture {
 	t.Helper()
+	t.Parallel()
 
-	repoRoot, err := filepath.Abs("../..")
+	repoRoot, err := buildForgeOnce()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	forgeBin := filepath.Join(repoRoot, "build", "bin", "forge")
-	build := exec.Command("go", "build", "-o", forgeBin, "./cmd/forge")
-	build.Dir = repoRoot
-	build.Env = append(os.Environ(), "GOWORK=off")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building forge: %v\n%s", err, out)
-	}
 
 	dir := t.TempDir()
 	files := map[string]string{

@@ -107,6 +107,55 @@ testCases:
       - {mode: cli, command: build, expected: {stderr: {contains: ["Multi-engine builder detected"]}}}
       - {command: check-file-exists, input: {path: steps.txt}, expected: {content: "one\ntwo\nthree\n"}}
 
+  - name: "a later engine reads the record of an earlier engine during the first build"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            engines:
+              - {alias: second-engine, type: builder, builder: [{engine: "forge://generic-builder"}]}
+            build:
+              - {name: recorded-first, src: ., engine: "forge://generic-builder", spec: {command: "true"}}
+              - name: reads-the-record
+                src: .
+                engine: "alias://second-engine"
+                spec: {command: sh, args: ["-c", "grep 'name: recorded-first' .forge/artifact-store.yaml > found.txt"]}
+    steps:
+      - {command: check-file-absent, input: {path: .forge/artifact-store.yaml}}
+      - {mode: cli, command: build}
+      - {command: check-file-exists, input: {path: found.txt}, expected: {content: {contains: ["name: recorded-first"]}}}
+
+  - name: "the arguments and the variables of an entry reach the compiler"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            build:
+              - {name: plain, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build"}
+              - {name: with-args, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", spec: {args: [-tags, special]}}
+              - {name: with-env, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", spec: {env: {GOFLAGS: "-tags=special"}}}
+              - {name: with-platform, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build", spec: {env: {GOOS: windows}}}
+            test:
+              - name: programs
+                runner: "forge://generic-test-runner"
+                spec: {command: sh, args: ["-c", "for name in plain with-args with-env; do ./build/bin/$name; done 2> said.txt"]}
+      - *module
+      - {command: write-file, input: {path: cmd/app/main.go, content: "package main\n\nfunc main() { println(word) }\n"}}
+      - {command: write-file, input: {path: cmd/app/plain.go, content: "//go:build !special\n\npackage main\n\nconst word = \"plain\"\n"}}
+      - {command: write-file, input: {path: cmd/app/special.go, content: "//go:build special\n\npackage main\n\nconst word = \"special\"\n"}}
+      - *commit
+    steps:
+      - {mode: cli, command: build, input: {_args: [plain]}}
+      - {mode: cli, command: build, input: {_args: [with-args]}}
+      - {mode: cli, command: build, input: {_args: [with-env]}}
+      - {mode: cli, command: test, input: {_args: [run, programs]}}
+      - {command: check-file-exists, input: {path: said.txt}, expected: {content: "plain\nspecial\nspecial\n"}}
+      - {mode: cli, command: build, input: {_args: [with-platform]}, expected: {exitCode: 1, stderr: {contains: ["the platform is declared on the build entry as platforms:"]}}}
+
   - name: "a program that does not compile fails the build"
     setup:
       - *project

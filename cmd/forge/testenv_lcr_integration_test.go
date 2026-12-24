@@ -1,4 +1,4 @@
-//go:build integration
+//go:build cluster
 
 // Copyright 2024 Alexandre Mahdhaoui
 //

@@ -142,7 +142,7 @@ engines:
   - alias: license-lint
     engine: ./cmd/license-lint
 
-  - alias: setup-integration
+  - alias: setup-cluster
     type: testenv
     testenv:
       - engine: "forge://testenv-kind"
@@ -218,9 +218,10 @@ run:
     factory: git@github.com:alexandremahdhaoui/forge-self-factory.git
 
 test:
-  # -- lint-tags - verify all test files have build tags
   - name: lint-tags
     runner: "forge://go-lint-tags"
+    spec:
+      expectedTags: [unit, integration, e2e, cluster]
     # -- default value for setup is "forge://test-report"
 
   - name: lint-license
@@ -243,25 +244,8 @@ test:
       command: sh
       args: ["hack/unit-nonroot.sh"]
 
-  # -- integration tests - creates isolated test environments
   - name: integration
     runner: "forge://go-test"
-    testenv: "alias://setup-integration"
-    # The fixture image the testenv pushes is this stage's to build: a bare
-    # `forge build` leaves it alone (it wants a daemon), this stage builds it
-    # before creating its environment, and nothing filters anything.
-    needs: [for-testing-purposes]
-    # spec:
-    #   # -- Example: Test runner environment filtering (optional)
-    #   # Control which environment variables from testenv are passed to tests
-    #   # envPropagation:
-    #     # whitelist:                # Only propagate these variables
-    #     #   - KUBECONFIG
-    #     #   - TESTENV_LCR_FQDN
-    #     # blacklist:                # Propagate all except these (mutually exclusive with whitelist)
-    #     #   - REGISTRY_PASSWORD
-    #     #   - SECRET_TOKEN
-    #     # disabled: false           # Set to true to disable all environment propagation to tests
 
   - name: e2e
     runner: "forge://go-test"
@@ -276,7 +260,6 @@ test:
         - e2erun
       packages:
         - ./test/e2erun/...
-      timeout: "20m"
 
 # -- build defines the artifacts to build
 
@@ -289,6 +272,12 @@ test:
     spec:
       command: sh
       args: ["hack/generated-check.sh"]
+
+  - name: cluster
+    runner: "forge://go-test"
+    testenv: "alias://setup-cluster"
+    needs: [for-testing-purposes]
+
 build:
   - name: license-headers
     src: .

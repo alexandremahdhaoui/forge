@@ -71,23 +71,24 @@ go run ./cmd/forge test run lint-license     # Verify LICENSE and the license he
 go run ./cmd/forge test run lint             # Run golangci-lint (41 linters)
 go run ./cmd/forge test run unit             # Run unit tests
 go run ./cmd/forge test run unit-nonroot     # Run unit tests as a user who cannot write to /
-go run ./cmd/forge test run integration      # Run integration tests (creates Kind cluster)
+go run ./cmd/forge test run integration      # Run tests that start real programs and need no cluster
 go run ./cmd/forge test run e2e              # Run the cases in test/e2e/testdata
 go run ./cmd/forge test run e2e-run          # Run the tests of forge run
 go run ./cmd/forge test run generated        # Verify that a build changes no committed file
+go run ./cmd/forge test run cluster          # Run tests inside a new Kind cluster
 ```
 
 The stage `unit-nonroot` exists for machines where the tests run as root. Root can create a directory below `/`, so a test with a wrong absolute path passes for root and fails for every other user. The stage runs the unit tests as a user who cannot write to `/`.
 
-Integration tests create real Kind clusters with TLS registries and Helm charts. They take longer and require Docker. Unit and lint stages have no external dependencies.
+Only the stage `cluster` creates a Kind cluster with a TLS registry and a Helm chart. That stage takes longer and requires Docker. A test that needs the cluster carries the build tag `cluster`. The stage `integration` requires `clang` with BPF support.
 
 **Test environment management:**
 
 ```bash
-go run ./cmd/forge test create-env integration       # Create persistent environment
-go run ./cmd/forge test list-env integration         # List environments
-go run ./cmd/forge test get-env integration <id>     # Get environment details
-go run ./cmd/forge test delete-env integration <id>  # Teardown environment
+go run ./cmd/forge test create-env cluster       # Create persistent environment
+go run ./cmd/forge test list-env cluster         # List environments
+go run ./cmd/forge test get-env cluster <id>     # Get environment details
+go run ./cmd/forge test delete-env cluster <id>  # Teardown environment
 ```
 
 ## How is the project structured?
@@ -252,7 +253,7 @@ See [Engine Development](./docs/dev/getting-started.md) and [forge-dev](./docs/d
 //go:build unit
 ```
 
-Valid tags: `unit`, `integration`, `functional`, `e2e`. The `lint-tags` stage enforces this.
+Valid tags: `unit`, `integration`, `cluster`, `e2e`, `e2erun`. The `lint-tags` stage enforces this.
 
 **License headers on all source files.** Every `.go` file starts with the header below. A YAML file and a shell script carry the same text behind `#`:
 
