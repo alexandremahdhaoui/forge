@@ -65,7 +65,11 @@ func checkStep(data *TemplateData, step Step, result map[string]interface{}) err
 		expected["isError"] = false
 	}
 
-	return AssertResult(result, expected)
+	if err := AssertResult(result, expected); err != nil {
+		return fmt.Errorf("%w\nstderr: %v", err, result["stderr"])
+	}
+
+	return nil
 }
 
 func executeStep(data *TemplateData, step Step) (map[string]interface{}, error) {
@@ -84,41 +88,26 @@ func executeStep(data *TemplateData, step Step) (map[string]interface{}, error) 
 	}
 }
 
-// executeHarnessStep runs a harness command (write-forge-yaml, write-file, etc.).
 func executeHarnessStep(data *TemplateData, step Step) (map[string]interface{}, error) {
-	// Render input values.
-	var renderedInput map[string]interface{}
-	if step.Input != nil {
-		var err error
-		renderedInput, err = RenderMapValues(step.Input, data)
-		if err != nil {
-			return nil, fmt.Errorf("harness step %q: rendering input: %w", step.Command, err)
-		}
+	input, err := RenderMapValues(step.Input, data)
+	if err != nil {
+		return nil, fmt.Errorf("harness step %q: rendering input: %w", step.Command, err)
 	}
 
 	switch step.Command {
 	case "write-forge-yaml":
-		if err := writeForgeYAML(data, renderedInput); err != nil {
-			return nil, err
-		}
-		return nil, nil
+		return nil, writeForgeYAML(data, input)
 	case "write-file":
-		// write-file renders its own templates from the raw input.
-		if err := writeFile(data, step.Input); err != nil {
-			return nil, err
-		}
-		return nil, nil
+		return nil, writeFile(data, input)
 	case "check-file-exists":
-		return checkFileExists(data, renderedInput)
+		return checkFileExists(data, input)
 	case "check-file-absent":
-		if err := checkFileAbsent(data, renderedInput); err != nil {
-			return nil, err
-		}
-		return nil, nil
+		return nil, checkFileAbsent(data, input)
+	case "git-commit":
+		return nil, gitCommit(data)
 	case "set-env":
-		if err := setEnv(data, renderedInput); err != nil {
-			return nil, err
-		}
+		setEnv(data, input)
+
 		return nil, nil
 	default:
 		return nil, fmt.Errorf("unknown harness command %q", step.Command)

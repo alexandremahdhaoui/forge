@@ -109,7 +109,7 @@ func parseTestFile(data []byte) (TestFile, error) {
 }
 
 func refuseUnknownChecks(expected map[string]interface{}) error {
-	for _, output := range []string{"stdout", "stderr", "text"} {
+	for _, output := range []string{"stdout", "stderr", "text", "content"} {
 		checks, _ := expected[output].(map[string]interface{})
 		for check := range checks {
 			if !slices.Contains(knownChecks, check) {

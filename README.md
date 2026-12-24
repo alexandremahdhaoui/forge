@@ -204,7 +204,7 @@ Forge auto-detects Go workspaces. When the `go.work` above CWD lists the forge m
 All 12 MCP tool inputs accept a `cwd` field (JSON key `"cwd"`) that overrides the server's working directory for the request. This replaces the previous `projectDir` field.
 
 **What is the test stage execution order?**
-`forge test-all` runs stages in the order defined in `forge.yaml` with fail-fast behavior: lint-tags, lint-license, lint, unit, integration, e2e, e2e-stub. Each stage creates and tears down its own test environment if one is configured.
+`forge test-all` runs stages in the order defined in `forge.yaml` with fail-fast behavior: lint-tags, lint-license, lint, unit, unit-nonroot, integration, e2e, e2e-run, generated. Each stage creates and tears down its own test environment if one is configured.
 
 ## Documentation
 

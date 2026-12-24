@@ -76,6 +76,7 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 
 	// Start subprocess.
 	cmd := exec.Command(binary, "--mcp")
+	cmd.Env = environmentOf(data)
 	if data.CWD != "" {
 		cmd.Dir = data.CWD
 	}
@@ -123,7 +124,11 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 		return nil, fmt.Errorf("mcp step %q: reading initialize response: %w", step.Tool, err)
 	}
 
-	// Send tools/call request.
+	if _, err := io.WriteString(stdin, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n"); err != nil {
+		cleanupProcess(stdin, cmd)
+		return nil, fmt.Errorf("mcp step %q: sending initialized: %w", step.Tool, err)
+	}
+
 	callReq := jsonRPCRequest{
 		JSONRPC: "2.0",
 		ID:      2,

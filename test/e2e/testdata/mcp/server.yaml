@@ -1,0 +1,52 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+testCases:
+  - name: "the server validates a file"
+    setup:
+      - {command: write-forge-yaml, input: {name: small, artifactStorePath: .forge/artifact-store.yaml}}
+    steps:
+      - {mode: mcp, tool: config-validate, expected: {text: {contains: ["Configuration is valid"]}}}
+
+  - name: "the server builds an entry and refuses an unknown one"
+    setup:
+      - &project
+        command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            build:
+              - {name: app, src: ./cmd/app, dest: ./build/bin, engine: "forge://go-build"}
+            test:
+              - {name: good, runner: "forge://generic-test-runner", spec: {command: "true"}}
+              - {name: bad, runner: "forge://generic-test-runner", spec: {command: "false"}}
+      - {command: write-file, input: {path: go.mod, content: "module example.com/small\n\ngo 1.25\n"}}
+      - {command: write-file, input: {path: cmd/app/main.go, content: "package main\n\nfunc main() {}\n"}}
+      - command: git-commit
+    steps:
+      - {mode: mcp, tool: build, input: {name: app}, expected: {text: {contains: ["Successfully built"]}}}
+      - {command: check-file-exists, input: {path: build/bin/app}}
+      - {mode: mcp, tool: build, input: {name: nope}, expected: {isError: true, text: {contains: ["nope"]}}}
+
+  - name: "the server runs a stage and reports a failed one"
+    setup: [*project]
+    steps:
+      - {mode: mcp, tool: test-run, input: {stage: good}}
+      - {mode: mcp, tool: test-run, input: {stage: bad}, expected: {isError: true}}
+
+  - name: "the server refuses a call without a required argument"
+    setup: [*project]
+    steps:
+      - {mode: mcp, tool: test-run, input: {}, expected: {isError: true, text: {contains: ["stage"]}}}
