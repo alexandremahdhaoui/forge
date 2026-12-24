@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -108,12 +109,7 @@ func (c *testenvCommands) cmdCreate(stageName string) (string, error) {
 }
 
 func recordEnvironment(config forge.Spec, env *forge.TestEnvironment) error {
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
-
-	store, err := forge.ReadOrCreateArtifactStore(artifactStorePath)
+	store, err := forge.ReadOrCreateArtifactStore(config.ArtifactStorePath)
 	if err != nil {
 		return fmt.Errorf("failed to read artifact store: %w", err)
 	}
@@ -121,7 +117,7 @@ func recordEnvironment(config forge.Spec, env *forge.TestEnvironment) error {
 	env.UpdatedAt = time.Now().UTC()
 	forge.AddOrUpdateTestEnvironment(&store, env)
 
-	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
+	if err := forge.WriteArtifactStore(config.ArtifactStorePath, store); err != nil {
 		return fmt.Errorf("failed to write artifact store: %w", err)
 	}
 
@@ -136,7 +132,7 @@ func (c *testenvCommands) runTestenvSetup(config forge.Spec, testSpec *forge.Tes
 		fmt.Fprintf(os.Stderr, "No testenv configured for stage %s\n", env.Name)
 		return nil
 	case strings.HasPrefix(setupSpec, "forge://"):
-		if err := c.createWithDirectEngine(setupSpec, env); err != nil {
+		if err := c.createWithDirectEngine(config, setupSpec, env); err != nil {
 			return err
 		}
 		return nil
@@ -148,19 +144,19 @@ func (c *testenvCommands) runTestenvSetup(config forge.Spec, testSpec *forge.Tes
 	}
 }
 
-func (c *testenvCommands) createWithDirectEngine(setupSpec string, env *forge.TestEnvironment) error {
+func (c *testenvCommands) createWithDirectEngine(config forge.Spec, setupSpec string, env *forge.TestEnvironment) error {
 	fmt.Fprintf(os.Stderr, "Setting up %s...\n", setupSpec)
 
-	result, err := c.callEngine(setupSpec, "create", map[string]any{
+	result, err := c.createRecorded(config, setupSpec, map[string]any{
 		"stage":  env.Name,
 		"testID": env.ID,
 		"tmpDir": env.TmpDir,
-	})
+	}, env)
 	if err != nil {
 		return fmt.Errorf("failed to create with %s: %w", setupSpec, err)
 	}
 
-	mergeSubengineResult(setupSpec, result, env, nil)
+	mergeSubengineResult(result, env, nil)
 	fmt.Fprintf(os.Stderr, "  ✓ %s setup complete\n", setupSpec)
 
 	return nil
@@ -175,9 +171,24 @@ func generateTestID(stageName string) string {
 	return fmt.Sprintf("test-%s-%s-%s", stageName, dateStr, suffix)
 }
 
-func mergeSubengineResult(engineURI string, result interface{}, env *forge.TestEnvironment, accumulatedMetadata map[string]string) {
-	env.Subengines = append(env.Subengines, engineURI)
+func (c *testenvCommands) createRecorded(config forge.Spec, engineURI string, params map[string]any, env *forge.TestEnvironment) (any, error) {
+	before := env.Subengines
+	env.Subengines = append(slices.Clone(before), engineURI)
 
+	if err := recordEnvironment(config, env); err != nil {
+		env.Subengines = before
+		return nil, fmt.Errorf("recording %s before its start: %w", engineURI, err)
+	}
+
+	result, err := c.callEngine(engineURI, "create", params)
+	if errors.Is(err, errEngineNotStarted) {
+		env.Subengines = before
+	}
+
+	return result, err
+}
+
+func mergeSubengineResult(result interface{}, env *forge.TestEnvironment, accumulatedMetadata map[string]string) {
 	resultMap, ok := result.(map[string]interface{})
 	if !ok {
 		return
@@ -358,12 +369,12 @@ func (c *testenvCommands) orchestrateCreate(config forge.Spec, setupAlias string
 			params["envPropagation"] = envPropagation
 		}
 
-		result, err := c.callEngine(subengine.Engine, "create", params)
+		result, err := c.createRecorded(config, subengine.Engine, params, env)
 		if err != nil {
 			return unwind(fmt.Errorf("failed to create with %s: %w", subengine.Engine, err))
 		}
 
-		mergeSubengineResult(subengine.Engine, result, env, accumulatedMetadata)
+		mergeSubengineResult(result, env, accumulatedMetadata)
 
 		if resultMap, ok := result.(map[string]interface{}); ok {
 			if envMap, ok := resultMap["env"].(map[string]interface{}); ok {

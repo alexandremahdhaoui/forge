@@ -542,8 +542,28 @@ func WriteArtifactStore(path string, store ArtifactStore) error {
 		return flaterrors.Join(err, errWritingArtifactStore)
 	}
 
-	if err := os.WriteFile(path, b, 0o600); err != nil {
+	if err := replaceFile(path, b); err != nil {
 		return flaterrors.Join(err, errWritingArtifactStore)
+	}
+
+	return nil
+}
+
+func replaceFile(path string, content []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".new-*")
+	if err != nil {
+		return fmt.Errorf("creating the new content of %s: %w", path, err)
+	}
+
+	defer func() { _ = os.Remove(file.Name()) }()
+
+	_, err = file.Write(content)
+	if err := errors.Join(err, file.Close()); err != nil {
+		return fmt.Errorf("writing the new content of %s: %w", path, err)
+	}
+
+	if err := os.Rename(file.Name(), path); err != nil {
+		return fmt.Errorf("replacing %s: %w", path, err)
 	}
 
 	return nil
@@ -720,7 +740,7 @@ func AtomicDeleteTestEnvironment(path string, id string) error {
 		return flaterrors.Join(err, errWritingArtifactStore)
 	}
 
-	if err := os.WriteFile(path, b, 0o600); err != nil {
+	if err := replaceFile(path, b); err != nil {
 		return flaterrors.Join(err, errWritingArtifactStore)
 	}
 
@@ -831,7 +851,7 @@ func AtomicDeleteTestReport(path string, id string) error {
 		return flaterrors.Join(err, errWritingArtifactStore)
 	}
 
-	if err := os.WriteFile(path, b, 0o600); err != nil {
+	if err := replaceFile(path, b); err != nil {
 		return flaterrors.Join(err, errWritingArtifactStore)
 	}
 

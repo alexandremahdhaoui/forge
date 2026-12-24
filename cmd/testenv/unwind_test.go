@@ -18,6 +18,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,10 @@ func (f *fakeEngineRegistry) call(engineURI string, toolName string, params map[
 
 	if err, failed := f.failures[call]; failed {
 		return nil, err
+	}
+
+	if metadata, ok := params["metadata"].(map[string]string); toolName == "delete" && (!ok || metadata == nil) {
+		return nil, fmt.Errorf("%s refuses metadata %#v, because an engine accepts only an object", engineURI, params["metadata"])
 	}
 
 	return map[string]interface{}{}, nil
@@ -90,7 +95,7 @@ func newTestEnvironment(tmpDir string) *forge.TestEnvironment {
 	}
 }
 
-func TestAFailingSubengineUnwindsOnlyTheSubenginesThatAlreadySucceeded(t *testing.T) {
+func TestAFailingSubengineUnwindsEveryStartedSubengineInReverse(t *testing.T) {
 	tests := []struct {
 		name          string
 		subengines    []string
@@ -104,25 +109,28 @@ func TestAFailingSubengineUnwindsOnlyTheSubenginesThatAlreadySucceeded(t *testin
 			expectedCalls: []engineCall{
 				{engine: "forge://one", tool: "create"},
 				{engine: "forge://two", tool: "create"},
+				{engine: "forge://two", tool: "delete"},
 				{engine: "forge://one", tool: "delete"},
 			},
 		},
 		{
-			name:          "the first subengine fails so nothing is unwound",
+			name:          "the first subengine fails",
 			subengines:    []string{"forge://one", "forge://two"},
 			failingEngine: "forge://one",
 			expectedCalls: []engineCall{
 				{engine: "forge://one", tool: "create"},
+				{engine: "forge://one", tool: "delete"},
 			},
 		},
 		{
-			name:          "the last of three subengines fails and the first two unwind in reverse",
+			name:          "the last of three subengines fails",
 			subengines:    []string{"forge://one", "forge://two", "forge://three"},
 			failingEngine: "forge://three",
 			expectedCalls: []engineCall{
 				{engine: "forge://one", tool: "create"},
 				{engine: "forge://two", tool: "create"},
 				{engine: "forge://three", tool: "create"},
+				{engine: "forge://three", tool: "delete"},
 				{engine: "forge://two", tool: "delete"},
 				{engine: "forge://one", tool: "delete"},
 			},
@@ -135,7 +143,7 @@ func TestAFailingSubengineUnwindsOnlyTheSubenginesThatAlreadySucceeded(t *testin
 				{engine: tt.failingEngine, tool: "create"}: errors.New("engine refused"),
 			})
 
-			config := testenvSpecWithSubengines("", tt.subengines...)
+			config := testenvSpecWithSubengines(filepath.Join(t.TempDir(), "artifact-store.yaml"), tt.subengines...)
 			err := commands.orchestrateCreate(config, "setup", newTestEnvironment(t.TempDir()))
 			if err == nil {
 				t.Fatal("expected orchestrateCreate to return an error")
@@ -172,6 +180,7 @@ func TestAFailedUnwindReportsEverySubengineByNameAndKeepsTheRecord(t *testing.T)
 	assertCallsEqual(t, registry.calls, []engineCall{
 		{engine: "forge://one", tool: "create"},
 		{engine: "forge://two", tool: "create"},
+		{engine: "forge://two", tool: "delete"},
 		{engine: "forge://one", tool: "delete"},
 	})
 
@@ -253,6 +262,7 @@ func TestAnUnwindDeleteThatFailsLeavesExactlyThatSubengineOnTheRecordForTheNextD
 		{engine: "forge://one", tool: "create"},
 		{engine: "forge://two", tool: "create"},
 		{engine: "forge://three", tool: "create"},
+		{engine: "forge://three", tool: "delete"},
 		{engine: "forge://two", tool: "delete"},
 		{engine: "forge://one", tool: "delete"},
 	})

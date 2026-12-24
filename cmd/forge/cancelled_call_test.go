@@ -189,3 +189,46 @@ func TestACancelledCallStartsNoFurtherEngineAndStillDeletesItsTestEnvironment(t 
 		}
 	}
 }
+
+func TestAStopOfTheServerEndsTheRunningStep(t *testing.T) {
+	for _, stop := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(stop.String(), func(t *testing.T) {
+			repository, grandchild := plantRepositoryWithAnEngineThatHangs(t)
+
+			server := repository.command("--mcp")
+			stdin, err := server.StdinPipe()
+			require.NoError(t, err)
+			require.NoError(t, server.Start())
+
+			for _, message := range []string{
+				`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`,
+				`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+				`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"test-run","arguments":{"stage":"unit"}}}`,
+			} {
+				_, err := stdin.Write([]byte(message + "\n"))
+				require.NoError(t, err)
+			}
+
+			pid := processOf(t, grandchild)
+			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+			require.NoError(t, server.Process.Signal(stop))
+
+			gone := make(chan struct{})
+
+			go func() {
+				defer close(gone)
+
+				_ = server.Wait()
+			}()
+
+			select {
+			case <-gone:
+			case <-time.After(20 * time.Second):
+				_ = server.Process.Kill()
+				t.Fatal("the server still runs")
+			}
+
+			assert.Eventually(t, ended(pid), 5*time.Second, 20*time.Millisecond, "the child of the engine still runs")
+		})
+	}
+}

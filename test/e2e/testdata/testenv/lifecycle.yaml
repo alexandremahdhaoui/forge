@@ -57,10 +57,12 @@ testCases:
           metadata: {notEmpty: true}
       - {mode: cli, command: test, input: {_args: [run, stub, '{{ index .Steps "create" "output" }}']}}
       - {command: check-file-exists, input: {path: ran.txt}, expected: {content: "active=true\n"}}
+      - {mode: cli, command: test, input: {_args: [list, stub]}, expected: {stdout: {contains: ["passed"]}}}
       - {mode: cli, command: test, input: {_args: [get-env, stub, no-such-environment]}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}
       - {mode: cli, command: test, input: {_args: [delete-env, stub, test-stub-20990101-deadbeef]}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}
       - {mode: cli, command: test, input: {_args: [delete-env, stub, '{{ index .Steps "create" "output" }}']}, expected: {exitCode: 1, stderr: {contains: ["still holds 1 test report(s)"]}}}
       - {mode: cli, command: test, input: {_args: [delete-env, stub, '{{ index .Steps "create" "output" }}', --force]}, expected: {stdout: {contains: ["Deleted:"]}}}
+      - {mode: cli, command: test, input: {_args: [list, stub]}, expected: {stdout: {contains: ["No test reports found for stage: stub"]}}}
       - {mode: cli, command: test, input: {_args: [get-env, stub, '{{ index .Steps "create" "output" }}']}, expected: {exitCode: 1, stderr: {contains: ["not found"]}}}
 
   - name: "a run creates its environment and hands the variables to the tests"
