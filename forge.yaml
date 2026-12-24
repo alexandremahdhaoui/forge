@@ -230,6 +230,9 @@ test:
 
   - name: lint-license
     runner: "forge://license-lint"
+    spec:
+      exclude: &no-license-header
+        - .gitignore
 
   # -- lint - linting as a test stage (no environment needed)
   - name: lint
@@ -319,6 +322,7 @@ build:
     engine: forge://license-header
     spec:
       holder: Alexandre Mahdhaoui
+      exclude: *no-license-header
 
   # Format code before building
   - name: format-code
