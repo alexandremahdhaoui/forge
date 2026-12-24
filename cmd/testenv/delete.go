@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
@@ -58,20 +59,16 @@ func (c *testenvCommands) cmdDelete(testID string) error {
 	}
 
 	var cleanupErr error
-	if testSpec != nil && testSpec.Testenv != "" {
-		if strings.HasPrefix(testSpec.Testenv, "forge://") {
-			fmt.Fprintf(os.Stderr, "Tearing down %s...\n", testSpec.Testenv)
-
-			if err := c.deleteEngine(testSpec.Testenv, env); err != nil {
-				cleanupErr = fmt.Errorf("failed to delete with %s: %w", testSpec.Testenv, err)
-			} else {
-				fmt.Fprintf(os.Stderr, "  ✓ %s teardown complete\n", testSpec.Testenv)
-			}
-		} else if env.Subengines == nil {
+	if env.Subengines == nil && testSpec != nil && testSpec.Testenv != "" {
+		if !strings.HasPrefix(testSpec.Testenv, "forge://") {
 			return errRecordPredatesSubengineList(testID, artifactStorePath)
-		} else if err := c.deleteRecordedSubengines(env); err != nil {
-			cleanupErr = fmt.Errorf("failed to orchestrate cleanup: %w", err)
 		}
+
+		env.Subengines = []forge.SubengineRecord{{Engine: testSpec.Testenv}}
+	}
+
+	if err := c.deleteRecordedSubengines(env); err != nil {
+		cleanupErr = fmt.Errorf("failed to orchestrate cleanup: %w", err)
 	}
 
 	if cleanupErr != nil {
@@ -108,46 +105,39 @@ func errRecordPredatesSubengineList(testID string, artifactStorePath string) err
 	)
 }
 
-func (c *testenvCommands) deleteEngine(engineURI string, env *forge.TestEnvironment) error {
+func (c *testenvCommands) deleteEngine(subengine forge.SubengineRecord, env *forge.TestEnvironment) error {
 	metadata := map[string]string{}
 	maps.Copy(metadata, env.Metadata)
+	maps.Copy(metadata, subengine.Metadata)
+	subengine.Metadata = metadata
 
-	_, err := c.callEngine(engineURI, "delete", map[string]any{"testID": env.ID, "metadata": metadata})
+	_, err := c.callEngine(subengine.Engine, "delete", inputsOf(subengine, env))
 
 	return err
 }
 
 func (c *testenvCommands) deleteRecordedSubengines(env *forge.TestEnvironment) error {
 	var cleanupErrors []error
-	remaining := make([]string, 0, len(env.Subengines))
+	remaining := make([]forge.SubengineRecord, 0, len(env.Subengines))
 
-	for i := len(env.Subengines) - 1; i >= 0; i-- {
-		engineURI := env.Subengines[i]
-		fmt.Fprintf(os.Stderr, "Tearing down %s...\n", engineURI)
+	for _, subengine := range slices.Backward(env.Subengines) {
+		fmt.Fprintf(os.Stderr, "Tearing down %s...\n", subengine.Engine)
 
-		if err := c.deleteEngine(engineURI, env); err != nil {
-			cleanupErrors = append(cleanupErrors, fmt.Errorf("failed to delete with %s: %w", engineURI, err))
-			remaining = append(remaining, engineURI)
+		if err := c.deleteEngine(subengine, env); err != nil {
+			cleanupErrors = append(cleanupErrors, fmt.Errorf("failed to delete with %s: %w", subengine.Engine, err))
+			remaining = append(remaining, subengine)
 			continue
 		}
 
-		fmt.Fprintf(os.Stderr, "  ✓ %s teardown complete\n", engineURI)
+		fmt.Fprintf(os.Stderr, "  ✓ %s teardown complete\n", subengine.Engine)
 	}
 
-	env.Subengines = reverse(remaining)
+	slices.Reverse(remaining)
+	env.Subengines = remaining
 
 	if len(cleanupErrors) > 0 {
 		return fmt.Errorf("cleanup errors (resources may be leaked): %v", cleanupErrors)
 	}
 
 	return nil
-}
-
-func reverse(engineURIs []string) []string {
-	out := make([]string, 0, len(engineURIs))
-	for i := len(engineURIs) - 1; i >= 0; i-- {
-		out = append(out, engineURIs[i])
-	}
-
-	return out
 }

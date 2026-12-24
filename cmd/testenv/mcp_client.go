@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"time"
@@ -68,6 +69,13 @@ func callMCPEngine(engine engineInvocation, toolName string, params interface{})
 	toolCtx, cancel := context.WithTimeout(context.Background(), mcpToolCallTimeout)
 	defer cancel()
 
+	if toolName == "delete" {
+		arguments, err = argumentsOfDelete(toolCtx, session, arguments)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	result, err := session.CallTool(toolCtx, &mcp.CallToolParams{
 		Name:      toolName,
 		Arguments: arguments,
@@ -94,6 +102,29 @@ func callMCPEngine(engine engineInvocation, toolName string, params interface{})
 	}
 
 	return nil, nil
+}
+
+func argumentsOfDelete(ctx context.Context, session *mcp.ClientSession, arguments map[string]any) (map[string]any, error) {
+	accepted := map[string]any{"testID": nil, "metadata": nil}
+
+	for tool, err := range session.Tools(ctx, nil) {
+		if err != nil {
+			return nil, fmt.Errorf("asking the engine for the fields of its tool delete: %w", err)
+		}
+
+		if schema, ok := tool.InputSchema.(map[string]any); ok && tool.Name == "delete" {
+			fields, _ := schema["properties"].(map[string]any)
+			maps.Copy(accepted, fields)
+		}
+	}
+
+	arguments = maps.Clone(arguments)
+	maps.DeleteFunc(arguments, func(name string, _ any) bool {
+		_, known := accepted[name]
+		return !known
+	})
+
+	return arguments, nil
 }
 
 func resolveEngineURI(engineURI string) (engineInvocation, error) {

@@ -21,6 +21,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
@@ -35,7 +36,8 @@ type CreateFunc func(ctx context.Context, input engineframework.CreateInput, s *
 
 // DeleteFunc is the signature for the delete operation with typed Spec.
 // This is the function that engine authors implement.
-// Note: Spec may be nil for delete operations if metadata is sufficient.
+// The input holds what the create of the engine received, also after a failed create.
+// Spec is nil when the recorded environment holds no spec.
 type DeleteFunc func(ctx context.Context, input engineframework.DeleteInput, s *Spec) error
 
 // SetupMCPServer creates and configures the MCP server with all required tools.
@@ -125,20 +127,18 @@ func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
 	return engineframework.ValidateSpec(openAPIDocument, spec)
 }
 
-// wrapDeleteFunc wraps a typed DeleteFunc into an engineframework.DeleteFunc.
-// It handles parsing the Spec from metadata if available.
-// Note: For delete operations, the Spec may be nil if the engine only needs
-// metadata to perform cleanup.
 func wrapDeleteFunc(fn DeleteFunc) engineframework.DeleteFunc {
 	return func(ctx context.Context, input engineframework.DeleteInput) error {
-		// For delete operations, Spec is not typically available in DeleteInput.
-		// The engine should use Metadata to get any information it needs.
-		// We pass nil Spec to the typed function.
-		// If an engine needs Spec during delete, it should store relevant data
-		// in Metadata during create.
-		var spec *Spec
+		if len(input.Spec) == 0 {
+			return fn(ctx, input, nil)
+		}
 
-		// Call the typed delete function with nil spec
+		spec, err := FromMap(input.Spec)
+		if err != nil {
+			log.Printf("deleting %s without its spec, because the recorded spec does not fit this version: %v", input.TestID, err)
+			return fn(ctx, input, nil)
+		}
+
 		return fn(ctx, input, spec)
 	}
 }

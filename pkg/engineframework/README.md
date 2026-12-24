@@ -131,7 +131,7 @@ Use `RegisterTestEnvSubengineTools()` when your engine:
 
 - Provisions test environment resources (clusters, registries, databases)
 - Takes `CreateInput` with TestID, Stage, TmpDir, Metadata, Spec
-- Takes `DeleteInput` with TestID, Metadata
+- Takes `DeleteInput` with everything that `create` received, and the metadata that `create` returned
 - Returns `TestEnvArtifact` with Files, Metadata, ManagedResources
 - Needs both `create` and `delete` MCP tools
 - Is called by the testenv orchestrator

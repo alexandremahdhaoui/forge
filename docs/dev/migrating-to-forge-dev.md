@@ -232,8 +232,8 @@ func Create(ctx context.Context, input engineframework.CreateInput, spec *Spec) 
 
 // Delete cleans up test environment resources
 func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) error {
-    // input.TestID, input.Metadata are available
-    // Note: spec may be nil - use Metadata for cleanup info
+    // input and spec hold what Create received, also after a failed Create
+    // input.Metadata also holds what a successful Create returned
     clusterName := input.Metadata["cluster"]
     // Clean up resources
     return nil
