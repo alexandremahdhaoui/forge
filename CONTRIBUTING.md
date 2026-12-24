@@ -180,10 +180,12 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `enginecli` | Engine CLI framework. Parses flags, starts MCP server. |
 | `enginedocs` | Generates MCP documentation from engine schemas. |
 | `engineframework` | Type-safe engine framework. Schema validation, handler registration. |
+| `enginetest` | Tests that every engine of a repository must pass, started with one function call. |
 | `engineversion` | Engine version management and reporting. |
 | `eventualconfig` | Async configuration with eventual consistency for testenv chains. |
 | `flaterrors` | Flattens nested error trees into flat lists. |
 | `forge` | Core types: BuildSpec, TestSpec, TestReport, artifact store. |
+| `gitutil` | Git command that starts no program of the repository, and the current commit. |
 | `mcpserver` | MCP server framework. JSON-RPC 2.0 message handling. |
 | `mcptypes` | MCP protocol types: BuildInput, RunInput, CreateInput. |
 | `mcputil` | MCP utilities: validation, batch handling, response formatting. |
@@ -197,14 +199,11 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 |---|---|
 | `cmdutil` | Command execution utilities (exec.Command wrappers). |
 | `engineresolver` | Resolves engine URIs (`forge://`, `alias://`) to MCP server binaries. |
-| `enginetest` | Test helpers for engine development. |
 | `forgepath` | Forge path resolution (config, artifact store, build output). |
-| `gitutil` | Git operations (SHA, version, dirty state). |
 | `integration` | Integration test utilities (Kind, registry helpers). |
 | `mcpcaller` | MCP client caller. Sends JSON-RPC 2.0 requests to engines. |
 | `orchestrate` | Build and test orchestration logic. |
 | `testutil` | General test utilities (temp dirs, assertions). |
-| `util` | General utilities (string helpers, env manipulation). |
 
 ## How do I create a new engine?
 

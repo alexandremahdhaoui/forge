@@ -27,8 +27,8 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
+	"github.com/alexandremahdhaoui/forge/pkg/gitutil"
 	"gopkg.in/yaml.v3"
 )
 

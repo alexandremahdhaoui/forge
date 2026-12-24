@@ -28,7 +28,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alexandremahdhaoui/forge/internal/gitutil"
+	"github.com/alexandremahdhaoui/forge/pkg/gitutil"
 )
 
 const (

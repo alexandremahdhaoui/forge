@@ -26,7 +26,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/util"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 	"github.com/alexandremahdhaoui/forge/pkg/flaterrors"
@@ -512,16 +511,15 @@ func getImageIDFromTar(containerEngine, tarPath string) (string, error) {
 	)
 }
 
-// runCmd runs a command, redirecting output to stderr in MCP mode to avoid corrupting JSON-RPC.
 func runCmd(cmd *exec.Cmd, isMCPMode bool) error {
+	cmd.Stdout = os.Stdout
 	if isMCPMode {
-		// MCP mode: redirect all output to stderr (safe for JSON-RPC on stdout)
 		cmd.Stdout = os.Stderr
-		cmd.Stderr = os.Stderr
-		return cmd.Run()
 	}
-	// Normal mode: show all output
-	return util.RunCmdWithStdPipes(cmd)
+
+	cmd.Stderr = os.Stderr
+
+	return cmd.Run()
 }
 
 // ----------------------------------------------------- DEPENDENCY DETECTION ---------------------------------------- //

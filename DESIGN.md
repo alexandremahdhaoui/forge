@@ -417,17 +417,17 @@ The tools in `cmd/`, built with Go 1.25.0:
 
 ### Public Package Catalog
 
-13 packages in `pkg/`:
-
 | Package | Location | Purpose |
 |---------|----------|---------|
 | enginecli | `pkg/enginecli` | Common CLI bootstrapping for forge engine binaries |
 | enginedocs | `pkg/enginedocs` | Distributed documentation management across engines |
 | engineframework | `pkg/engineframework` | MCP tool registration utilities for type-safe engines |
+| enginetest | `pkg/enginetest` | Tests that every engine of a repository must pass, started with one function call |
 | engineversion | `pkg/engineversion` | Engine version management and reporting |
 | eventualconfig | `pkg/eventualconfig` | Channel-based eventual consistency for async config coordination |
 | flaterrors | `pkg/flaterrors` | Error tree flattening compatible with errors.Is/As |
 | forge | `pkg/forge` | Core types: Spec, BuildSpec, TestSpec, Artifact, ArtifactStore, TestEnvironment, TestReport |
+| gitutil | `pkg/gitutil` | Git command that starts no program of the repository, and the current commit |
 | mcpserver | `pkg/mcpserver` | MCP server framework for stdio-based JSON-RPC 2.0 |
 | mcptypes | `pkg/mcptypes` | MCP wire types: BuildInput, RunInput, DetectDependenciesInput |
 | mcputil | `pkg/mcputil` | MCP utilities: validation, batch handling, result formatting |
@@ -437,20 +437,15 @@ The tools in `cmd/`, built with Go 1.25.0:
 
 ### Internal Package Catalog
 
-10 packages in `internal/`:
-
 | Package | Location | Purpose |
 |---------|----------|---------|
 | cmdutil | `internal/cmdutil` | Command execution utilities |
 | engineresolver | `internal/engineresolver` | Engine URI resolution (forge://, alias://) |
-| enginetest | `internal/enginetest` | Test helpers for engine development |
 | forgepath | `internal/forgepath` | Forge path resolution and directory utilities |
-| gitutil | `internal/gitutil` | Git operations: commit SHA, version, dirty state |
 | integration | `internal/integration` | Integration test utilities and helpers |
 | mcpcaller | `internal/mcpcaller` | MCP client caller for engine invocation |
 | orchestrate | `internal/orchestrate` | Build and test orchestration logic |
 | testutil | `internal/testutil` | Test utilities and assertions |
-| util | `internal/util` | General-purpose utilities |
 
 ## Design Patterns
 

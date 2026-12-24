@@ -29,7 +29,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/alexandremahdhaoui/forge/internal/gitutil"
+	"github.com/alexandremahdhaoui/forge/pkg/gitutil"
 )
 
 const gitExitCodeForAMissingKey = 1
