@@ -25,7 +25,14 @@ TOOLS = [
         "description": "Validate an engine spec against the schema.",
         "inputSchema": {"type": "object"},
     },
+    {
+        "name": "openapi",
+        "description": "Return the OpenAPI document that describes the spec of {{ .Name }}.",
+        "inputSchema": {"type": "object"},
+    },
 ]
+
+OPENAPI_DOCUMENT = {{ .Document }}
 
 REQUIRED_SPEC_KEYS = [
 {{- range .RequiredSpecKeys }}
@@ -49,6 +56,11 @@ def config_validate(arguments):
 def call_tool(name, arguments):
     if name == "config-validate":
         return config_validate(arguments)
+    if name == "openapi":
+        return {
+            "content": [{"type": "text", "text": OPENAPI_DOCUMENT}],
+            "structuredContent": {"document": OPENAPI_DOCUMENT},
+        }
     if name not in {t["name"] for t in TOOLS}:
         return {
             "content": [{"type": "text", "text": "unknown tool: " + name}],

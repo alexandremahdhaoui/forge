@@ -53,7 +53,8 @@ type MCPTemplateData struct {
 	// while its inputs are unchanged.
 	Incremental bool
 
-	Document string
+	Document  string
+	CheckFunc string
 }
 
 // platformsLiteral renders a platform declaration as Go source.
@@ -81,6 +82,7 @@ func textLiteral(text string) string {
 func GenerateMCPFile(config *Config, checksum string, specTypesCtx *SpecTypesContext, openAPIDocument string) ([]byte, error) {
 	data := MCPTemplateData{
 		Document:         textLiteral(openAPIDocument),
+		CheckFunc:        config.Generate.CheckFunc,
 		PackageName:      config.Generate.PackageName,
 		ChecksumHeader:   ChecksumHeader(checksum),
 		EngineName:       config.Name,

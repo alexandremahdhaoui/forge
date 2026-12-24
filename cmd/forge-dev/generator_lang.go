@@ -16,7 +16,9 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // GeneratedRunnableFile is the runnable contract every generation emits.
@@ -46,6 +48,20 @@ type LangTemplateData struct {
 	RequiredSpecKeys []string
 	Env              []string
 	Files            []string
+	Document         string
+}
+
+func quotedForEveryLanguage(text string) (string, error) {
+	var quoted bytes.Buffer
+
+	encoder := json.NewEncoder(&quoted)
+	encoder.SetEscapeHTML(false)
+
+	if err := encoder.Encode(text); err != nil {
+		return "", fmt.Errorf("quoting the OpenAPI document: %w", err)
+	}
+
+	return strings.NewReplacer(`\\`, `\\`, `\u2028`, "\u2028", `\u2029`, "\u2029").Replace(strings.TrimSuffix(quoted.String(), "\n")), nil
 }
 
 func langTemplateData(config *Config, schema *SpecSchema, checksum string) LangTemplateData {
@@ -77,17 +93,24 @@ func langTemplateData(config *Config, schema *SpecSchema, checksum string) LangT
 // engine needs, derived from runtime: and the spec's required keys. It is
 // yaml, so it serves every language.
 func GenerateRunnableYAML(config *Config, schema *SpecSchema, checksum string) ([]byte, error) {
-	return renderLangTemplate("runnable.yaml.tmpl", config, schema, checksum)
+	return renderLangTemplate("runnable.yaml.tmpl", langTemplateData(config, schema, checksum))
 }
 
-// GenerateLangMain emits the MCP server for a non-go language.
-func GenerateLangMain(config *Config, schema *SpecSchema, checksum string) (string, []byte, error) {
+func GenerateLangMain(config *Config, schema *SpecSchema, checksum, openAPIDocument string) (string, []byte, error) {
 	name, ok := LangMainFiles[config.Language]
 	if !ok {
 		return "", nil, fmt.Errorf("no template set for language %q", config.Language)
 	}
 
-	content, err := renderLangTemplate(langTemplates[config.Language], config, schema, checksum)
+	document, err := quotedForEveryLanguage(openAPIDocument)
+	if err != nil {
+		return "", nil, err
+	}
+
+	data := langTemplateData(config, schema, checksum)
+	data.Document = document
+
+	content, err := renderLangTemplate(langTemplates[config.Language], data)
 	if err != nil {
 		return "", nil, err
 	}
@@ -95,14 +118,14 @@ func GenerateLangMain(config *Config, schema *SpecSchema, checksum string) (stri
 	return name, content, nil
 }
 
-func renderLangTemplate(name string, config *Config, schema *SpecSchema, checksum string) ([]byte, error) {
+func renderLangTemplate(name string, data LangTemplateData) ([]byte, error) {
 	tmpl, err := parseTemplate(name)
 	if err != nil {
 		return nil, err
 	}
 
 	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, langTemplateData(config, schema, checksum)); err != nil {
+	if err := tmpl.Execute(&buf, data); err != nil {
 		return nil, fmt.Errorf("rendering %s: %w", name, err)
 	}
 

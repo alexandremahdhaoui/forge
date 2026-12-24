@@ -83,7 +83,7 @@ func TestTemplatesFS_ReadContent(t *testing.T) {
 		},
 		{
 			name:     "mcp_dependency_detector.go.tmpl",
-			contains: []string{"SetupMCPServerBase", "handleConfigValidate", "config-validate"},
+			contains: []string{"SetupMCPServerBase", `{{template "describe" .}}`},
 		},
 	}
 

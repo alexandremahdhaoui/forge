@@ -218,6 +218,10 @@ components:
           type: string
           pattern: "^[A-Z][A-Za-z0-9_]*$"
           description: Function that returns the handlers of the tools. The default is NewHandlers
+        checkFunc:
+          type: string
+          pattern: "^[A-Za-z_][A-Za-z0-9_]*$"
+          description: Go function for rules that spec.openapi.yaml cannot describe. forge config validate calls the function through the tool config-validate
         docsBaseURL:
           type: string
           pattern: "^https?://.*[^/]$"

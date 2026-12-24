@@ -25,8 +25,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
-	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // CreateFunc is the signature for the create operation with typed Spec.
@@ -54,11 +52,11 @@ func SetupMCPServer(name string, version string, createFn CreateFunc, deleteFn D
 		return nil, fmt.Errorf("failed to register testenv subengine tools: %w", err)
 	}
 
-	// Register config-validate tool
-	mcpserver.RegisterTool(server, &mcp.Tool{
-		Name:        "config-validate",
-		Description: fmt.Sprintf("Validate %s engine-specific spec configuration from forge.yaml testenv[].spec entries.", name),
-	}, handleConfigValidate)
+	engineframework.RegisterDescriptionTools(server, engineframework.Description{
+		Name:     name,
+		Kind:     "testenv-subengine",
+		Document: openAPIDocument,
+	})
 
 	return server, nil
 }
@@ -256,28 +254,4 @@ func wrapDeleteFunc(fn DeleteFunc) engineframework.DeleteFunc {
 		// Call the typed delete function with nil spec
 		return fn(ctx, input, spec)
 	}
-}
-
-// handleConfigValidate handles the config-validate MCP tool.
-func handleConfigValidate(
-	_ context.Context,
-	_ *mcp.CallToolRequest,
-	input mcptypes.ConfigValidateInput,
-) (*mcp.CallToolResult, any, error) {
-	output := ValidateMap(input.Spec)
-	output.Kind = "testenv-subengine"
-
-	if output.Valid {
-		result, artifact := mcputil.SuccessResultWithArtifact(
-			"Configuration is valid",
-			output,
-		)
-		return result, artifact, nil
-	}
-
-	result, artifact := mcputil.SuccessResultWithArtifact(
-		fmt.Sprintf("Configuration validation failed with %d error(s)", len(output.Errors)),
-		output,
-	)
-	return result, artifact, nil
 }

@@ -332,7 +332,12 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 	// A non-go language generates one MCP server file from its template set
 	// plus the shared docs; the Go code paths do not apply.
 	if config.Language != "" && config.Language != "go" {
-		langName, langContent, err := GenerateLangMain(config, runnableSchema, checksum)
+		openAPIDocument, err := config.openAPISpecText(srcDir)
+		if err != nil {
+			return nil, err
+		}
+
+		langName, langContent, err := GenerateLangMain(config, runnableSchema, checksum, openAPIDocument)
 		if err != nil {
 			return nil, fmt.Errorf("generating %s server: %w", config.Language, err)
 		}

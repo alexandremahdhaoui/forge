@@ -66,8 +66,8 @@ func TestGenerateMCPFile_Builder(t *testing.T) {
 		"mcptypes.BuildInput",
 		"[]forge.Artifact",
 		"var Capabilities = engineframework.Capabilities{Platforms: nil, Frozen: false, Incremental: false}",
-		"engineframework.RefusePlatforms(\"test-builder\"",
-		"handleConfigValidate",
+		"engineframework.RegisterDescriptionTools(server,",
+		"Capabilities: &Capabilities,",
 		"sha256:builder123",
 	}
 
@@ -112,7 +112,7 @@ func TestGenerateMCPFile_TestRunner(t *testing.T) {
 		"engineframework.TestRunnerConfig",
 		"mcptypes.RunInput",
 		"*forge.TestReport",
-		"handleConfigValidate",
+		"engineframework.RegisterDescriptionTools(server,",
 		"sha256:runner456",
 	}
 
@@ -162,7 +162,7 @@ func TestGenerateMCPFile_TestEnvSubengine(t *testing.T) {
 		"engineframework.DeleteInput",
 		"engineframework.TestEnvArtifact",
 		"engineframework.TestEnvSubengineConfig",
-		"handleConfigValidate",
+		"engineframework.RegisterDescriptionTools(server,",
 		"sha256:testenv789",
 	}
 
@@ -202,9 +202,7 @@ func TestGenerateMCPFile_DependencyDetector(t *testing.T) {
 		"func SetupMCPServerBase(",
 		"name string, version string",
 		"mcpserver.New(name, version)",
-		"config-validate",
-		"handleConfigValidate",
-		"ValidateMap(input.Spec)",
+		"engineframework.RegisterDescriptionTools(server,",
 		"sha256:depdetector123",
 	}
 
@@ -318,7 +316,7 @@ func TestABuilderCarriesItsFrozenDeclaration(t *testing.T) {
 		t.Fatalf("the frozen declaration must reach the generated Capabilities:\n%s", got)
 	}
 
-	if !strings.Contains(string(got), "output.Capabilities = Capabilities.Declaration()") {
+	if !strings.Contains(string(got), "Capabilities: &Capabilities,") {
 		t.Fatal("config-validate must answer the declaration")
 	}
 }

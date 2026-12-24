@@ -32,9 +32,16 @@ fn tools() -> Value {
             "name": "config-validate",
             "description": "Validate an engine spec against the schema.",
             "inputSchema": {"type": "object"}
+        },
+        {
+            "name": "openapi",
+            "description": "Return the OpenAPI document that describes the spec of {{ .Name }}.",
+            "inputSchema": {"type": "object"}
         }
     ])
 }
+
+const OPENAPI_DOCUMENT: &str = {{ .Document }};
 
 fn config_validate(args: &Value) -> Value {
     let spec = args.get("spec").unwrap_or(args);
@@ -59,6 +66,12 @@ fn config_validate(args: &Value) -> Value {
 fn call_tool(name: &str, args: &Value) -> Value {
     if name == "config-validate" {
         return config_validate(args);
+    }
+    if name == "openapi" {
+        return json!({
+            "content": [{"type": "text", "text": OPENAPI_DOCUMENT}],
+            "structuredContent": {"document": OPENAPI_DOCUMENT}
+        });
     }
     let known = tools()
         .as_array()

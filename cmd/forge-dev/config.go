@@ -166,6 +166,7 @@ type GenerateConfig struct {
 	DeleteFunc   string           `yaml:"deleteFunc,omitempty"`
 	SpecTypes    *SpecTypesConfig `yaml:"specTypes,omitempty"`
 	HandlersFunc string           `yaml:"handlersFunc,omitempty"`
+	CheckFunc    string           `yaml:"checkFunc,omitempty"`
 	DocsBaseURL  string           `yaml:"docsBaseURL,omitempty"`
 }
 

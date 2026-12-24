@@ -41,8 +41,21 @@ func ValidateConfig(c *Config) []ValidationError {
 	mistakes = append(mistakes, validateCapabilities(c)...)
 	mistakes = append(mistakes, c.validateSpecSources()...)
 	mistakes = append(mistakes, validateSpecTypes(c.Generate.SpecTypes)...)
+	mistakes = append(mistakes, validateCheckFunc(c)...)
 
 	return mistakes
+}
+
+func validateCheckFunc(c *Config) []ValidationError {
+	generatesGoEngine := isEngineKind(c.Kind) && c.Generator == "" && (c.Language == "" || c.Language == "go")
+	if c.Generate.CheckFunc == "" || generatesGoEngine {
+		return nil
+	}
+
+	return []ValidationError{{
+		Field:   "generate.checkFunc",
+		Message: "only an engine that forge-dev generates in go calls this function, remove the key",
+	}}
 }
 
 func validateKind(c *Config) []ValidationError {
@@ -121,6 +134,7 @@ func validateLayout(c *Config) []ValidationError {
 
 var reservedToolNames = map[string]bool{
 	"config-validate": true,
+	"openapi":         true,
 	"docs-list":       true,
 	"docs-get":        true,
 }

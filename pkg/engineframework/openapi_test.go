@@ -1,0 +1,85 @@
+//go:build unit
+
+// Copyright 2026 Alexandre Mahdhaoui
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package engineframework
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+)
+
+func TestTheToolOpenapiReturnsTheDocumentAsWritten(t *testing.T) {
+	_, answer, err := Description{Document: engineDocument}.answerOpenAPI(context.Background(), nil, struct{}{})
+
+	require.NoError(t, err)
+	assert.Equal(t, mcptypes.OpenAPIOutput{Document: engineDocument}, answer)
+}
+
+func TestTheToolConfigValidateAnswersTheKindAndEveryMistakeOfTheSpec(t *testing.T) {
+	output := Description{Kind: "test-runner", Document: engineDocument}.validate(
+		mcptypes.ConfigValidateInput{Spec: map[string]any{"comand": "go"}})
+
+	assert.False(t, output.Valid)
+	assert.Equal(t, "test-runner", output.Kind)
+	assert.Nil(t, output.Capabilities)
+	assert.Len(t, output.Errors, 2)
+}
+
+func TestTheToolConfigValidateRefusesAPlatformThatTheBuilderDoesNotDeclare(t *testing.T) {
+	builder := Description{Name: "go-app", Kind: "builder", Document: engineDocument, Capabilities: &Capabilities{Frozen: true}}
+
+	output := builder.validate(mcptypes.ConfigValidateInput{
+		Spec: map[string]any{"command": "go"}, Platforms: []string{"plan9/mips"},
+	})
+
+	assert.False(t, output.Valid)
+	assert.Equal(t, true, output.Capabilities["frozen"])
+	require.Len(t, output.Errors, 1)
+	assert.Equal(t, "platforms", output.Errors[0].Field)
+	assert.Contains(t, output.Errors[0].Message, "plan9/mips")
+}
+
+func TestTheToolConfigValidateAddsTheRulesThatNoDocumentDescribes(t *testing.T) {
+	seen := mcptypes.ConfigValidateInput{}
+	engine := Description{Kind: "builder", Document: engineDocument, Check: func(input mcptypes.ConfigValidateInput) *mcptypes.ConfigValidateOutput {
+		seen = input
+
+		return &mcptypes.ConfigValidateOutput{
+			Errors:   []mcptypes.ValidationError{{Field: "spec.a", Message: "a excludes b"}},
+			Warnings: []mcptypes.ValidationWarning{{Message: "old"}},
+		}
+	}}
+
+	output := engine.validate(mcptypes.ConfigValidateInput{Spec: map[string]any{"command": "go"}, SpecName: "app"})
+
+	assert.Equal(t, "app", seen.SpecName)
+	assert.False(t, output.Valid)
+	assert.Equal(t, []mcptypes.ValidationError{{Field: "spec.a", Message: "a excludes b"}}, output.Errors)
+	assert.Equal(t, []mcptypes.ValidationWarning{{Message: "old"}}, output.Warnings)
+}
+
+func TestAWarningAloneKeepsTheConfigurationValid(t *testing.T) {
+	engine := Description{Document: engineDocument, Check: func(mcptypes.ConfigValidateInput) *mcptypes.ConfigValidateOutput {
+		return &mcptypes.ConfigValidateOutput{Valid: true, Warnings: []mcptypes.ValidationWarning{{Message: "old"}}}
+	}}
+
+	assert.True(t, engine.validate(mcptypes.ConfigValidateInput{Spec: map[string]any{"command": "go"}}).Valid)
+}

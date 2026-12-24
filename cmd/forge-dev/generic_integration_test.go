@@ -242,7 +242,7 @@ func TestGenericEngineGeneratesOneTypeAndWrapperPerTool(t *testing.T) {
 		"type PingFunc func(",
 		`Name:        "get"`,
 		`Name:        "list"`,
-		`Name:        "config-validate"`,
+		"engineframework.RegisterDescriptionTools(server,",
 		"Handlers.Get is required",
 	} {
 		if !strings.Contains(got, want) {

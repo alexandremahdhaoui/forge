@@ -26,8 +26,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
-	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // BuildFunc is the signature for the build operation with typed Spec.
@@ -60,11 +58,12 @@ func SetupMCPServer(name string, version string, buildFn BuildFunc) (*mcpserver.
 		return nil, fmt.Errorf("failed to register builder tools: %w", err)
 	}
 
-	// Register config-validate tool
-	mcpserver.RegisterTool(server, &mcp.Tool{
-		Name:        "config-validate",
-		Description: fmt.Sprintf("Validate %s engine-specific spec configuration from forge.yaml build[].spec entries.", name),
-	}, handleConfigValidate)
+	engineframework.RegisterDescriptionTools(server, engineframework.Description{
+		Name:         name,
+		Kind:         "builder",
+		Document:     openAPIDocument,
+		Capabilities: &Capabilities,
+	})
 
 	return server, nil
 }
@@ -125,42 +124,4 @@ components:
 
 func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
 	return engineframework.ValidateSpec(openAPIDocument, spec)
-}
-
-// handleConfigValidate handles the config-validate MCP tool. Beside the
-// spec, it holds the entry's declared platforms to this engine's
-// Capabilities, so a platform this engine cannot build is refused by
-// `forge config validate` and never reaches a build.
-func handleConfigValidate(
-	_ context.Context,
-	_ *mcp.CallToolRequest,
-	input mcptypes.ConfigValidateInput,
-) (*mcp.CallToolResult, any, error) {
-	output := ValidateMap(input.Spec)
-	output.Capabilities = Capabilities.Declaration()
-	output.Kind = "builder"
-
-	if len(input.Platforms) > 0 {
-		if err := engineframework.RefusePlatforms("go-build", Capabilities, input.Platforms); err != nil {
-			output.Valid = false
-			output.Errors = append(output.Errors, mcptypes.ValidationError{
-				Field:   "platforms",
-				Message: err.Error(),
-			})
-		}
-	}
-
-	if output.Valid {
-		result, artifact := mcputil.SuccessResultWithArtifact(
-			"Configuration is valid",
-			output,
-		)
-		return result, artifact, nil
-	}
-
-	result, artifact := mcputil.SuccessResultWithArtifact(
-		fmt.Sprintf("Configuration validation failed with %d error(s)", len(output.Errors)),
-		output,
-	)
-	return result, artifact, nil
 }

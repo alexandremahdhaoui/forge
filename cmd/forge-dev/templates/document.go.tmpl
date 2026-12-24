@@ -1,3 +1,16 @@
+{{define "describe"}}
+	engineframework.RegisterDescriptionTools(server, engineframework.Description{
+		Name:     name,
+		Kind:     {{printf "%q" .Kind}},
+		Document: openAPIDocument,
+{{- if eq .EngineType "builder"}}
+		Capabilities: &Capabilities,
+{{- end}}
+{{- if .CheckFunc}}
+		Check: {{.CheckFunc}},
+{{- end}}
+	})
+{{end}}
 {{define "document"}}
 const openAPIDocument = {{.Document}}
 

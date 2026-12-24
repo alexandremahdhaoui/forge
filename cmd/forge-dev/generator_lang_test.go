@@ -63,7 +63,12 @@ layout:
 		t.Fatal(err)
 	}
 
-	spec := `openapi: 3.0.3
+	if err := os.WriteFile(filepath.Join(dir, "spec.openapi.yaml"), []byte(langFixtureSpec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const langFixtureSpec = `openapi: 3.0.3
 info:
   title: echo-engine Spec Schema
   version: 0.1.0
@@ -91,10 +96,6 @@ components:
         value:
           type: string
 `
-	if err := os.WriteFile(filepath.Join(dir, "spec.openapi.yaml"), []byte(spec), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func generateLangFixture(t *testing.T, language string) string {
 	t.Helper()
@@ -341,6 +342,57 @@ func speakMCP(t *testing.T, probe *mcpProbe) {
 	structured, _ := echoed["structuredContent"].(map[string]any)
 	if structured["value"] != "ping" {
 		t.Fatalf("echo must answer its input back: %v", echoed)
+	}
+
+	described := probe.call(t, "tools/call", map[string]any{"name": "openapi", "arguments": map[string]any{}})
+
+	answer, _ := described["structuredContent"].(map[string]any)
+	if document, _ := answer["document"].(string); document != langFixtureSpec {
+		t.Fatalf("the tool openapi must return the document as written: %v", described)
+	}
+}
+
+func TestAQuotedDocumentReadsTheSameInEveryLanguage(t *testing.T) {
+	document := "a: \"quoted\" \\u2028 \\n `tick` {{x}} ${y}\r\n\tb: é \u2028 <&> '#'\n"
+
+	quoted, err := quotedForEveryLanguage(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, language := range []struct {
+		name, command, program string
+		args                   []string
+	}{
+		{name: "python", command: "python3", args: []string{"-c", "import sys; sys.stdout.buffer.write((" + quoted + ").encode())"}},
+		{name: "typescript", command: "node", args: []string{"-e", "process.stdout.write(" + quoted + ")"}},
+		{name: "rust", command: "rustc", program: "fn main() { print!(\"{}\", " + quoted + "); }"},
+	} {
+		t.Run(language.name, func(t *testing.T) {
+			command, err := exec.LookPath(language.command)
+			if err != nil {
+				t.Skipf("no %s on this host", language.command)
+			}
+
+			if language.program != "" {
+				source := filepath.Join(t.TempDir(), "main.rs")
+				if err := os.WriteFile(source, []byte(language.program), 0o644); err != nil {
+					t.Fatal(err)
+				}
+
+				binary := strings.TrimSuffix(source, ".rs")
+				if out, err := exec.Command(command, "-o", binary, source).CombinedOutput(); err != nil {
+					t.Fatalf("compiling: %v: %s", err, out)
+				}
+
+				command = binary
+			}
+
+			out, err := exec.Command(command, language.args...).Output()
+			if err != nil || string(out) != document {
+				t.Fatalf("read %q, want %q: %v", out, document, err)
+			}
+		})
 	}
 }
 

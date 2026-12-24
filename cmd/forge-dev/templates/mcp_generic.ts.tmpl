@@ -24,7 +24,14 @@ const TOOLS = [
     description: "Validate an engine spec against the schema.",
     inputSchema: { type: "object" },
   },
+  {
+    name: "openapi",
+    description: "Return the OpenAPI document that describes the spec of {{ .Name }}.",
+    inputSchema: { type: "object" },
+  },
 ];
+
+const OPENAPI_DOCUMENT = {{ .Document }};
 
 const REQUIRED_SPEC_KEYS: string[] = [
 {{- range .RequiredSpecKeys }}
@@ -49,6 +56,12 @@ function configValidate(args: Json): Json {
 function callTool(name: string, args: Json): Json {
   if (name === "config-validate") {
     return configValidate(args);
+  }
+  if (name === "openapi") {
+    return {
+      content: [{ type: "text", text: OPENAPI_DOCUMENT }],
+      structuredContent: { document: OPENAPI_DOCUMENT },
+    };
   }
   if (!TOOLS.some((t) => t.name === name)) {
     return { content: [{ type: "text", text: `unknown tool: ${name}` }], isError: true };

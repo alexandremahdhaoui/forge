@@ -101,10 +101,28 @@ func TestOnlyTheBuilderKindDeclaresCapabilities(t *testing.T) {
 }
 
 func TestAReservedToolNameIsRejected(t *testing.T) {
-	errs := ValidateConfig(genericConfigWith(ToolConfig{Name: "config-validate", Description: "x", Input: "In"}))
+	for _, name := range []string{"config-validate", "openapi", "docs-list", "docs-get"} {
+		errs := ValidateConfig(genericConfigWith(ToolConfig{Name: name, Description: "x", Input: "In"}))
 
-	if !hasError(errs, "layout.tools[0].name", `"config-validate" is reserved and registered automatically`) {
-		t.Errorf("a reserved name was accepted: %v", errs)
+		if !hasError(errs, "layout.tools[0].name", `"`+name+`" is reserved and registered automatically`) {
+			t.Errorf("a reserved name was accepted: %v", errs)
+		}
+	}
+}
+
+func TestOnlyAGeneratedGoEngineCallsACheckFunction(t *testing.T) {
+	c := genericConfigWith(validTool())
+	c.OpenAPI.SpecPath = "./spec.openapi.yaml"
+	c.Generate.CheckFunc = "checkCell"
+
+	if errs := ValidateConfig(c); len(errs) > 0 {
+		t.Errorf("a go engine was refused its check function: %v", errs)
+	}
+
+	c.Language = "python"
+
+	if errs := ValidateConfig(c); !hasError(errs, "generate.checkFunc", "only an engine that forge-dev generates in go calls this function, remove the key") {
+		t.Errorf("nobody calls the function of a python engine: %v", errs)
 	}
 }
 
