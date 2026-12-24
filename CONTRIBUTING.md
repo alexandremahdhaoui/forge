@@ -168,12 +168,11 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `go-gen-protobuf` | Compiles Protocol Buffer definitions. |
 | `go-gen-bpf` | Generates BPF bytecode. |
 
-**Dependency Detection (2):**
+**Dependency Detection (1):**
 
 | Tool | Purpose |
 |---|---|
 | `go-dependency-detector` | Scans Go AST for file and package dependencies (lazy rebuild). |
-| `go-gen-openapi-dep-detector` | Detects dependencies for OpenAPI generation targets. |
 
 ## What does each package do?
 

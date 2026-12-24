@@ -6,7 +6,7 @@
 
 ## What problem does go-gen-openapi solve?
 
-Hand-writing HTTP clients and server handlers is error-prone and diverges from API specifications over time. go-gen-openapi uses oapi-codegen to generate type-safe Go code from OpenAPI specs, with automatic dependency tracking for lazy rebuild.
+Hand-writing HTTP clients and server handlers is error-prone and diverges from API specifications over time. go-gen-openapi uses oapi-codegen to generate type-safe Go code from OpenAPI specs.
 
 ## How do I use go-gen-openapi?
 

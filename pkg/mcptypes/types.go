@@ -137,13 +137,6 @@ type DetectDependenciesInput struct {
 	DirectoryParams
 }
 
-// DetectOpenAPIDependenciesInput is the input for go-gen-openapi-dep-detector.
-type DetectOpenAPIDependenciesInput struct {
-	SpecSources []string `json:"specSources"` // Absolute paths to OpenAPI spec files
-	RootDir     string   `json:"rootDir"`     // Project root directory
-	ResolveRefs bool     `json:"resolveRefs"` // Whether to resolve $ref (v1: always false)
-}
-
 // Dependency represents a single dependency detected by a dependency-detector engine.
 // This is the MCP wire format, matching ArtifactDependency from pkg/forge/artifact_store.go:
 // one file, by absolute path, with the digest of its content.

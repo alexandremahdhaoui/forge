@@ -448,7 +448,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
-| go-gen-openapi-dep-detector | `cmd/go-gen-openapi-dep-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-kind | `cmd/testenv-kind` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-lcr | `cmd/testenv-lcr` | Test Environment | `create`, `get`, `list`, `delete` |

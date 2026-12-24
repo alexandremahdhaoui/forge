@@ -35,8 +35,6 @@ engines:
     path: cmd/go-gen-mocks
   - name: go-gen-openapi
     path: cmd/go-gen-openapi
-  - name: go-gen-openapi-dep-detector
-    path: cmd/go-gen-openapi-dep-detector
   - name: go-gen-protobuf
     path: cmd/go-gen-protobuf
   - name: go-lint

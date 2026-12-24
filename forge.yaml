@@ -75,8 +75,6 @@ engines:
     engine: ./cmd/testenv
   - alias: go-dependency-detector
     engine: ./cmd/go-dependency-detector
-  - alias: go-gen-openapi-dep-detector
-    engine: ./cmd/go-gen-openapi-dep-detector
   - alias: generic-builder
     engine: ./cmd/generic-builder
   - alias: go-gen-bpf
@@ -417,11 +415,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: go-gen-openapi-dep-detector
-    src: ./cmd/go-gen-openapi-dep-detector
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: forge-dev
     src: ./cmd/forge-dev
     dest: ./build/bin
@@ -479,9 +472,6 @@ build:
     engine: forge://forge-dev
   - name: gen-go-gen-openapi
     src: ./cmd/go-gen-openapi
-    engine: forge://forge-dev
-  - name: gen-go-gen-openapi-dep-detector
-    src: ./cmd/go-gen-openapi-dep-detector
     engine: forge://forge-dev
   - name: gen-go-gen-protobuf
     src: ./cmd/go-gen-protobuf

@@ -17,9 +17,10 @@ package engineresolver
 import "fmt"
 
 var repairOfRemovedEngine = map[string]string{
-	"parallel-builder":          "write each item of spec.builders as its own entry below build",
-	"parallel-test-runner":      "write each item of spec.runners as its own entry below test",
-	"go-gen-mocks-dep-detector": "delete the line that names it, go-gen-mocks runs at each build and needs no list of files",
+	"parallel-builder":            "write each item of spec.builders as its own entry below build",
+	"parallel-test-runner":        "write each item of spec.runners as its own entry below test",
+	"go-gen-mocks-dep-detector":   "delete the line that names it, go-gen-mocks runs at each build and needs no list of files",
+	"go-gen-openapi-dep-detector": "delete the line that names it, go-gen-openapi runs at each build and needs no list of files",
 }
 
 func refuseRemovedEngine(engineURI, name string) error {
