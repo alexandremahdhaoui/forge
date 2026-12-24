@@ -93,7 +93,7 @@ resolveWorkspace():
 
   1. Walk up from CWD looking for go.work
   2. If not found: return (no-op)
-  3. Parse use directives (e.g., ./forge, ./forge-station)
+  3. Parse use directives (e.g., ./forge, ./testenv-vm)
   4. If CWD is inside a use directory:
      - Set FORGE_RUN_LOCAL_ENABLED=true
      - Set FORGE_RUN_LOCAL_BASEDIR to forge repo directory

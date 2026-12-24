@@ -85,8 +85,8 @@ build:
     dest: ./build/bin        # Output directory
     engine: forge://go-build    # Engine URI
 
-  - name: ws-controller-image
-    src: ./containers/ws-controller/Containerfile
+  - name: my-app-image
+    src: ./containers/my-app/Containerfile
     engine: forge://container-build
 
 test:

@@ -26,13 +26,6 @@ import (
 
 type Config struct {
 	Allow []string `json:"allow,omitempty"`
-	Tools Tools    `json:"tools,omitempty"`
-}
-
-type Tools struct {
-	CU string `json:"cu,omitempty"`
-	WS string `json:"ws,omitempty"`
-	UI string `json:"ui,omitempty"`
 }
 
 func Path() (string, bool) {
