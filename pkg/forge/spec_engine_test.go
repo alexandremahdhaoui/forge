@@ -42,14 +42,6 @@ engines:
           envFile: ".envrc"
           context: "/tmp/test"
 
-  - alias: my-linter
-    type: test-runner
-    testRunner:
-      - engine: forge://generic-test-runner
-        spec:
-          command: "golangci-lint"
-          args: ["run", "./..."]
-
   - alias: my-testenv
     type: testenv
     testenv:
@@ -66,8 +58,8 @@ engines:
 	}
 
 	// Verify engines were parsed
-	if len(spec.Engines) != 3 {
-		t.Fatalf("Expected 3 engines, got %d", len(spec.Engines))
+	if len(spec.Engines) != 2 {
+		t.Fatalf("Expected 2 engines, got %d", len(spec.Engines))
 	}
 
 	// Verify first engine (my-formatter) - builder type
@@ -112,35 +104,7 @@ engines:
 		t.Errorf("Expected context '/tmp/test', got '%s'", formatter.Builder[0].Spec.Context)
 	}
 
-	// Verify second engine (my-linter) - test-runner type
-	linter := spec.Engines[1]
-	if linter.Alias != "my-linter" {
-		t.Errorf("Expected alias 'my-linter', got '%s'", linter.Alias)
-	}
-	if linter.Type != TestRunnerEngineConfigType {
-		t.Errorf("Expected type 'test-runner', got '%s'", linter.Type)
-	}
-	if len(linter.TestRunner) != 1 {
-		t.Fatalf("Expected 1 test runner, got %d", len(linter.TestRunner))
-	}
-	if linter.TestRunner[0].Engine != "forge://generic-test-runner" {
-		t.Errorf("Expected engine 'forge://generic-test-runner', got '%s'", linter.TestRunner[0].Engine)
-	}
-	if linter.TestRunner[0].Spec.Command != "golangci-lint" {
-		t.Errorf("Expected command 'golangci-lint', got '%s'", linter.TestRunner[0].Spec.Command)
-	}
-	if len(linter.TestRunner[0].Spec.Args) != 2 {
-		t.Fatalf("Expected 2 args, got %d", len(linter.TestRunner[0].Spec.Args))
-	}
-	if linter.TestRunner[0].Spec.Args[0] != "run" {
-		t.Errorf("Expected arg 'run', got '%s'", linter.TestRunner[0].Spec.Args[0])
-	}
-	if linter.TestRunner[0].Spec.Args[1] != "./..." {
-		t.Errorf("Expected arg './...', got '%s'", linter.TestRunner[0].Spec.Args[1])
-	}
-
-	// Verify third engine (my-testenv) - testenv type
-	testenv := spec.Engines[2]
+	testenv := spec.Engines[1]
 	if testenv.Alias != "my-testenv" {
 		t.Errorf("Expected alias 'my-testenv', got '%s'", testenv.Alias)
 	}
@@ -382,31 +346,6 @@ engines:
 				errMsg := err.Error()
 				if !containsSubstring(errMsg, "but contains builder") {
 					t.Errorf("Expected error about builder configuration, got: %v", err)
-				}
-			},
-		},
-		{
-			name: "dependency-detector with testRunner config - should error",
-			yaml: `
-name: test-project
-artifactStorePath: .test.yaml
-envFile: .envrc
-engines:
-  - alias: my-dep-detector
-    type: dependency-detector
-    dependencyDetector:
-      - engine: forge://go-dependency-detector
-    testRunner:
-      - engine: forge://generic-test-runner
-`,
-			shouldError: true,
-			validate: func(t *testing.T, spec Spec, err error) {
-				if err == nil {
-					t.Fatal("Expected validation error for dependency-detector with testRunner config")
-				}
-				errMsg := err.Error()
-				if !containsSubstring(errMsg, "but contains") || !containsSubstring(errMsg, "testRunner") {
-					t.Errorf("Expected error about testRunner configuration, got: %v", err)
 				}
 			},
 		},

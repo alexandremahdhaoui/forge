@@ -136,7 +136,6 @@ An entry that names an engine carries no `type` and no composition list.
 
 **Engine Types:**
 - `builder` - Multi-step build orchestration
-- `test-runner` - Multi-suite test orchestration
 - `testenv` - Test environment setup
 - `dependency-detector` - Dependency detection for lazy rebuild
 
@@ -145,7 +144,7 @@ An entry that names an engine carries no `type` and no composition list.
 Forge supports executing multiple engines sequentially within a single alias. This enables:
 - **Sequential Execution**: Engines run in order, one after another
 - **Fail-Fast**: Stops on first failure
-- **Result Aggregation**: Combines outputs (artifacts for builders, test reports for test-runners)
+- **Result Aggregation**: Combines the artifacts of the builders
 - **Config Injection**: Each engine gets its own `spec` configuration
 
 **Example: Multi-Step Builder**
@@ -166,19 +165,6 @@ engines:
         spec:
           command: "controller-gen"
           args: ["object:headerFile=./hack/boilerplate.go.txt", "paths=./..."]
-```
-
-**Example: Multi-Suite Test Runner**
-```yaml
-engines:
-  - alias: comprehensive-tests
-    type: test-runner
-    testRunner:
-      - engine: "forge://go-test"
-        spec:
-          args: ["-tags=unit"]
-      - engine: "forge://go-lint-tags"
-      - engine: "forge://go-lint"
 ```
 
 **Example: Multi-Step Test Environment**
@@ -237,8 +223,6 @@ build:
     engine: alias://generate-all
 
 test:
-  - name: comprehensive
-    runner: alias://comprehensive-tests
   - name: integration
     testenv: alias://setup-integration
     runner: forge://go-test

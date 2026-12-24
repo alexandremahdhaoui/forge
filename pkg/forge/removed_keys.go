@@ -25,6 +25,7 @@ type removedKey struct {
 
 var removedKeys = []removedKey{
 	{key: "cu", repair: "delete it, forge has no command cu any more"},
+	{list: "engines", key: "testRunner", repair: "delete this alias and write its engine and its spec into the test stage as runner and spec"},
 	{list: "run", key: "engine", repair: "delete this line, forge starts spec.command itself"},
 }
 

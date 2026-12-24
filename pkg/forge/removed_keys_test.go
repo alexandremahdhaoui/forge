@@ -51,6 +51,17 @@ func TestARemovedKeyAtTheTopOfTheFileIsNamedWithItsRepair(t *testing.T) {
 	require.ErrorContains(t, readSpecText(t, "cu: {compoURL: x}\n"), "cu: is no longer a key of forge.yaml, delete it")
 }
 
+func TestATestRunnerAliasIsNamedWithItsRepair(t *testing.T) {
+	err := readSpecText(t, `engines:
+  - alias: all-tests
+    type: test-runner
+    testRunner:
+      - engine: forge://go-test
+`)
+
+	require.ErrorContains(t, err, "engines[0].testRunner: is no longer a key of forge.yaml, delete this alias")
+}
+
 func TestARunTargetNeedsNoEngine(t *testing.T) {
 	require.NoError(t, readSpecText(t, `run:
   - {name: a, src: ./a, factory: f, spec: {command: sh, args: [run.sh]}}

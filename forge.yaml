@@ -22,15 +22,6 @@ artifactStorePath: .forge/artifact-store.yaml
 
 # -- engines defines custom engine configurations with aliases
 engines:
-  # Example: custom test runner alias
-  # - alias: verify-tags-runner
-  #   type: test-runner
-  #   testRunner:
-  #     - engine: forge://generic-test-runner
-  #       spec:
-  #         command: "go"
-  #         args: ["run", "./cmd/go-lint-tags", "."]
-
   # Fast stub testenv for e2e testing (no real resources created)
   # The registry: every engine this repo's own stages name, run from this
   # checkout. forge://<name> consults these entries before falling through
