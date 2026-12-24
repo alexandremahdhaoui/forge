@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -102,12 +103,45 @@ func TestAReleasedEngineStartsOnceAndItsDocumentComesFromTheDiskAfterwards(t *te
 	require.FileExists(t, filepath.Join(cache, "forge", "documents", "github.com", "alexandremahdhaoui", "forge", "cmd", "go-build@v1.2.3.yaml"))
 }
 
-func TestAnEngineWithoutTheToolHasNoDocument(t *testing.T) {
-	releasedEngineWithTool(t, "build")
+func TestABuildKeepsTheDocumentOfAReleasedEngineThatItStartedAnyway(t *testing.T) {
+	starts, _ := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+	args := []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"}
 
-	_, err := Read(context.Background(), "forge://go-build", "v1.2.3")
-	require.ErrorIs(t, err, ErrNoDocument)
-	require.ErrorContains(t, err, "forge://go-build")
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil).
+		Connect(t.Context(), &mcp.CommandTransport{Command: exec.Command("go", args...)}, nil)
+	require.NoError(t, err)
+
+	Keep(t.Context(), session, args)
+	require.NoError(t, session.Close())
+
+	got, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+	require.NoError(t, err)
+	require.Equal(t, document, got)
+	require.Equal(t, 1, starts())
+}
+
+func TestAReleasedEngineWithoutTheToolIsAskedOnlyOnce(t *testing.T) {
+	starts, _ := releasedEngineWithTool(t, "build")
+
+	for range 2 {
+		_, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+		require.ErrorIs(t, err, ErrNoDocument)
+		require.ErrorContains(t, err, "forge://go-build")
+	}
+
+	require.Equal(t, 1, starts())
+}
+
+func TestAnEngineThatDoesNotStartIsRefusedWithItsOwnWords(t *testing.T) {
+	starts, _ := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+	program, err := exec.LookPath("go")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\necho no package go-bui >&2\nexit 1\n"), 0o755))
+
+	_, err = Read(t.Context(), "forge://go-bui", "v1.2.3")
+	require.ErrorContains(t, err, "no package go-bui")
+	require.NotErrorIs(t, err, ErrNoDocument)
+	require.Zero(t, starts())
 }
 
 func TestTheAllowListDecidesBeforeTheCopyOnTheDisk(t *testing.T) {

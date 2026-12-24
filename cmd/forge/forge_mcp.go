@@ -276,6 +276,11 @@ func runMCPServer() error {
 		Description: "Return the OpenAPI document of each engine address. The schema Spec of a document describes the keys below spec in forge.yaml. An address that forge cannot read gets a refusal with the reason.",
 	}, handleDocumentsTool)
 
+	mcpserver.RegisterTool(server, &mcp.Tool{
+		Name:        "check",
+		Description: "Check one forge.yaml against its OpenAPI document and against the documents of its engines. Returns every mistake with line, column and repair. Takes the unsaved text of an editor, writes nothing and runs no config-validate.",
+	}, handleCheckTool)
+
 	// Register docs-list tool
 	mcpserver.RegisterTool(server, &mcp.Tool{
 		Name:        "docs-list",

@@ -18,6 +18,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
+	"sync"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
@@ -123,6 +125,33 @@ func validateConfig(cfgPath string) *mcptypes.ConfigValidateOutput {
 	return output
 }
 
+func askEveryEngine(refs []engineReference, spec *forge.Spec, cfgPath string, starting func(engineReference)) []validationResult {
+	engines := map[string]func() startOfEngine{}
+	results := make([]validationResult, len(refs))
+	places := make(chan struct{}, runtime.NumCPU())
+
+	var asking sync.WaitGroup
+	for i, ref := range refs {
+		if engines[ref.URI] == nil {
+			engines[ref.URI] = sync.OnceValue(func() startOfEngine { return startOf(ref.URI, spec) })
+		}
+
+		engine := engines[ref.URI]
+		places <- struct{}{}
+
+		starting(ref)
+		asking.Go(func() {
+			defer func() { <-places }()
+
+			results[i] = validationResult{Ref: ref, Output: validateEngineSpec(engine(), ref, spec, cfgPath)}
+		})
+	}
+
+	asking.Wait()
+
+	return results
+}
+
 func checkConfig(cfgPath string, starting func(engineReference)) (forge.Spec, *mcptypes.ConfigValidateOutput, error) {
 	spec, err := forge.ReadSpecFromPath(cfgPath)
 	if err != nil {
@@ -135,29 +164,24 @@ func checkConfig(cfgPath string, starting func(engineReference)) (forge.Spec, *m
 	}
 
 	if err := checkEnginesMayStart(cfgPath); err != nil {
-		return spec, &mcptypes.ConfigValidateOutput{InfraError: err.Error()}, nil
+		reason := fmt.Sprintf("the structure of %s is valid, but forge starts no engine to check the rest: %v", cfgPath, err)
+
+		return spec, &mcptypes.ConfigValidateOutput{InfraError: reason}, nil
 	}
 
-	documents := newEngineDocuments(&spec)
-	if err := forge.RefuseSettings(cfgPath, documents.of); err != nil {
+	content, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return spec, nil, fmt.Errorf("reading %s: %w", cfgPath, err)
+	}
+
+	documents := readEngineDocuments(&spec)
+	if err := forge.RefuseText(cfgPath, string(content), documents.of); err != nil {
 		return spec, nil, err
 	}
 
-	results := make([]validationResult, len(refs))
-	for i, ref := range refs {
-		starting(ref)
-
-		output, err := validateEngineSpec(callInProgress, ref, &spec, cfgPath)
-		if err != nil {
-			return spec, nil, fmt.Errorf("checking the engine %s: %w", ref.URI, err)
-		}
-
-		results[i] = validationResult{Ref: ref, Output: output}
-	}
-
-	combined := aggregateResults(results)
+	combined := aggregateResults(askEveryEngine(refs, &spec, cfgPath, starting))
 	for _, warning := range documents.warnings {
-		combined.Warnings = append(combined.Warnings, mcptypes.ValidationWarning{Message: warning.Error()})
+		combined.Warnings = append(combined.Warnings, mcptypes.ValidationWarning{Message: warning})
 	}
 
 	return spec, combined, nil

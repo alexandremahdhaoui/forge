@@ -20,6 +20,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/enginedocumentadapter"
 	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -41,37 +42,22 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 		Version: "v1.0.0",
 	}, nil)
 
-	transport := &mcp.CommandTransport{
-		Command: cmd,
-	}
-
-	session, err := client.Connect(ctx, transport, nil)
+	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to MCP server %s %v: %w", command, args, err)
 	}
 	defer func() { _ = session.Close() }()
 
-	// Convert params to map[string]any for CallTool
-	var arguments map[string]any
-	switch p := params.(type) {
-	case map[string]any:
-		arguments = p
-	default:
-		// If params is a struct, we need to convert it
-		// For now, assume it's already in the right format
-		arguments = params.(map[string]any)
-	}
-
-	// Call the tool
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name:      toolName,
-		Arguments: arguments,
+		Arguments: params,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("MCP tool call failed: %w", err)
 	}
 
-	// Check if result indicates an error
+	enginedocumentadapter.Keep(ctx, session, args)
+
 	if result.IsError {
 		errMsg := "unknown error"
 		if len(result.Content) > 0 {
@@ -82,12 +68,5 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 		return nil, fmt.Errorf("build failed: %s", errMsg)
 	}
 
-	// Return the structured content if available
-	if result.StructuredContent != nil {
-		return result.StructuredContent, nil
-	}
-
-	// If no structured content, return nil (caller should handle this)
-	// This avoids returning the raw mcp.CallToolResult which would print as "&{...}"
-	return nil, nil
+	return result.StructuredContent, nil
 }

@@ -15,7 +15,7 @@
 package main
 
 import (
-	"context"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -123,37 +123,25 @@ func withoutRepetition(all []engineReference) []engineReference {
 	})
 }
 
-// validateEngineSpec validates a single engine's spec by calling its config-validate MCP tool.
-// It parses the engine URI, resolves aliases, prepares the ConfigValidateInput, calls the engine,
-// and parses the result. If the MCP call fails, it returns a ConfigValidateOutput with InfraError set.
-//
-// Parameters:
-//   - ctx: context for the MCP call
-//   - ref: the engine reference containing URI, SpecType, SpecName, and Spec
-//   - forgeSpec: the complete forge.Spec (for testenv orchestrators that need access to kindenv, etc.)
-//   - configPath: the path to forge.yaml (for error messages)
-//
-// Returns:
-//   - *mcptypes.ConfigValidateOutput: the validation result from the engine
-//   - error: only if there's a programming error (not validation failures)
-func validateEngineSpec(ctx context.Context, ref engineReference, forgeSpec *forge.Spec, configPath string) (*mcptypes.ConfigValidateOutput, error) {
-	// Resolve the engine URI to command and args
-	// This handles both forge:// and alias:// URIs
-	command, args, err := resolveEngine(ref.URI, forgeSpec)
-	if err != nil {
-		// Return as InfraError - we couldn't even resolve the engine
+type startOfEngine struct {
+	command string
+	args    []string
+	err     error
+}
+
+func startOf(address string, spec *forge.Spec) startOfEngine {
+	command, args, err := resolveEngine(address, spec)
+
+	return startOfEngine{command: command, args: args, err: err}
+}
+
+func validateEngineSpec(engine startOfEngine, ref engineReference, forgeSpec *forge.Spec, configPath string) *mcptypes.ConfigValidateOutput {
+	if engine.err != nil {
 		return &mcptypes.ConfigValidateOutput{
-			Valid:      false,
-			InfraError: fmt.Sprintf("failed to resolve engine %s: %v. %s", ref.URI, err, envFileDidNotRun(forgeSpec)),
-		}, nil
+			InfraError: fmt.Sprintf("failed to resolve engine %s: %v. %s", ref.URI, engine.err, envFileDidNotRun(forgeSpec)),
+		}
 	}
 
-	// Prepare the ConfigValidateInput. The entry's source directory rides
-	// as RootDir exactly as a build passes it, so an engine that validates
-	// files under the entry - forge-dev and its cells - sees the same
-	// directory the build would hand it.
-	// The entry's declared platforms ride along, so a build engine refuses
-	// here, before anything builds, a platform outside what it declares.
 	input := mcptypes.ConfigValidateInput{
 		Spec:       ref.Spec,
 		ForgeSpec:  forgeSpec,
@@ -167,48 +155,25 @@ func validateEngineSpec(ctx context.Context, ref engineReference, forgeSpec *for
 		input.DirectoryParams = &mcptypes.DirectoryParams{RootDir: ref.Src}
 	}
 
-	// Convert ConfigValidateInput to map[string]any for callMCPEngine
-	// We use JSON marshal/unmarshal to do the conversion
-	inputBytes, err := json.Marshal(input)
+	result, err := callMCPEngine(engine.command, engine.args, "config-validate", input)
 	if err != nil {
 		return &mcptypes.ConfigValidateOutput{
-			Valid:      false,
-			InfraError: fmt.Sprintf("failed to marshal config-validate input for engine %s: %v", ref.URI, err),
-		}, nil
-	}
-
-	var params map[string]any
-	if err := json.Unmarshal(inputBytes, &params); err != nil {
-		return &mcptypes.ConfigValidateOutput{
-			Valid:      false,
-			InfraError: fmt.Sprintf("failed to convert config-validate input for engine %s: %v", ref.URI, err),
-		}, nil
-	}
-
-	// Call the engine's config-validate tool
-	result, err := callMCPEngine(command, args, "config-validate", params)
-	if err != nil {
-		// MCP call failed - return as InfraError
-		return &mcptypes.ConfigValidateOutput{
-			Valid:      false,
 			InfraError: fmt.Sprintf("failed to call config-validate on engine %s: %v. %s", ref.URI, err, envFileDidNotRun(forgeSpec)),
-		}, nil
+		}
 	}
 
-	// Parse the result into ConfigValidateOutput
 	output, err := parseConfigValidateOutput(result)
 	if err != nil {
 		return &mcptypes.ConfigValidateOutput{
-			Valid:      false,
 			InfraError: fmt.Sprintf("failed to parse config-validate output from engine %s: %v", ref.URI, err),
-		}, nil
+		}
 	}
 
-	return output, nil
+	return output
 }
 
 func envFileDidNotRun(spec *forge.Spec) string {
-	return fmt.Sprintf("forge config validate does not run %s. Set a variable that a check needs in your shell", spec.EnvFile)
+	return fmt.Sprintf("forge config validate does not run %s. Set a variable that a check needs in your shell", cmp.Or(spec.EnvFile, ".envrc"))
 }
 
 // parseConfigValidateOutput parses the MCP tool result into a ConfigValidateOutput.

@@ -15,10 +15,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -64,22 +68,18 @@ func handleDocumentsTool(ctx context.Context, _ *mcp.CallToolRequest, input Docu
 
 	config, errOfConfig := loadConfig()
 	output := DocumentsOutput{Documents: make([]EngineDocument, len(input.Addresses))}
+	texts := readTexts(input.Addresses, &config)
 
 	for i, address := range input.Addresses {
-		answer := EngineDocument{Address: address}
-
-		text, err := documentOf(address, &config)
+		text, err := texts[address].text, texts[address].err
 		if strings.HasPrefix(address, "alias://") && errOfConfig != nil {
 			err = fmt.Errorf("reading the alias %s: %w", address, errOfConfig)
 		}
 
+		output.Documents[i] = EngineDocument{Address: address, Document: text}
 		if err != nil {
-			answer.Refusal = err.Error()
-		} else {
-			answer.Document = text
+			output.Documents[i] = EngineDocument{Address: address, Refusal: err.Error()}
 		}
-
-		output.Documents[i] = answer
 	}
 
 	result, artifact := mcputil.SuccessResultWithArtifact(fmt.Sprintf("Answered for %d address(es)", len(output.Documents)), output)
@@ -104,37 +104,86 @@ func documentOf(address string, spec *forge.Spec) (string, error) {
 	return enginedocumentadapter.Read(callInProgress, address, getVersion())
 }
 
-type engineDocuments struct {
-	spec     *forge.Spec
-	read     map[string]*documenttypes.Document
-	refused  map[string]error
-	warnings []error
+type textOfDocument struct {
+	text string
+	err  error
 }
 
-func newEngineDocuments(spec *forge.Spec) *engineDocuments {
-	return &engineDocuments{spec: spec, read: map[string]*documenttypes.Document{}, refused: map[string]error{}}
+func readTexts(addresses []string, spec *forge.Spec) map[string]textOfDocument {
+	different := slices.Compact(slices.Sorted(slices.Values(addresses)))
+	texts := make([]textOfDocument, len(different))
+
+	var readers sync.WaitGroup
+	for i, address := range different {
+		readers.Go(func() { texts[i].text, texts[i].err = documentOf(address, spec) })
+	}
+
+	readers.Wait()
+
+	byAddress := map[string]textOfDocument{}
+	for i, address := range different {
+		byAddress[address] = texts[i]
+	}
+
+	return byAddress
+}
+
+func addressesIn(spec *forge.Spec) []string {
+	var addresses []string
+
+	for _, entry := range spec.Build {
+		addresses = append(addresses, entry.Engine)
+	}
+
+	for _, stage := range spec.Test {
+		addresses = append(addresses, stage.Runner, stage.Testenv)
+	}
+
+	for _, alias := range spec.Engines {
+		for _, item := range alias.Builder {
+			addresses = append(addresses, item.Engine)
+		}
+
+		for _, item := range alias.Testenv {
+			addresses = append(addresses, item.Engine)
+		}
+	}
+
+	return slices.DeleteFunc(addresses, func(address string) bool { return address == "" })
+}
+
+type engineDocuments struct {
+	documents map[string]*documenttypes.Document
+	refused   map[string]error
+	warnings  []string
+}
+
+func readEngineDocuments(spec *forge.Spec) *engineDocuments {
+	d := &engineDocuments{documents: map[string]*documenttypes.Document{}, refused: map[string]error{}}
+	texts := readTexts(addressesIn(spec), spec)
+
+	for _, address := range slices.Sorted(maps.Keys(texts)) {
+		switch text, err := texts[address].text, texts[address].err; {
+		case err == nil:
+			d.documents[address] = documentcontroller.ReadDocument(address, text)
+		case errors.Is(err, enginedocumentadapter.ErrNoDocument):
+			d.documents[address] = &documenttypes.Document{Address: address, Schemas: map[string]*documenttypes.Schema{"Spec": {}}}
+
+			if !errors.Is(err, errSeveralEngines) {
+				d.warnings = append(d.warnings, err.Error())
+			}
+		default:
+			d.refused[address] = fmt.Errorf("%w. %s", err, envFileDidNotRun(spec))
+		}
+	}
+
+	return d
 }
 
 func (d *engineDocuments) of(address string) (*documenttypes.Document, error) {
-	if document, known := d.read[address]; known {
-		return document, d.refused[address]
+	if document, read := d.documents[address]; read {
+		return document, nil
 	}
 
-	text, err := documentOf(address, d.spec)
-
-	switch {
-	case err == nil:
-		d.read[address] = documentcontroller.ReadDocument(address, text)
-	case errors.Is(err, enginedocumentadapter.ErrNoDocument):
-		d.read[address] = &documenttypes.Document{Address: address, Schemas: map[string]*documenttypes.Schema{"Spec": {}}}
-
-		if !errors.Is(err, errSeveralEngines) {
-			d.warnings = append(d.warnings, err)
-		}
-	default:
-		d.read[address] = nil
-		d.refused[address] = fmt.Errorf("%w. %s", err, envFileDidNotRun(d.spec))
-	}
-
-	return d.read[address], d.refused[address]
+	return nil, cmp.Or(d.refused[address], fmt.Errorf("the address %q names no engine", address))
 }

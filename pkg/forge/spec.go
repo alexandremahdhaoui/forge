@@ -123,7 +123,7 @@ func ReadSpecFromPath(path string) (Spec, error) {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}
 
-	if err := refuseText(path, string(b), nil); err != nil {
+	if err := RefuseText(path, string(b), nil); err != nil {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}
 

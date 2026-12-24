@@ -84,7 +84,7 @@ func workspaceTool(name string) (string, error) {
 func checkEnginesMayStart(cfgPath string) error {
 	for _, dir := range []string{".", filepath.Dir(cfgPath)} {
 		if _, err := allowlist.Directory(dir); err != nil {
-			return fmt.Errorf("the structure of %s is valid, but forge starts no engine to check the rest: %w", cfgPath, err)
+			return err
 		}
 	}
 

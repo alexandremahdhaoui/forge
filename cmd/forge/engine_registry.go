@@ -23,15 +23,18 @@ import (
 )
 
 func installEngineRegistry() error {
+	loaded, err := loadConfig()
+	if err != nil {
+		return installEngineRegistryOf(nil)
+	}
+
+	return installEngineRegistryOf(&loaded)
+}
+
+func installEngineRegistryOf(spec *forge.Spec) error {
 	current, err := workdir.Current()
 	if err != nil {
 		return fmt.Errorf("installing the engine registry: %w", err)
-	}
-
-	var spec *forge.Spec
-
-	if loaded, err := loadConfig(); err == nil {
-		spec = &loaded
 	}
 
 	registry, err := engineresolver.Load(spec, current)

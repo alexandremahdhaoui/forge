@@ -391,7 +391,7 @@ The tools in `cmd/`, built with Go 1.25.0:
 
 | Name | Location | Category | MCP Tools |
 |------|----------|----------|-----------|
-| forge | `cmd/forge` | Orchestration | `build`, `test-all`, `test-create`, `test-run`, `test-get`, `test-list`, `test-delete`, `config-validate`, `documents` |
+| forge | `cmd/forge` | Orchestration | `build`, `test-all`, `test-create`, `test-run`, `test-get`, `test-list`, `test-delete`, `config-validate`, `documents`, `check` |
 | forge-dev | `cmd/forge-dev` | Orchestration | `build` |
 | go-build | `cmd/go-build` | Build Engine | `build` |
 | container-build | `cmd/container-build` | Build Engine | `build` |

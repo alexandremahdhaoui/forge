@@ -18,8 +18,10 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -27,7 +29,6 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
-	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
 const (
@@ -135,13 +136,67 @@ func TestAMistakeInASecondStageWithTheSameRunnerIsFoundAtItsPlace(t *testing.T) 
 
 func TestAnEngineWithoutADocumentKeepsItsSpecAndGetsAWarning(t *testing.T) {
 	dir, configPath := projectWithStages(t, "  - name: unit\n    runner: forge://silent\n    spec:\n      anything: 1\n")
-	askForDocuments(t, dir)
 
-	spec, err := forge.ReadSpecFromPath(configPath)
+	output := check(t, CheckInput{Path: configPath, CWD: dir})
+	require.Empty(t, output.Findings)
+	require.Len(t, output.Warnings, 1)
+	require.Contains(t, output.Warnings[0], "forge://silent")
+}
+
+func check(t *testing.T, input CheckInput) CheckOutput {
+	t.Helper()
+
+	result, output, err := handleCheckTool(context.Background(), nil, input)
 	require.NoError(t, err)
+	require.False(t, result.IsError)
 
-	documents := newEngineDocuments(&spec)
-	require.NoError(t, forge.RefuseSettings(configPath, documents.of))
-	require.Len(t, documents.warnings, 1)
-	require.ErrorContains(t, documents.warnings[0], "forge://silent")
+	return output.(CheckOutput)
+}
+
+func messagesOf(output CheckOutput) []string {
+	messages := make([]string, len(output.Findings))
+	for i, finding := range output.Findings {
+		messages[i] = fmt.Sprintf("%d:%d %s", finding.Line, finding.Column, finding.Message)
+	}
+
+	return messages
+}
+
+func TestTheToolCheckReadsTheUnsavedTextAndItsNewAlias(t *testing.T) {
+	dir, _ := projectWithStages(t, oneStage)
+	unsaved := strings.NewReplacer("alias: own", "alias: renamed", "forge://own", "forge://renamed").
+		Replace(projectWithOwnEngine + oneStage + "    spec:\n      tag: x\n")
+
+	require.Empty(t, check(t, CheckInput{CWD: dir}).Findings)
+	require.Equal(t, []string{`17:7 the key "tag" is unknown, the keys are tags, write tags`},
+		messagesOf(check(t, CheckInput{CWD: dir, Text: &unsaved})))
+}
+
+func TestTheToolCheckNamesAMistakeInEveryStateOfATextThatSomebodyWrites(t *testing.T) {
+	dir, _ := projectWithStages(t, oneStage)
+
+	for text, message := range map[string]string{
+		"name: [": "1:1 yaml",
+		"name: small\nartifactStorePath: x\nplanted: 1\n":             `3:1 the key "planted" is unknown`,
+		"name: small\nartifactStorePath: x\nbuild: 5\n":               `3:8 the value 5 is no array`,
+		"name: small\nartifactStorePath: x\nengines:\n  - alias: a\n": "1:1 ",
+		projectWithOwnEngine + "  - name: a\n    runner: alias://b\n": "engine alias not found: b",
+	} {
+		got := messagesOf(check(t, CheckInput{CWD: dir, Text: &text}))
+		require.NotEmpty(t, got, text)
+		require.Contains(t, got[0], message)
+	}
+}
+
+func TestTheToolCheckChecksOnlyTheStructureInADeniedRepository(t *testing.T) {
+	dir, _ := projectWithStages(t, oneStage+"    spec:\n      tag: x\n    planted: 1\n")
+	config := t.TempDir()
+	require.NoError(t, allowlisttest.WriteConfig(config, "example.com"))
+	t.Setenv("XDG_CONFIG_HOME", config)
+
+	output := check(t, CheckInput{CWD: dir})
+	require.Len(t, output.Findings, 1)
+	require.Contains(t, output.Findings[0].Message, "planted")
+	require.Len(t, output.Warnings, 1)
+	require.Contains(t, output.Warnings[0], "forge checks no spec of an engine here")
 }

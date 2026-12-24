@@ -558,9 +558,45 @@ Return the OpenAPI document of each engine address. The schema `Spec` of a docum
 
 - forge finds an engine with the same rules as `forge build`, and the allow list decides before forge reads or starts an engine.
 - An engine in a directory does not start. forge reads the file that `openapi.specPath` names in its `forge-dev.yaml`.
-- A released engine starts once and answers through its tool `openapi`. forge keeps the document in `~/.cache/forge/documents` by package and version.
+- A released engine starts once and answers through its tool `openapi`. forge keeps the document in `~/.cache/forge/documents` by package and version. A build keeps the document of each released engine that it starts. An empty file there means that the version has no tool `openapi`.
 - An alias with several builders has no single document and gets a refusal.
 - In a denied repository the tool returns an error and starts no engine.
+
+---
+
+### `check`
+
+Check one `forge.yaml` and return every mistake with its place. The tool reads the unsaved text of an editor, writes nothing and never calls `config-validate`.
+
+**Input Schema:**
+```json
+{
+  "path": "string (optional)",
+  "text": "string (optional)",
+  "cwd": "string (optional)"
+}
+```
+
+**Output:**
+```json
+{
+  "findings": [
+    {
+      "path": "forge.yaml",
+      "line": 21,
+      "column": 7,
+      "endColumn": 10,
+      "rule": "unknown-key",
+      "message": "the key \"tag\" is unknown, the keys are tags, write tags"
+    }
+  ],
+  "warnings": ["the engine has no OpenAPI document"]
+}
+```
+
+- forge reads the file at `path` when `text` is absent. The default of `path` is `forge.yaml`.
+- In a denied repository forge checks only the structure of the file and returns a warning.
+- forge refuses `forge-dev.yaml`, because forge-dev checks that file.
 
 ---
 
