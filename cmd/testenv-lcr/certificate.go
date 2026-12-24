@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -30,12 +31,13 @@ import (
 )
 
 const (
-	tlsResourceName    = Name + "-tls"
-	tlsMountDir        = "/etc/tls"
-	certificateTimeout = time.Minute
+	tlsResourceName          = Name + "-tls"
+	tlsMountDir              = "/etc/tls"
+	certManagerAnswerTimeout = time.Minute
+	certificateTimeout       = time.Minute
 )
 
-func installCertManager(ctx context.Context, kubeconfigPath string) error {
+func installCertManager(ctx context.Context, kubeconfigPath, tmpDir string) error {
 	cmd := exec.CommandContext(ctx, "helm", "upgrade", "--install", "cert-manager", "cert-manager",
 		"--repo", "https://charts.jetstack.io",
 		"--version", "v1.15.1",
@@ -43,8 +45,10 @@ func installCertManager(ctx context.Context, kubeconfigPath string) error {
 		"--namespace", "cert-manager",
 		"--create-namespace",
 		"--set", "crds.enabled=true",
+		"--set", "startupapicheck.enabled=false",
 		"--wait",
 		"--timeout", "8m")
+	cmd.Dir = tmpDir
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 
@@ -55,12 +59,27 @@ func installCertManager(ctx context.Context, kubeconfigPath string) error {
 	return nil
 }
 
+func createOnceAccepted(ctx context.Context, cl client.Client, object client.Object) error {
+	var refusal error
+
+	err := wait.PollUntilContextTimeout(ctx, 200*time.Millisecond, certManagerAnswerTimeout, true,
+		func(ctx context.Context) (bool, error) {
+			refusal = cl.Create(ctx, object)
+			return refusal == nil, nil
+		})
+	if err != nil {
+		return errors.Join(err, refusal)
+	}
+
+	return nil
+}
+
 func createCertificate(ctx context.Context, cl client.Client, namespace, clusterIP string) ([]byte, error) {
 	meta := metav1.ObjectMeta{Name: tlsResourceName, Namespace: namespace}
 
 	issuer := &certmanagerv1.Issuer{ObjectMeta: meta}
 	issuer.Spec.SelfSigned = &certmanagerv1.SelfSignedIssuer{}
-	if err := cl.Create(ctx, issuer); err != nil {
+	if err := createOnceAccepted(ctx, cl, issuer); err != nil {
 		return nil, fmt.Errorf("creating the certificate issuer of the registry: %w", err)
 	}
 

@@ -132,7 +132,7 @@ func createRegistry(ctx context.Context, spec *Spec, run registryRun) (*enginefr
 		return nil, err
 	}
 
-	if err := installCertManager(ctx, run.KubeconfigPath); err != nil {
+	if err := installCertManager(ctx, run.KubeconfigPath, run.TmpDir); err != nil {
 		return nil, err
 	}
 
