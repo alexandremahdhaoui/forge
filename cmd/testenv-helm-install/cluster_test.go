@@ -93,7 +93,7 @@ func releasesIn(t *testing.T, namespace string) map[string]string {
 		Status string `json:"status"`
 	}
 
-	answer := answerOf(t, "", "helm", "list", "--all", "--namespace", namespace, "--output", "json")
+	answer := answerOf(t, "", "helm", "list", "--namespace", namespace, "--output", "json")
 	if err := json.Unmarshal([]byte(answer), &listed); err != nil {
 		t.Fatalf("decoding releases of %s: %v\n%s", namespace, err, answer)
 	}
@@ -171,6 +171,8 @@ func TestE2E_Git(t *testing.T) {
 		address   = "https://charts.example.com/charts.git"
 	)
 
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+
 	repository := t.TempDir()
 	chart := filepath.Join(repository, "charts", "greeting")
 
@@ -178,41 +180,64 @@ func TestE2E_Git(t *testing.T) {
 		t.Fatalf("creating chart: %v", err)
 	}
 
-	for file, content := range map[string]string{
-		"Chart.yaml":               "apiVersion: v2\nname: greeting\nversion: 1.0.0\n",
-		"templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: '{{ .Release.Name }}'}\ndata: {message: hello from git}\n",
-	} {
-		if err := os.WriteFile(filepath.Join(chart, file), []byte(content), 0o644); err != nil {
-			t.Fatalf("writing %s: %v", file, err)
-		}
-	}
-
-	for _, args := range [][]string{
-		{"init", "--quiet", "--initial-branch", "main"},
-		{"add", "."},
-		{"-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--message", "chart"},
-	} {
-		if answer, err := exec.Command("git", append([]string{"-C", repository}, args...)...).CombinedOutput(); err != nil {
+	git := func(args ...string) string {
+		answer, err := exec.Command("git", append([]string{"-C", repository}, args...)...).CombinedOutput()
+		if err != nil {
 			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, answer)
 		}
+
+		return strings.TrimSpace(string(answer))
 	}
+
+	commit := func(message string) {
+		for file, content := range map[string]string{
+			"Chart.yaml":               "apiVersion: v2\nname: greeting\nversion: 1.0.0\n",
+			"templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: '{{ .Release.Name }}'}\ndata: {message: " + message + "}\n",
+		} {
+			if err := os.WriteFile(filepath.Join(chart, file), []byte(content), 0o644); err != nil {
+				t.Fatalf("writing %s: %v", file, err)
+			}
+		}
+
+		git("add", ".")
+		git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--message", message)
+	}
+
+	git("init", "--quiet", "--initial-branch", "main")
+	commit("first")
+	git("tag", "v1.0.0")
+	commit("second")
 
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "url.file://"+repository+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_0", address)
 
-	installInStage(t, ChartSpec{
-		Name:            "from-git",
+	source := ChartSpec{
 		Namespace:       namespace,
 		CreateNamespace: true,
 		SourceType:      "git",
 		Url:             address,
-		GitBranch:       "main",
 		ChartPath:       "charts/greeting",
-	})
+	}
 
-	requireDeployed(t, namespace, "from-git")
-	requireField(t, namespace, "configmap/from-git", "{.data.message}", "hello from git")
+	fromBranch, fromTag, fromCommit, fromSemVer := source, source, source, source
+	fromBranch.Name, fromBranch.GitBranch = "from-branch", "main"
+	fromTag.Name, fromTag.GitTag = "from-tag", "v1.0.0"
+	fromCommit.Name, fromCommit.GitCommit = "from-commit", git("rev-parse", "v1.0.0")
+	fromSemVer.Name, fromSemVer.GitSemVer = "from-semver", "^1.0.0"
+
+	installInStage(t, fromBranch, fromTag, fromCommit, fromSemVer)
+
+	requireDeployed(t, namespace, "from-branch", "from-tag", "from-commit", "from-semver")
+
+	for release, want := range map[string]string{
+		"from-branch": "second",
+		"from-tag":    "first",
+		"from-commit": "first",
+		"from-semver": "first",
+	} {
+		requireField(t, namespace, "configmap/"+release, "{.data.message}", want)
+	}
 }
 
 func TestE2E_ValueReferences(t *testing.T) {

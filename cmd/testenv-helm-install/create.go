@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"gopkg.in/yaml.v3"
 )
@@ -238,9 +239,7 @@ func resolveSemVerTag(repoPath string, semverConstraint string) (string, error) 
 		return "", fmt.Errorf("invalid semver constraint %q: %w", semverConstraint, err)
 	}
 
-	cmd := exec.Command("git", "tag", "-l")
-	cmd.Dir = repoPath
-	output, err := cmd.CombinedOutput()
+	output, err := gitutil.Command(context.Background(), repoPath, "tag", "-l").CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("failed to list git tags: %w, output: %s", err, string(output))
 	}
@@ -348,7 +347,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 	defer cancel()
 
 	args := buildGitCloneCommand(chart.Url, cloneDir, ref, refType)
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := gitutil.Command(ctx, destDir, args...)
 
 	log.Printf("Cloning git repository: %s (ref: %s, type: %s)", chart.Url, ref, refType)
 	startTime := time.Now()
@@ -371,9 +370,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 
 	switch refType {
 	case "commit":
-		checkoutCmd := exec.CommandContext(ctx, "git", "checkout", ref)
-		checkoutCmd.Dir = cloneDir
-		output, err := checkoutCmd.CombinedOutput()
+		output, err := gitutil.Command(ctx, cloneDir, "checkout", ref).CombinedOutput()
 		if err != nil {
 			cleanup()
 			return "", nil, fmt.Errorf(
@@ -387,9 +384,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 			cleanup()
 			return "", nil, fmt.Errorf("failed to resolve semver %s: %w", ref, err)
 		}
-		checkoutCmd := exec.CommandContext(ctx, "git", "checkout", tag)
-		checkoutCmd.Dir = cloneDir
-		output, err := checkoutCmd.CombinedOutput()
+		output, err := gitutil.Command(ctx, cloneDir, "checkout", tag).CombinedOutput()
 		if err != nil {
 			cleanup()
 			return "", nil, fmt.Errorf(
