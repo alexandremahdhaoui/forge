@@ -1,0 +1,8 @@
+name: lazy-records-test
+artifactStorePath: .forge/test-lazy-records-artifact-store.yaml
+
+build:
+  - name: test-records-artifact
+    src: ./cmd/go-lint
+    dest: ./build/bin
+    engine: forge://go-build
