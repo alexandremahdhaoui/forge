@@ -42,6 +42,12 @@ var (
 	buildErr       error
 )
 
+func TestMain(m *testing.M) {
+	code := m.Run()
+	_ = os.RemoveAll(binDir)
+	os.Exit(code)
+}
+
 func repoRoot(t *testing.T) string {
 	t.Helper()
 
