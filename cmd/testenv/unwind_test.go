@@ -18,6 +18,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,10 @@ func (f *fakeEngineRegistry) call(engineURI string, toolName string, params map[
 
 	if err, failed := f.failures[call]; failed {
 		return nil, err
+	}
+
+	if metadata, ok := params["metadata"].(map[string]string); toolName == "delete" && (!ok || metadata == nil) {
+		return nil, fmt.Errorf("%s refuses metadata %#v, because an engine accepts only an object", engineURI, params["metadata"])
 	}
 
 	return map[string]interface{}{}, nil

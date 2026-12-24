@@ -17,6 +17,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -61,10 +62,7 @@ func (c *testenvCommands) cmdDelete(testID string) error {
 		if strings.HasPrefix(testSpec.Testenv, "forge://") {
 			fmt.Fprintf(os.Stderr, "Tearing down %s...\n", testSpec.Testenv)
 
-			if _, err := c.callEngine(testSpec.Testenv, "delete", map[string]any{
-				"testID":   testID,
-				"metadata": env.Metadata,
-			}); err != nil {
+			if err := c.deleteEngine(testSpec.Testenv, env); err != nil {
 				cleanupErr = fmt.Errorf("failed to delete with %s: %w", testSpec.Testenv, err)
 			} else {
 				fmt.Fprintf(os.Stderr, "  ✓ %s teardown complete\n", testSpec.Testenv)
@@ -110,6 +108,15 @@ func errRecordPredatesSubengineList(testID string, artifactStorePath string) err
 	)
 }
 
+func (c *testenvCommands) deleteEngine(engineURI string, env *forge.TestEnvironment) error {
+	metadata := map[string]string{}
+	maps.Copy(metadata, env.Metadata)
+
+	_, err := c.callEngine(engineURI, "delete", map[string]any{"testID": env.ID, "metadata": metadata})
+
+	return err
+}
+
 func (c *testenvCommands) deleteRecordedSubengines(env *forge.TestEnvironment) error {
 	var cleanupErrors []error
 	remaining := make([]string, 0, len(env.Subengines))
@@ -118,12 +125,7 @@ func (c *testenvCommands) deleteRecordedSubengines(env *forge.TestEnvironment) e
 		engineURI := env.Subengines[i]
 		fmt.Fprintf(os.Stderr, "Tearing down %s...\n", engineURI)
 
-		params := map[string]any{
-			"testID":   env.ID,
-			"metadata": env.Metadata,
-		}
-
-		if _, err := c.callEngine(engineURI, "delete", params); err != nil {
+		if err := c.deleteEngine(engineURI, env); err != nil {
 			cleanupErrors = append(cleanupErrors, fmt.Errorf("failed to delete with %s: %w", engineURI, err))
 			remaining = append(remaining, engineURI)
 			continue
