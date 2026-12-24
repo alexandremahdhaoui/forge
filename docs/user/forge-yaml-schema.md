@@ -40,7 +40,7 @@ The `forge.yaml` file defines:
 forge.yaml:28:5: the key "depends" is unknown, the keys are dest, engine, name, platforms, spec, src
 ```
 
-A plain word such as `yes` is a text and no boolean. A key without a value is refused. The merge key `<<` of YAML does not exist in `forge.yaml`, but anchors and aliases work.
+`forge.yaml` follows YAML 1.2. A plain value such as `yes`, `0755` or `1_000` had another meaning in YAML 1.1, so forge refuses this value and names the repair. A key without a value is refused. The merge key `<<` is refused, but anchors and aliases work. The page [forge.yaml and forge-dev.yaml follow YAML 1.2](../migrations/yaml-1-2.md) lists every changed form.
 
 ```yaml
 name: string                              # Project name

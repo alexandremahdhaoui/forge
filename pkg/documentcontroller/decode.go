@@ -17,6 +17,7 @@ package documentcontroller
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 
 	"gopkg.in/yaml.v3"
 
@@ -24,9 +25,14 @@ import (
 )
 
 func Decode(text string, into any) error {
-	_, roots, broken := readYAML("", text)
+	source, roots, broken := readYAML("", text)
 	if broken != nil {
 		return &Refusal{Findings: broken}
+	}
+
+	forms := &checker{text: source, answers: &answers{}}
+	if forms.checkForms(roots[0], topOfFile); len(forms.answers.findings) > 0 {
+		return &Refusal{Findings: forms.answers.findings}
 	}
 
 	written, err := json.Marshal(plainValue(roots[0]))
@@ -71,16 +77,17 @@ func plainScalar(scalar documenttypes.Scalar) any {
 	case documenttypes.Boolean:
 		return scalar.Text[0] == 't' || scalar.Text[0] == 'T'
 	case documenttypes.Integer:
-		if number, ok := numberOf(scalar.Text); ok {
-			whole, _ := number.Int(nil)
-			return json.Number(whole.String())
-		}
+		return json.Number(decimal(scalar.Text))
 	case documenttypes.Number:
-		if number, ok := numberOf(scalar.Text); ok {
-			float, _ := number.Float64()
-			return float
+		number, ok := numberOf(scalar.Text)
+		if !ok {
+			return math.NaN()
 		}
-	}
 
-	return scalar.Text
+		float, _ := number.Float64()
+
+		return float
+	default:
+		return scalar.Text
+	}
 }

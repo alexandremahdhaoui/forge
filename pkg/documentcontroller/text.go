@@ -236,7 +236,9 @@ func scalarOf(node *yaml.Node) documenttypes.Scalar {
 	case node.Kind != yaml.ScalarNode:
 		scalar.Kind = ""
 	case node.Style&yaml.TaggedStyle != 0:
-		scalar.Kind = taggedKind(node.ShortTag())
+		if kind := taggedKind(node.ShortTag()); tagFits(kind, node.Value) {
+			scalar.Kind = kind
+		}
 	case node.Style == 0 || node.Style == yaml.FlowStyle:
 		scalar.Kind = plainKind(node.Value)
 	}

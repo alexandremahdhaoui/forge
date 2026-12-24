@@ -118,7 +118,7 @@ func TestCheck(t *testing.T) {
 		{
 			name:    "a choice beside keys takes the keys of both sides",
 			schemas: "File: { type: object, properties: { name: { type: string } }, oneOf: [{ $ref: '#/components/schemas/A' }, { $ref: '#/components/schemas/B' }], discriminator: { propertyName: kind } }\nA: { type: object, properties: { kind: { type: string }, a: { type: string } } }\nB: { type: object, properties: { kind: { type: string }, b: { type: string } } }",
-			text:    "name: x\nkind: B\na: y\n",
+			text:    "name: x\nkind: B\na: z\n",
 			want:    []string{`f.yaml:3:1-2 unknown-key a: the key "a" is unknown, the keys are b, kind, name`},
 		},
 		{

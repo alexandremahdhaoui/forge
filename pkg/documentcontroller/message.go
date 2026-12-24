@@ -29,10 +29,12 @@ var endOfWrongType = map[string]string{
 	"string":  "write a text, in quotes when it looks like a number",
 	"integer": "write a number without quotes, such as 1",
 	"number":  "write a number without quotes, such as 1.5",
-	"boolean": "write true or false",
+	"boolean": "write true or false without quotes",
 	"array":   "write a list, each entry starts with a dash",
 	"object":  "write keys with values",
 }
+
+const mergeKeyMessage = `the key "<<" is unknown, no reader merges keys, write the keys of the other object here`
 
 func wrongTypeMessage(value *yaml.Node, kind string) string {
 	return fmt.Sprintf("the value %sis no %s, %s", withSpace(shownText(value)), kind, endOfWrongType[kind])
