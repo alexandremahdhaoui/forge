@@ -44,7 +44,6 @@ limitations under the License.`
 	copyrightPattern = `(?i:\bcopyright|©|\(c\))(?i:[ :,]|copyright|©|\(c\))*\d{4}` +
 		`|(?i:\bcopyright:? ?(?:©|\(c\)))|(?m:^©)` +
 		`|\bCopyright .*\b(?:Authors|Contributors|Inc|LLC|Ltd|GmbH|Foundation|Corporation)\b`
-	licenseNamePattern = `(?:MIT|BSD|ISC|[AL]?GPL|GNU|MPL|Mozilla|Apache|Boost|zlib|Unlicense|Creative Commons|CC[- ]BY)`
 )
 
 var (
@@ -55,11 +54,13 @@ var (
 	copyrightMark  = regexp.MustCompile(copyrightPattern)
 	foreignMark    = regexp.MustCompile(
 		copyrightPattern +
-			`|(?i:all rights reserved)|SPDX-(?:License-Identifier|FileCopyrightText): ?\S|@licen[cs]e\b` +
-			`|(?i:\blicen[cs]ed under)[\s\S]{0,60}?\b(?:` + licenseNamePattern + `|[Ll]icen[cs]e\b)` +
-			`|\b` + licenseNamePattern + `(?:[- ][\w.-]*\d)?[- ][Ll]icen[cs]ed?\b|(?m:^[Ll]icen[cs]e ?[:-] ?\S)` +
+			`|(?i:licen[cs]|copyright|copyleft|public[\s-]+domain|all\s+rights\s+reserved)|©|(?mi:^\(c\))` +
 			`|Permission is hereby granted, free of charge|Redistribution and use in source and binary forms` +
-			`|This (?:program|library|software) is free software|(?:in|to) the public domain`,
+			`|This (?:program|library|software) is free software`,
+	)
+	grantMark     = regexp.MustCompile(`(?i)\blicen[cs]ed (?:under|to)\b|disclaims copyright|permission is hereby granted`)
+	harmlessWords = regexp.MustCompile(
+		`(?i)\bcopyright checks\b|\bcopyright of the data\b|\blicen[cs]ed under a wrong name\b|\bhttps?://example\.com/\S*`,
 	)
 	commentStart = regexp.MustCompile(`^(?:[\s/*#;%!<:{"'=|-]|@ |@$|(?i:@?rem(?: |$)))*`)
 	commentEnd   = regexp.MustCompile(`[\s*/#}"'>-]*$`)
@@ -89,11 +90,11 @@ func copyrightLineOf(holder string) *regexp.Regexp {
 }
 
 func foreignMarkOf(lang language, content []byte) string {
-	text := lang.textAtTop(content)
+	text := harmlessWords.ReplaceAllString(lang.textAtTop(content), "")
 
 	found := foreignMark.FindStringIndex(text)
 	if found == nil {
-		return lang.copyrightBelowTheTop(content)
+		return lang.markBelowTheTop(content)
 	}
 
 	start := strings.LastIndexByte(text[:found[0]], '\n') + 1
@@ -102,15 +103,16 @@ func foreignMarkOf(lang language, content []byte) string {
 	return line
 }
 
-func (l language) copyrightBelowTheTop(content []byte) string {
+func (l language) markBelowTheTop(content []byte) string {
 	starts := slices.Clone(l.lineComments)
 	for _, block := range l.blockComments {
 		starts = append(starts, block.open, "* ")
 	}
 
 	for line := range strings.Lines(string(content)) {
-		line = strings.TrimSpace(line)
-		if slices.ContainsFunc(starts, func(start string) bool { return strings.HasPrefix(line, start) }) && copyrightMark.MatchString(line) {
+		line = strings.TrimSpace(harmlessWords.ReplaceAllString(line, ""))
+		isComment := slices.ContainsFunc(starts, func(start string) bool { return strings.HasPrefix(line, start) })
+		if isComment && copyrightMark.MatchString(line) || grantMark.MatchString(line) {
 			return commentText(line)
 		}
 	}

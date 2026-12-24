@@ -34,9 +34,11 @@ forge test run lint-license
 | A source file has no license header | `forge build license-headers` |
 | A source file holds a foreign mark, for example the copyright line of another holder | Name the file in `exclude` |
 | Your own file holds an incomplete header | Delete the incomplete header, then run `forge build license-headers` |
+| Your own file talks about a license above the code | Write the complete header by hand above the comment |
+| A license file like `src/LICENSE` is empty | Write the text of the license or delete the file |
 | A source file is UTF-16 text | Save the file as UTF-8, then run `forge build license-headers` |
 | An `exclude` entry matches no file | Correct or remove the entry |
-| An `exclude` entry matches every file | Name the foreign files only |
+| An `exclude` entry matches every file, or the list leaves no source file to check | Name the foreign files only |
 
 `license-headers` is the build entry of the engine license-header. The document of [license-header](../../license-header/docs/usage.md) shows the entry.
 

@@ -63,6 +63,8 @@ type sourceFile struct {
 	reason  string
 	lang    language
 	content []byte
+
+	excludedSource bool
 }
 
 type Counts map[string]int
@@ -90,6 +92,7 @@ type repository struct {
 	paths         []string
 	license       licenseFile
 	otherLicenses map[string]string
+	emptyLicenses []string
 	files         []sourceFile
 }
 
@@ -278,6 +281,10 @@ func (r repository) otherLicensesAtRoot() []string {
 func (r repository) foreignProblems() []string {
 	var problems []string
 
+	for _, file := range r.emptyLicenses {
+		problems = append(problems, file+" is empty. Write the text of the license or delete the file")
+	}
+
 	for _, file := range slices.Sorted(maps.Keys(r.otherLicenses)) {
 		if path.Dir(file) == "." && (r.license.exists() || noticeName.MatchString(file)) {
 			problems = append(problems, fmt.Sprintf(
@@ -289,7 +296,7 @@ func (r repository) foreignProblems() []string {
 	for _, file := range r.files {
 		if file.state == foreign {
 			problems = append(problems, fmt.Sprintf(
-				"%s holds the foreign mark %q and not the complete Apache header of the holder in %s. A foreign file belongs into exclude. In your own file, delete the mark and run: %s",
+				"%s holds the foreign mark %q and not the complete Apache header of the holder in %s. A foreign file belongs into exclude. In your own file, write the complete header by hand, or delete the mark and run: %s",
 				file.path, file.reason, licenseName, RepairCommand,
 			))
 		}
@@ -331,8 +338,8 @@ func (r repository) licenseAbove(file string) string {
 	return ""
 }
 
-func (r repository) findOtherLicenses(excluded map[string]bool) (map[string]string, error) {
-	found := make(map[string]string)
+func (r *repository) findOtherLicenses(excluded map[string]bool) error {
+	r.otherLicenses = make(map[string]string)
 
 	for _, file := range r.paths {
 		name := path.Base(file)
@@ -345,16 +352,21 @@ func (r repository) findOtherLicenses(excluded map[string]bool) (map[string]stri
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("reading the license file %s: %w", file, err)
+			return fmt.Errorf("reading the license file %s: %w", file, err)
+		}
+
+		if len(bytes.TrimSpace(withoutByteOrderMark(text))) == 0 && otherLicenseName.MatchString(name) {
+			r.emptyLicenses = append(r.emptyLicenses, file)
+			continue
 		}
 
 		standsForLicense := file == name && !r.license.exists() && otherLicenseName.MatchString(name)
 		if standsForLicense || isAnotherLicense(name, string(text), r.holder) {
-			found[file] = name
+			r.otherLicenses[file] = name
 		}
 	}
 
-	return found, nil
+	return nil
 }
 
 func readRepository(ctx context.Context, root, holder string, exclude []string) (repository, error) {
@@ -379,7 +391,7 @@ func readRepository(ctx context.Context, root, holder string, exclude []string) 
 		return repo, err
 	}
 
-	if repo.otherLicenses, err = repo.findOtherLicenses(excluded); err != nil {
+	if err := repo.findOtherLicenses(excluded); err != nil {
 		return repo, err
 	}
 
@@ -394,7 +406,16 @@ func readRepository(ctx context.Context, root, holder string, exclude []string) 
 		}
 	}
 
+	excludesSource := slices.ContainsFunc(repo.files, func(file sourceFile) bool { return file.excludedSource })
+	if excludesSource && !slices.ContainsFunc(repo.files, sourceFile.isChecked) {
+		return repo, errors.New("the exclude list leaves no source file to check: name the foreign files only")
+	}
+
 	return repo, nil
+}
+
+func (f sourceFile) isChecked() bool {
+	return f.state != leftOut && f.state != unknownLanguage
 }
 
 func listFiles(ctx context.Context, root string) ([]string, error) {
@@ -500,8 +521,12 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 	file.lang = lang
 	file.content = content
 	file.reason = r.reasonToLeaveOut(path, inChart, excluded)
-	if file.reason == "" {
+	switch file.reason {
+	case "":
 		file.state, file.reason = r.stateOf(path, lang, content)
+	case byExcludeList:
+		state, _ := r.stateOf(path, lang, content)
+		file.excludedSource = isKnown && state != leftOut && r.reasonToLeaveOut(path, inChart, nil) == ""
 	}
 	if file.state != leftOut && !isKnown {
 		file.state, file.reason = unknownLanguage, endingOf(path)

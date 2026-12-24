@@ -360,7 +360,7 @@ func TestTheOutputNamesWhatIsLeftOutForItsContent(t *testing.T) {
 	assert.Equal(t, []string{
 		"NOTICE stands beside LICENSE and names another license or another holder. Add NOTICE to exclude after you checked both files",
 		`foreign.go holds the foreign mark "Copyright 2020 Someone" and not the complete Apache header of the holder in LICENSE. ` +
-			"A foreign file belongs into exclude. In your own file, delete the mark and run: forge build license-headers",
+			"A foreign file belongs into exclude. In your own file, write the complete header by hand, or delete the mark and run: forge build license-headers",
 		"left out, another license stands in ported/lib/LICENSE-MIT: ported/lib",
 		"left out, encrypted by Ansible Vault: secrets.yml",
 		"no header, unknown language: NOTICE",

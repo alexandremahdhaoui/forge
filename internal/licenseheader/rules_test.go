@@ -84,7 +84,7 @@ func TestAForeignMarkIsReportedByNameAndTheFileStaysUntouched(t *testing.T) {
 	}
 
 	for path, content := range files {
-		root := newLicensedRepository(t, map[string]string{path: content})
+		root := newLicensedRepository(t, map[string]string{path: content, "own.go": slashNotice + "\npackage a\n"})
 
 		problems := lint(t, root).Problems
 		require.Len(t, problems, 1, path)
@@ -97,6 +97,90 @@ func TestAForeignMarkIsReportedByNameAndTheFileStaysUntouched(t *testing.T) {
 		assert.Empty(t, result.Added, path)
 		assert.Equal(t, content, readTree(t, root)[path])
 	}
+}
+
+func TestAnyWordAboutALicenseAboveTheCodeIsAForeignMark(t *testing.T) {
+	for _, comment := range []string{
+		"This Source Code Form is subject to the terms of the Mozilla Public\nLicense, v. 2.0. If a copy of the MPL was not distributed with this\nfile, You can obtain one at http://mozilla.org/MPL/2.0/.",
+		"GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)",
+		"Use of this source code is governed by a BSD-style\nlicense that can be found in the LICENSE file.",
+		"Copyright IBM Corp. 2020",
+		"jQuery v3.5.1 | jquery.org/license",
+		"Select2 4.0.13 | https://github.com/select2/select2/blob/master/LICENSE.md",
+		"Placed in the Public Domain by Someone.",
+		"Written by Someone and released into the public\ndomain.",
+		"Someone GmbH 2020, all rights reserved.",
+		"Someone GmbH 2020. All Rights\nReserved.",
+		"This text is copyleft.",
+		"This file is released under a licence of our own.",
+		"See copyright notice in string constant below.",
+		"(c) Someone",
+	} {
+		content := "// " + strings.ReplaceAll(comment, "\n", "\n// ") + "\npackage a\n"
+		root := newLicensedRepository(t, map[string]string{"a.go": content})
+
+		problems := lint(t, root).Problems
+		require.Len(t, problems, 1, comment)
+		assert.Contains(t, problems[0], "a.go holds the foreign mark ", comment)
+
+		result, err := add(t, root)
+		require.NoError(t, err)
+		assert.Empty(t, result.Added, comment)
+	}
+}
+
+func TestAGrantBelowTheFirstCodeIsAForeignMark(t *testing.T) {
+	for path, content := range map[string]string{
+		"a.go":  "package a\n\n// The code in this file is derived from syscall_unix.go,\n// licensed under the MIT license.\n\nvar a int\n",
+		"b.go":  "package a\n\n// Permission is hereby granted, free of charge, to any person\n",
+		"c.h":   "#ifndef A\n/*\n** The author disclaims copyright to this source code.\n*/\n#endif\n",
+		"d.js":  "\"use strict\";\n/*\nThis document is licensed under CC0.\n*/\n",
+		"e.cmd": "<# : batch portion\n@REM Licensed to the Apache Software Foundation (ASF) under one\n",
+	} {
+		root := newLicensedRepository(t, map[string]string{path: content})
+
+		require.Len(t, lint(t, root).Problems, 1, path)
+		assert.Contains(t, lint(t, root).Problems[0], path+" holds the foreign mark ")
+
+		result, err := add(t, root)
+		require.NoError(t, err)
+		assert.Empty(t, result.Added, path)
+	}
+}
+
+func TestAnEmptyLicenseFileIsAProblemAndItsDirectoryIsStillChecked(t *testing.T) {
+	for _, text := range []string{"", " \n\t\n", byteOrderMark} {
+		root := newLicensedRepository(t, map[string]string{"src/LICENSE": text, "src/a.go": "package a\n"})
+
+		assert.Equal(t, []string{
+			"src/LICENSE is empty. Write the text of the license or delete the file",
+			"src/a.go has no license header. Run: forge build license-headers",
+		}, lint(t, root).Problems)
+
+		result, err := add(t, root)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"src/a.go"}, result.Added)
+		assert.Equal(t, []string{"src/LICENSE is empty. Write the text of the license or delete the file"}, lint(t, root).Problems)
+		assert.Contains(t, result.Notes, "src/LICENSE is empty. Write the text of the license or delete the file")
+	}
+}
+
+func TestAnExcludeListThatLeavesNoSourceFileIsRefused(t *testing.T) {
+	root := newLicensedRepository(t, map[string]string{
+		"a.go": "package a\n", "src/b.go": "package b\n", "src/zz_generated.c.go": "package b\n", "README.md": "text\n",
+	})
+
+	for _, exclude := range [][]string{{"**/*.*"}, {"**/*.go"}, {"*.go", "src"}, {"a.go", "src/b.go"}} {
+		_, err := LintRepository(t.Context(), root, exclude)
+		require.ErrorContains(t, err, "the exclude list leaves no source file to check", exclude)
+		_, err = add(t, root, exclude...)
+		require.ErrorContains(t, err, "the exclude list leaves no source file to check", exclude)
+	}
+
+	assert.Len(t, lint(t, root, "src").Problems, 1)
+
+	documents := newLicensedRepository(t, map[string]string{"README.md": "text\n", "vendor/a.go": "package a\n"})
+	assert.Empty(t, lint(t, documents, "README.md", "vendor").Problems)
 }
 
 func TestAnOrdinaryCommentIsNeitherAHeaderNorAForeignMarkNorAGeneratedMark(t *testing.T) {

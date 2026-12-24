@@ -59,11 +59,15 @@ func TestTheReportNamesEveryProblemAndTheCommandThatRepairsIt(t *testing.T) {
 func TestTheReportPassesWhenTheExcludeListNamesTheOnlyFileWithoutAHeader(t *testing.T) {
 	license, err := os.ReadFile("../../LICENSE")
 	require.NoError(t, err)
-	report, err := Run(t.Context(), newRepository(t, string(license)), &Spec{Exclude: []string{"*.lua"}})
+	withHeader, err := os.ReadFile("run.go")
+	require.NoError(t, err)
+	input := newRepository(t, string(license))
+	require.NoError(t, os.WriteFile(filepath.Join(input.RootDir, "run.go"), withHeader, 0o600))
+	report, err := Run(t.Context(), input, &Spec{Exclude: []string{"*.lua"}})
 	require.NoError(t, err)
 
 	assert.Equal(t, "passed", report.Status)
-	assert.Equal(t, forge.TestStats{Total: 1, Passed: 1}, report.TestStats)
+	assert.Equal(t, forge.TestStats{Total: 2, Passed: 2}, report.TestStats)
 	assert.Empty(t, report.ErrorMessage)
 }
 
