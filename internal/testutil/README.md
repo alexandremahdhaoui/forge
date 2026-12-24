@@ -165,17 +165,8 @@ func ExtractTestID(output string) string
 // Verify KIND cluster exists
 func VerifyClusterExists(testID string) error
 
-// Verify artifact store has test environment entry
-func VerifyArtifactStoreHasTestEnv(testID string) error
-
-// Verify artifact store doesn't have test environment entry
-func VerifyArtifactStoreMissingTestEnv(testID string) error
-
 // Force cleanup of test environment
 func ForceCleanupTestEnv(testID string) error
-
-// Force cleanup of all leftover resources
-func ForceCleanupLeftovers() error
 
 // Find forge binary in build/bin/
 func FindForgeBinary() (string, error)

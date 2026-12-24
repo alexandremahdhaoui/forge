@@ -216,7 +216,6 @@ func AllEngines(repoRoot string) []Engine {
 		{Name: "go-lint", BinaryPath: filepath.Join(buildBin, "go-lint"), SupportsMCP: true},
 		{Name: "go-gen-mocks", BinaryPath: filepath.Join(buildBin, "go-gen-mocks"), SupportsMCP: true},
 		{Name: "go-gen-openapi", BinaryPath: filepath.Join(buildBin, "go-gen-openapi"), SupportsMCP: true},
-		{Name: "forge-e2e", BinaryPath: filepath.Join(buildBin, "forge-e2e"), SupportsMCP: true},
 		{Name: "forge-dev", BinaryPath: filepath.Join(buildBin, "forge-dev"), SupportsMCP: true},
 		{Name: "container-build-simple", BinaryPath: filepath.Join(buildBin, "container-build-simple"), SupportsMCP: true},
 		{Name: "go-gen-bpf", BinaryPath: filepath.Join(buildBin, "go-gen-bpf"), SupportsMCP: true},

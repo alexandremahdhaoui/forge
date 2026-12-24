@@ -812,7 +812,9 @@ test:
     runner: "forge://go-test"
 
   - name: e2e
-    runner: "forge://forge-e2e"
+    runner: "forge://go-test"
+    spec:
+      packages: [./test/e2e/...]
 
   - name: lint
     runner: "forge://go-lint"
@@ -887,7 +889,6 @@ Test runner engine URI specifying which test runner to use.
 - `"forge://go-lint-tags"` - Verify all test files have build tags
 - `"forge://generic-test-runner"` - Execute arbitrary commands as tests
 - `"forge://go-lint"` - Golangci-lint runner
-- `"forge://forge-e2e"` - Forge end-to-end test runner
 
 **Example:**
 ```yaml
@@ -1059,7 +1060,9 @@ test:
 
   # E2E tests
   - name: e2e
-    runner: "forge://forge-e2e"
+    runner: "forge://go-test"
+    spec:
+      packages: [./test/e2e/...]
 
   # Linting
   - name: lint

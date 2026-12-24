@@ -29,7 +29,6 @@ tmp/
 .envrc
 /forge
 /go-build
-/forge-e2e
 /build-container
 /container-build
 /go-gen-openapi

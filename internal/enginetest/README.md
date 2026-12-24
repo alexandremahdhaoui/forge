@@ -42,7 +42,6 @@ The package tests these engines:
 | go-lint | ✅ | ✅ |
 | go-gen-mocks | ✅ | ✅ |
 | go-gen-openapi | ✅ | ✅ |
-| forge-e2e | ✅ | ✅ |
 
 ## Test Functions
 

@@ -48,7 +48,7 @@
 //  2. TestRunner Framework (testrunner.go):
 //     - For engines that execute tests and generate reports
 //     - Registers "run" MCP tool
-//     - Used by: go-test, go-lint-tags, generic-test-runner, forge-e2e
+//     - Used by: go-test, go-lint-tags, generic-test-runner
 //
 //  3. TestEnv Subengine Framework (testenvsubengine.go):
 //     - For engines that create and delete test environments

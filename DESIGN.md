@@ -386,7 +386,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 |------|----------|----------|-----------|
 | forge | `cmd/forge` | Orchestration | `build`, `test-all`, `test-create`, `test-run`, `test-get`, `test-list`, `test-delete`, `config-validate` |
 | forge-dev | `cmd/forge-dev` | Orchestration | `build` |
-| forge-e2e | `cmd/forge-e2e` | Orchestration | `run` |
 | go-build | `cmd/go-build` | Build Engine | `build` |
 | container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |

@@ -22,7 +22,6 @@ artifactStorePath: .forge/artifact-store.yaml
 
 # -- engines defines custom engine configurations with aliases
 engines:
-  # Fast stub testenv for e2e testing (no real resources created)
   # The registry: every engine this repo's own stages name, run from this
   # checkout. forge://<name> consults these entries before falling through
   # to forge's own module, so a build here always runs the engine beside
@@ -32,8 +31,6 @@ engines:
     engine: ./cmd/container-build
   - alias: forge-dev
     engine: ./cmd/forge-dev
-  - alias: forge-e2e
-    engine: ./cmd/forge-e2e
   - alias: generic-test-runner
     engine: ./cmd/generic-test-runner
   - alias: go-build
@@ -336,11 +333,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: forge-e2e
-    src: ./cmd/forge-e2e
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: generic-builder
     src: ./cmd/generic-builder
     dest: ./build/bin
@@ -374,9 +366,6 @@ build:
     engine: forge://forge-dev
   - name: gen-container-build-simple
     src: ./cmd/container-build-simple
-    engine: forge://forge-dev
-  - name: gen-forge-e2e
-    src: ./cmd/forge-e2e
     engine: forge://forge-dev
   - name: gen-generic-builder
     src: ./cmd/generic-builder

@@ -543,7 +543,9 @@ test:
 
   # E2E tests
   - name: e2e
-    runner: "forge://forge-e2e"
+    runner: "forge://go-test"
+    spec:
+      packages: [./test/e2e/...]
 
   # Linting as a test stage
   - name: lint

@@ -17,8 +17,6 @@ baseURL: "https://raw.githubusercontent.com/alexandremahdhaoui/forge/refs/heads/
 engines:
   - name: container-build
     path: cmd/container-build
-  - name: forge-e2e
-    path: cmd/forge-e2e
   - name: generic-builder
     path: cmd/generic-builder
   - name: generic-test-runner
