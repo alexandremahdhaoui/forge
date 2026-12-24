@@ -80,6 +80,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := refuseRemovedCommand(verb); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
 	applyCwdOverride()
 
 	// The enclosing workspace's pinned tooling joins PATH before anything
@@ -187,11 +192,6 @@ func main() {
 		}
 	case "config":
 		if err := runConfig(cmdArgs); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
-		}
-	case "ws", "workspace":
-		if err := runWS(cmdArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
@@ -381,8 +381,6 @@ More:
                                   list-env, get-env, create-env, delete-env
   docs <list|get> [name]          Read this project's documentation
   config validate [path]          Check a forge.yaml without running anything
-  ws <verb>                       Remote workspaces: list, create, get, delete,
-                                  suspend, resume
   ui                              The terminal dashboard
   version                         What forge this is
   help                            This message

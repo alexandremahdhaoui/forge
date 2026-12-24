@@ -30,14 +30,12 @@ func TestLoadUserConfig_ValidFile(t *testing.T) {
 	configFile := filepath.Join(tmpDir, "config.yaml")
 
 	content := `tools:
-  ws: /usr/local/bin/forge-ws
   ui: /usr/local/bin/forge-ui
 `
 	require.NoError(t, os.WriteFile(configFile, []byte(content), 0o644))
 
 	cfg, err := loadUserConfigFromPath(configFile)
 	require.NoError(t, err)
-	assert.Equal(t, "/usr/local/bin/forge-ws", cfg.Tools.WS)
 	assert.Equal(t, "/usr/local/bin/forge-ui", cfg.Tools.UI)
 }
 

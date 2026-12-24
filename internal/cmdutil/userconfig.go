@@ -31,7 +31,6 @@ type UserConfig struct {
 
 // ToolsConfig holds user-specified tool binary overrides.
 type ToolsConfig struct {
-	WS string `json:"ws,omitempty"`
 	UI string `json:"ui,omitempty"`
 }
 
