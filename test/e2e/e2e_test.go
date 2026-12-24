@@ -24,7 +24,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 	"github.com/alexandremahdhaoui/forge/test/e2e/testrunner"
 )
 

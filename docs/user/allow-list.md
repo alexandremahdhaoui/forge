@@ -30,6 +30,19 @@ Every repository around the current directory must be allowed too. A git submodu
 
 In a denied repository forge builds, tests and runs nothing. Forge does not run its `.envrc` and does not use its `.forge/bin`. The commands `version`, `help`, `list`, `docs`, `test list` and `test get` still work. `forge config validate` checks the structure of `forge.yaml` and starts no engine.
 
+## Tests
+
+A test that starts forge in a temporary directory writes its own allow list with the Go package `github.com/alexandremahdhaoui/forge/pkg/allowlisttest`.
+
+```go
+func TestForgeBuildsTheProject(t *testing.T) {
+	project := t.TempDir()
+	allowlisttest.Allow(t, project)
+}
+```
+
+`Allow` serves one test. `RunWithAllowedFixtures` serves a whole package from its `TestMain`. A test in another language writes `forge/config.yaml` into a temporary directory and starts forge with `XDG_CONFIG_HOME` set to this directory. No variable and no flag switches the allow list off.
+
 ## Special cases
 
 | Case | What forge does |

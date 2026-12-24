@@ -31,7 +31,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 )
 
 var (

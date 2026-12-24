@@ -26,7 +26,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 )
 
 // TestExternalProject_BinaryPathResolution is an end-to-end test that reproduces

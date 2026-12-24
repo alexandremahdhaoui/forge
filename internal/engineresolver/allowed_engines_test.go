@@ -21,7 +21,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 	"github.com/stretchr/testify/require"
 )
 

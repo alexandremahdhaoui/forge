@@ -27,7 +27,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -23,7 +23,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 )
 
 // TestIntegration_BuildViaForge tests go-gen-openapi via forge build command.

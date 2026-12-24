@@ -20,7 +20,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 )
 
 func TestMain(m *testing.M) {
