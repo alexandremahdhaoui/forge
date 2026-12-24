@@ -127,14 +127,6 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		}
 	}
 
-	// Step 3: Read and validate spec.openapi.yaml using kin-openapi.
-	//
-	// A spec file that does not exist yet is a warning, not an error: shared
-	// specs are materialized by the build's own resolution step, so on a
-	// fresh clone `forge config validate` runs before the file can exist.
-	// The configuration is still fully validated; only the spec's content
-	// waits for the build. A file that exists and fails to parse remains an
-	// error - that is a broken spec, not an unresolved one.
 	if !config.declaresOpenAPI() {
 		return validateCellWithNoOpenAPI(config, configPath, warnings)
 	}
@@ -166,7 +158,6 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		}
 	}
 
-	// Generate types using new adapter
 	types, err := GenerateForgeTypes(spec, config.Generate.PackageName)
 	if err != nil {
 		errors = append(errors, mcptypes.ValidationError{

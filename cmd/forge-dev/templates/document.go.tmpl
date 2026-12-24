@@ -1,0 +1,7 @@
+{{define "document"}}
+const openAPIDocument = {{.Document}}
+
+func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
+	return engineframework.ValidateSpec(openAPIDocument, spec)
+}
+{{end}}

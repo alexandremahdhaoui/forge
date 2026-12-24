@@ -17,11 +17,26 @@
 package main
 
 import (
+	"go/constant"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"strings"
 	"testing"
 )
+
+func TestTextLiteralKeepsEveryCharacterOfADocument(t *testing.T) {
+	for _, text := range []string{"a: `b`\n", "a: \"\\n\"\r\nb: é\n", ""} {
+		expression, err := parser.ParseExpr(textLiteral(text))
+		if err != nil {
+			t.Fatalf("parsing the literal of %q: %v", text, err)
+		}
+
+		if value, err := types.Eval(token.NewFileSet(), nil, token.NoPos, textLiteral(text)); err != nil || constant.StringVal(value.Value) != text {
+			t.Errorf("the literal of %q reads as %v in %T: %v", text, value.Value, expression, err)
+		}
+	}
+}
 
 func TestGenerateMCPFile_Builder(t *testing.T) {
 	config := &Config{
@@ -33,7 +48,7 @@ func TestGenerateMCPFile_Builder(t *testing.T) {
 		},
 	}
 
-	got, err := GenerateMCPFile(config, "sha256:builder123", nil)
+	got, err := GenerateMCPFile(config, "sha256:builder123", nil, "openapi: 3.0.3\n")
 	if err != nil {
 		t.Fatalf("GenerateMCPFile() error = %v", err)
 	}
@@ -80,7 +95,7 @@ func TestGenerateMCPFile_TestRunner(t *testing.T) {
 		},
 	}
 
-	got, err := GenerateMCPFile(config, "sha256:runner456", nil)
+	got, err := GenerateMCPFile(config, "sha256:runner456", nil, "openapi: 3.0.3\n")
 	if err != nil {
 		t.Fatalf("GenerateMCPFile() error = %v", err)
 	}
@@ -125,7 +140,7 @@ func TestGenerateMCPFile_TestEnvSubengine(t *testing.T) {
 		},
 	}
 
-	got, err := GenerateMCPFile(config, "sha256:testenv789", nil)
+	got, err := GenerateMCPFile(config, "sha256:testenv789", nil, "openapi: 3.0.3\n")
 	if err != nil {
 		t.Fatalf("GenerateMCPFile() error = %v", err)
 	}
@@ -175,7 +190,7 @@ func TestGenerateMCPFile_DependencyDetector(t *testing.T) {
 		},
 	}
 
-	got, err := GenerateMCPFile(config, "sha256:depdetector123", nil)
+	got, err := GenerateMCPFile(config, "sha256:depdetector123", nil, "openapi: 3.0.3\n")
 	if err != nil {
 		t.Fatalf("GenerateMCPFile() error = %v", err)
 	}
@@ -225,7 +240,7 @@ func TestGenerateMCPFile_InvalidType(t *testing.T) {
 		},
 	}
 
-	_, err := GenerateMCPFile(config, "sha256:invalid", nil)
+	_, err := GenerateMCPFile(config, "sha256:invalid", nil, "")
 	if err == nil {
 		t.Error("GenerateMCPFile() expected error for invalid engine type")
 	}
@@ -275,7 +290,7 @@ func TestABuilderCarriesItsIncrementalDeclaration(t *testing.T) {
 		Generate:     GenerateConfig{PackageName: "main"},
 	}
 
-	got, err := GenerateMCPFile(config, "sha256:incremental", nil)
+	got, err := GenerateMCPFile(config, "sha256:incremental", nil, "openapi: 3.0.3\n")
 	if err != nil {
 		t.Fatalf("GenerateMCPFile() error = %v", err)
 	}
@@ -294,7 +309,7 @@ func TestABuilderCarriesItsFrozenDeclaration(t *testing.T) {
 		Generate:     GenerateConfig{PackageName: "main"},
 	}
 
-	got, err := GenerateMCPFile(config, "sha256:frozen", nil)
+	got, err := GenerateMCPFile(config, "sha256:frozen", nil, "openapi: 3.0.3\n")
 	if err != nil {
 		t.Fatalf("GenerateMCPFile() error = %v", err)
 	}

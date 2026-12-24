@@ -38,6 +38,7 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           description: Identifier for this release inside the test environment
         releaseName:
           type: string
@@ -142,6 +143,7 @@ components:
           enum: [ConfigMap, Secret]
         name:
           type: string
+          minLength: 1
           description: Name of the resource in the namespace of the release
         valuesKey:
           type: string

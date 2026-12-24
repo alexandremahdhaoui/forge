@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
@@ -28,8 +29,7 @@ func SetupMCPServerBase(name string, version string) (*mcpserver.Server, error) 
 
 	return server, nil
 }
-
-// handleConfigValidate handles the config-validate MCP tool.
+{{template "document" .}}
 func handleConfigValidate(
 	_ context.Context,
 	_ *mcp.CallToolRequest,

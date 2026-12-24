@@ -11,7 +11,6 @@ forge-dev generates (DELETE from legacy):     You write (KEEP/CREATE):
 ├── zz_generated.main.go    (entry point)     ├── forge-dev.yaml      (metadata)
 ├── zz_generated.mcp.go     (MCP server)      ├── spec.openapi.yaml   (config schema)
 ├── zz_generated.spec.go    (Spec parsing)    └── <logic>.go          (business logic)
-├── zz_generated.validate.go (validation)
 └── zz_generated.docs.go    (docs embedding)
 ```
 
@@ -248,7 +247,7 @@ Delete these files - forge-dev will regenerate them:
 - `main.go` → replaced by `zz_generated.main.go`
 - Any `spec.go` or `types.go` with Spec definition → replaced by `zz_generated.spec.go`
 - Any `mcp.go`, `server.go`, or `handler.go` → replaced by `zz_generated.mcp.go`
-- Any `validate.go` → replaced by `zz_generated.validate.go`
+- Any `validate.go` → replaced by `ValidateMap()` in `zz_generated.mcp.go`
 
 **Keep** your business logic files (build.go, run.go, create.go, etc.) and any helper files they depend on.
 

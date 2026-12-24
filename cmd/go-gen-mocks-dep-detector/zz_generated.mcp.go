@@ -22,6 +22,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
@@ -43,7 +44,37 @@ func SetupMCPServerBase(name string, version string) (*mcpserver.Server, error) 
 	return server, nil
 }
 
-// handleConfigValidate handles the config-validate MCP tool.
+const openAPIDocument = `# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: go-gen-mocks-dep-detector Spec Schema
+  version: 0.15.0
+  description: Configuration schema for go-gen-mocks-dep-detector
+
+components:
+  schemas:
+    Spec:
+      type: object
+      description: Configuration for go-gen-mocks-dep-detector
+`
+
+func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
+	return engineframework.ValidateSpec(openAPIDocument, spec)
+}
+
 func handleConfigValidate(
 	_ context.Context,
 	_ *mcp.CallToolRequest,

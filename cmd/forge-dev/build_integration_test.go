@@ -30,7 +30,24 @@ import (
 // createTestGoMod creates a go.mod file in the specified directory.
 func createTestGoMod(t *testing.T, dir, modulePath string) {
 	t.Helper()
-	content := "module " + modulePath + "\n\ngo 1.21\n"
+
+	forgeRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatalf("finding the root of forge: %v", err)
+	}
+
+	sums, err := os.ReadFile(filepath.Join(forgeRoot, "go.sum"))
+	if err != nil {
+		t.Fatalf("reading go.sum of forge: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "go.sum"), sums, 0o644); err != nil {
+		t.Fatalf("writing go.sum: %v", err)
+	}
+
+	content := "module " + modulePath + "\n\ngo 1.21\n\n" +
+		"require github.com/alexandremahdhaoui/forge v0.0.0\n\n" +
+		"replace github.com/alexandremahdhaoui/forge => " + forgeRoot + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(content), 0o644); err != nil {
 		t.Fatalf("writing go.mod: %v", err)
 	}
@@ -155,18 +172,6 @@ func TestGenerateWithSpecTypes(t *testing.T) {
 			t.Error("spec.go does not contain generated header")
 		}
 
-		// Verify validate.go is in srcDir with import for spec types
-		validateFilePath := filepath.Join(engineDir, GeneratedValidateFile)
-		validateContent, err := os.ReadFile(validateFilePath)
-		if err != nil {
-			t.Fatalf("reading generated validate file: %v", err)
-		}
-
-		// Check validate.go imports the spec types package
-		if !strings.Contains(string(validateContent), `v1 "github.com/test/project/pkg/api/v1"`) {
-			t.Errorf("validate.go should import spec types package, got:\n%s", string(validateContent))
-		}
-
 		// Verify mcp.go is in srcDir with import for spec types
 		mcpFilePath := filepath.Join(engineDir, GeneratedMCPFile)
 		mcpContent, err := os.ReadFile(mcpFilePath)
@@ -193,10 +198,9 @@ func TestGenerateWithSpecTypes(t *testing.T) {
 
 		// Verify all files have checksum header
 		for name, content := range map[string][]byte{
-			"spec.go":     specContent,
-			"validate.go": validateContent,
-			"mcp.go":      mcpContent,
-			"main.go":     mainContent,
+			"spec.go": specContent,
+			"mcp.go":  mcpContent,
+			"main.go": mainContent,
 		} {
 			if !strings.Contains(string(content), artifact.Version) {
 				t.Errorf("%s does not contain checksum header", name)
@@ -228,7 +232,7 @@ func TestGenerateWithSpecTypes(t *testing.T) {
 		}
 
 		// Verify all files are in srcDir (not in external path)
-		for _, fileName := range []string{GeneratedSpecFile, GeneratedValidateFile, GeneratedMCPFile, GeneratedMainFile} {
+		for _, fileName := range []string{GeneratedSpecFile, GeneratedMCPFile, GeneratedMainFile} {
 			path := filepath.Join(engineDir, fileName)
 			if _, err := os.Stat(path); os.IsNotExist(err) {
 				t.Errorf("generated file %s does not exist in srcDir", fileName)
@@ -246,16 +250,13 @@ func TestGenerateWithSpecTypes(t *testing.T) {
 			t.Errorf("spec.go should have 'package main' in backward compatible mode, got:\n%s", string(specContent))
 		}
 
-		// Verify validate.go does NOT import external spec types
-		validateFilePath := filepath.Join(engineDir, GeneratedValidateFile)
-		validateContent, err := os.ReadFile(validateFilePath)
+		mcpContent, err := os.ReadFile(filepath.Join(engineDir, GeneratedMCPFile))
 		if err != nil {
-			t.Fatalf("reading generated validate file: %v", err)
+			t.Fatalf("reading generated mcp file: %v", err)
 		}
 
-		// Should not have an import for v1 package
-		if strings.Contains(string(validateContent), `v1 "github.com/test/project/`) {
-			t.Errorf("validate.go should not import external spec types in backward compatible mode")
+		if strings.Contains(string(mcpContent), `v1 "github.com/test/project/`) {
+			t.Errorf("mcp.go should not import external spec types in backward compatible mode")
 		}
 
 		// Verify artifact
@@ -304,15 +305,13 @@ func TestGenerateWithSpecTypes(t *testing.T) {
 			t.Errorf("spec.go should have 'package alpha', got:\n%s", string(specContent))
 		}
 
-		// Verify validate.go imports the nested package correctly
-		validateFilePath := filepath.Join(engineDir, GeneratedValidateFile)
-		validateContent, err := os.ReadFile(validateFilePath)
+		mcpContent, err := os.ReadFile(filepath.Join(engineDir, GeneratedMCPFile))
 		if err != nil {
-			t.Fatalf("reading generated validate file: %v", err)
+			t.Fatalf("reading generated mcp file: %v", err)
 		}
 
-		if !strings.Contains(string(validateContent), `alpha "github.com/test/project/pkg/api/v1/alpha"`) {
-			t.Errorf("validate.go should import nested spec types package, got:\n%s", string(validateContent))
+		if !strings.Contains(string(mcpContent), `alpha "github.com/test/project/pkg/api/v1/alpha"`) {
+			t.Errorf("mcp.go should import nested spec types package, got:\n%s", string(mcpContent))
 		}
 
 		// Verify artifact
@@ -419,16 +418,14 @@ func TestGenerateWithSpecTypes(t *testing.T) {
 			t.Fatalf("generate() error: %v", err)
 		}
 
-		// Verify validate.go imports with full module path
-		validateFilePath := filepath.Join(engineDir, GeneratedValidateFile)
-		validateContent, err := os.ReadFile(validateFilePath)
+		mcpContent, err := os.ReadFile(filepath.Join(engineDir, GeneratedMCPFile))
 		if err != nil {
-			t.Fatalf("reading generated validate file: %v", err)
+			t.Fatalf("reading generated mcp file: %v", err)
 		}
 
 		expectedImport := `v1 "github.com/org/project/submodule/pkg/api/v1"`
-		if !strings.Contains(string(validateContent), expectedImport) {
-			t.Errorf("validate.go should import with full module path %q, got:\n%s", expectedImport, string(validateContent))
+		if !strings.Contains(string(mcpContent), expectedImport) {
+			t.Errorf("mcp.go should import with full module path %q, got:\n%s", expectedImport, string(mcpContent))
 		}
 
 		// Verify artifact
@@ -599,16 +596,13 @@ components:
 		t.Errorf("spec.go should have 'package v1', got:\n%s", string(specContent2))
 	}
 
-	// Verify validate.go references types correctly
-	validateFilePath := filepath.Join(engineDir, GeneratedValidateFile)
-	validateContent, err := os.ReadFile(validateFilePath)
+	mcpContent, err := os.ReadFile(filepath.Join(engineDir, GeneratedMCPFile))
 	if err != nil {
-		t.Fatalf("reading generated validate file: %v", err)
+		t.Fatalf("reading generated mcp file: %v", err)
 	}
 
-	// Check that validate.go has qualified type references
-	if !strings.Contains(string(validateContent), "*v1.Spec") {
-		t.Errorf("validate.go should reference *v1.Spec, got:\n%s", string(validateContent))
+	if !strings.Contains(string(mcpContent), "*v1.Spec") {
+		t.Errorf("mcp.go should reference *v1.Spec, got:\n%s", string(mcpContent))
 	}
 
 	// Verify artifact

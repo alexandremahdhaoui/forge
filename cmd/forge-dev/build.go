@@ -29,14 +29,12 @@ import (
 
 // Generated file names for forge-dev output.
 const (
-	GeneratedSpecFile     = "zz_generated.spec.go"
-	GeneratedValidateFile = "zz_generated.validate.go"
-	GeneratedMCPFile      = "zz_generated.mcp.go"
-	GeneratedMainFile     = "zz_generated.main.go"
-	GeneratedDocsFile     = "zz_generated.docs.go"
-	// GeneratedConfigSpecFile is the schema a cell's main generator writes
-	// for the config generator that runs after it.
+	GeneratedSpecFile       = "zz_generated.spec.go"
+	GeneratedMCPFile        = "zz_generated.mcp.go"
+	GeneratedMainFile       = "zz_generated.main.go"
+	GeneratedDocsFile       = "zz_generated.docs.go"
 	GeneratedConfigSpecFile = "zz_generated_config_spec.yaml"
+	replacedValidateFile    = "zz_generated.validate.go"
 )
 
 // configGeneratorSpecText prefers the schema the cell's main generator
@@ -373,21 +371,17 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 	generatedFiles = append(generatedFiles, GeneratedSpecFile)
 	log.Printf("forge-dev: generated %s", specFilePath)
 
-	// Generate zz_generated.validate.go
-	validateFilePath := filepath.Join(srcDir, GeneratedValidateFile)
-	validateContent, err := GenerateValidateFileFromTypes(types, config, checksum, specTypesCtx)
-	if err != nil {
-		return nil, fmt.Errorf("generating validate file: %w", err)
+	if err := os.Remove(filepath.Join(srcDir, replacedValidateFile)); err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("removing %s, which the OpenAPI document of the engine replaces: %w", replacedValidateFile, err)
 	}
-	if err := os.WriteFile(validateFilePath, validateContent, 0o644); err != nil {
-		return nil, fmt.Errorf("writing validate file: %w", err)
-	}
-	generatedFiles = append(generatedFiles, GeneratedValidateFile)
-	log.Printf("forge-dev: generated %s", validateFilePath)
 
-	// Generate zz_generated.mcp.go
+	openAPIDocument, err := config.openAPISpecText(srcDir)
+	if err != nil {
+		return nil, err
+	}
+
 	mcpFilePath := filepath.Join(srcDir, GeneratedMCPFile)
-	mcpContent, err := GenerateMCPFile(config, checksum, specTypesCtx)
+	mcpContent, err := GenerateMCPFile(config, checksum, specTypesCtx, openAPIDocument)
 	if err != nil {
 		return nil, fmt.Errorf("generating mcp file: %w", err)
 	}

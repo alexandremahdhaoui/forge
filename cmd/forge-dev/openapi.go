@@ -358,42 +358,11 @@ func topologicalSortSCCs(sccs [][]string, deps map[string][]string) []string {
 	return result
 }
 
-// NamedSchema represents a named schema from components.schemas.
-// It extends the concept of SpecSchema with composition and union type support.
 type NamedSchema struct {
-	// Name is the schema name (e.g., "VMResource").
-	Name string
-	// Type is the schema type (typically "object").
-	Type string
-	// Properties contains all property definitions.
+	Name       string
+	Type       string
 	Properties []PropertySchema
-	// Required lists the names of required properties.
-	Required []string
-	// AllOf contains schema references for composition (Phase 2).
-	AllOf []SchemaRef
-	// OneOf contains schema references for union types (Phase 3).
-	OneOf []SchemaRef
-	// AnyOf contains schema references for flexible unions (Phase 3).
-	AnyOf []SchemaRef
-	// Discriminator specifies the discriminator for oneOf unions (Phase 3).
-	Discriminator *Discriminator
-}
-
-// SchemaRef represents a reference to another schema.
-// It can be either a $ref string or an inline schema definition.
-type SchemaRef struct {
-	// Ref is the reference path (e.g., "#/components/schemas/VMResource").
-	Ref string
-	// Inline is the inline schema definition (used for allOf inline objects).
-	Inline *NamedSchema
-}
-
-// Discriminator specifies how to determine which variant of a oneOf union is used.
-type Discriminator struct {
-	// PropertyName is the field used for discrimination.
-	PropertyName string
-	// Mapping maps discriminator values to schema names.
-	Mapping map[string]string
+	Required   []string
 }
 
 // PropertySchema represents a single property in the Spec schema.

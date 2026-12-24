@@ -69,28 +69,62 @@ func SetupMCPServer(name string, version string, buildFn BuildFunc) (*mcpserver.
 	return server, nil
 }
 
-// wrapBuildFunc wraps a typed BuildFunc into an engineframework.BuilderFunc.
-// It handles parsing and validation of the Spec from the input.
 func wrapBuildFunc(fn BuildFunc) engineframework.BuilderFunc {
 	return func(ctx context.Context, input mcptypes.BuildInput) ([]forge.Artifact, error) {
-		// Parse Spec from input
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, fmt.Errorf("validation failed: %w", err)
+		}
+
 		spec, err := FromMap(input.Spec)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse spec: %w", err)
 		}
 
-		// Validate Spec
-		output := Validate(spec)
-		if !output.Valid {
-			if len(output.Errors) > 0 {
-				return nil, fmt.Errorf("validation failed: %s", output.Errors[0].Message)
-			}
-			return nil, fmt.Errorf("validation failed")
-		}
-
-		// Call the typed build function
 		return fn(ctx, input, spec)
 	}
+}
+
+const openAPIDocument = `# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: go-build Spec Schema
+  version: 0.15.0
+  description: >
+    Schema for the go-build engine spec.
+    The go-build engine builds Go binaries with git versioning.
+components:
+  schemas:
+    Spec:
+      type: object
+      description: Configuration for go-build engine
+      properties:
+        args:
+          type: array
+          items:
+            type: string
+          description: Additional arguments to pass to go build (optional)
+        env:
+          type: object
+          additionalProperties:
+            type: string
+          description: Environment variables to set for the build (optional)
+`
+
+func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
+	return engineframework.ValidateSpec(openAPIDocument, spec)
 }
 
 // handleConfigValidate handles the config-validate MCP tool. Beside the

@@ -27,6 +27,7 @@ components:
       properties:
         command:
           type: string
+          minLength: 1
           description: Command to execute (required)
         args:
           type: array

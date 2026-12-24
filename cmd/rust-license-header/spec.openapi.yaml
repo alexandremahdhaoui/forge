@@ -31,6 +31,7 @@ components:
           description: Root directory to scan for *.rs files (defaults to src or current directory)
         holder:
           type: string
+          minLength: 1
           description: Copyright holder name to insert into new headers
         excludeDirs:
           type: array

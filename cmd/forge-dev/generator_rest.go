@@ -18,10 +18,9 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
-	"sort"
 	"strings"
 
-	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
 // GeneratedRESTFile is the rest-api kind's one generated file: the typed
@@ -52,44 +51,29 @@ type RESTTemplateData struct {
 	Operations   []RESTOperation
 }
 
-// restOperations derives the operation list from the spec's paths, sorted
-// by path then method so generation is deterministic. An operation with no
-// operationId is an error: the id names the handler, so an anonymous
-// operation has nothing to dispatch to.
-func restOperations(spec *openapi3.T) ([]RESTOperation, error) {
-	if spec.Paths == nil || spec.Paths.Len() == 0 {
+func restOperations(document *documenttypes.Document) ([]RESTOperation, error) {
+	if len(document.Operations) == 0 {
 		return nil, fmt.Errorf("reading the OpenAPI paths: a rest-api engine's layout is its paths, and there are none")
 	}
 
 	ops := []RESTOperation{}
 
-	for path, item := range spec.Paths.Map() {
-		for method, op := range item.Operations() {
-			if op.OperationID == "" {
-				return nil, fmt.Errorf("reading %s %s: operationId is required, it names the handler", method, path)
-			}
-
-			ops = append(ops, RESTOperation{
-				Method: strings.ToUpper(method),
-				Path:   path,
-				GoName: toTitle(toCamelCase(op.OperationID)),
-			})
+	for _, operation := range document.Operations {
+		if operation.ID == "" {
+			return nil, fmt.Errorf("reading %s %s: operationId is required, it names the handler", operation.Method, operation.Path)
 		}
+
+		ops = append(ops, RESTOperation{
+			Method: operation.Method,
+			Path:   operation.Path,
+			GoName: toTitle(toCamelCase(operation.ID)),
+		})
 	}
-
-	sort.Slice(ops, func(i, j int) bool {
-		if ops[i].Path != ops[j].Path {
-			return ops[i].Path < ops[j].Path
-		}
-
-		return ops[i].Method < ops[j].Method
-	})
 
 	return ops, nil
 }
 
-// GenerateRESTFile renders the rest-api kind's server skeleton.
-func GenerateRESTFile(config *Config, spec *openapi3.T, checksum string) ([]byte, error) {
+func GenerateRESTFile(config *Config, spec *documenttypes.Document, checksum string) ([]byte, error) {
 	operations, err := restOperations(spec)
 	if err != nil {
 		return nil, err

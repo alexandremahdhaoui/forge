@@ -103,8 +103,7 @@ build:
 | File | Contents |
 |------|----------|
 | `zz_generated.spec.go` | Typed Spec struct with JSON tags |
-| `zz_generated.validate.go` | Validation functions |
-| `zz_generated.mcp.go` | MCP server setup boilerplate |
+| `zz_generated.mcp.go` | MCP server setup boilerplate, the text of `spec.openapi.yaml`, and `ValidateMap()` |
 
 ## How do I use the generated code?
 
@@ -136,7 +135,7 @@ func myBuildFunc(ctx context.Context, input mcptypes.BuildInput, spec *Spec) (*f
 | `object` with `additionalProperties` | `map[string]T` |
 | `string` with `enum` | `string` (with validation) |
 
-**Limitations:** Arrays of objects, `$ref`, `oneOf`, `anyOf`, `allOf` are not supported.
+**Limits:** A list or a map can hold a named schema through `$ref`. A schema with `oneOf` becomes a Go type that nobody can read from `forge.yaml`, and forge-dev refuses every word that the reader in `pkg/documentcontroller` does not check, for example `anyOf` and `not`.
 
 ## How does incremental generation work?
 

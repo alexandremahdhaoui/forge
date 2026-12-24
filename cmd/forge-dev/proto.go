@@ -19,8 +19,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
-	"github.com/getkin/kin-openapi/openapi3"
 )
 
 type ProtoConfig struct {
@@ -104,7 +104,7 @@ func warnMissingProto(config *Config, configPath string, warnings []mcptypes.Val
 	})
 }
 
-func loadCellTypes(config *Config, srcDir string) (*openapi3.T, []ForgeTypeDefinition, error) {
+func loadCellTypes(config *Config, srcDir string) (*documenttypes.Document, []ForgeTypeDefinition, error) {
 	if !config.declaresOpenAPI() {
 		return nil, nil, nil
 	}

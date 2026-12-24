@@ -75,8 +75,8 @@ func TestConfigValidate_InvalidArgsType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected []string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no array")
 }
 
 func TestConfigValidate_InvalidEnvType(t *testing.T) {
@@ -89,8 +89,8 @@ func TestConfigValidate_InvalidEnvType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected map[string]string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no object")
 }
 
 func TestConfigValidate_InvalidArgsElement(t *testing.T) {
@@ -103,8 +103,8 @@ func TestConfigValidate_InvalidArgsElement(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidEnvValue(t *testing.T) {
@@ -120,8 +120,8 @@ func TestConfigValidate_InvalidEnvValue(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_ValidArgsOnly(t *testing.T) {

@@ -128,15 +128,14 @@ components:
 | `object` + `additionalProperties: {type: string}` | `map[string]string` | env vars |
 | `string` + `enum: [a, b, c]` | `string` (validated) | log levels |
 
-**Limitations:** No `$ref`, `oneOf`, `anyOf`, `allOf`, or arrays of objects.
+**Limits:** A list or a map can hold a named schema through `$ref`. A schema with `oneOf` becomes a Go type that nobody can read from `forge.yaml`, and forge-dev refuses every word that the reader in `pkg/documentcontroller` does not check, for example `anyOf` and `not`.
 
 ## What files does forge-dev generate?
 
 | File | Description |
 |------|-------------|
 | `zz_generated.spec.go` | `Spec` struct with `FromMap()` and `ToMap()` |
-| `zz_generated.validate.go` | `Validate()` and `ValidateMap()` functions |
-| `zz_generated.mcp.go` | `SetupMCPServer()` with typed function wrappers |
+| `zz_generated.mcp.go` | `SetupMCPServer()` with typed function wrappers, the text of `spec.openapi.yaml`, and `ValidateMap()`, which checks a spec against this text |
 | `zz_generated.main.go` | `main()` with CLI bootstrap |
 | `zz_generated.docs.go` | Documentation embedding |
 | `docs/schema.md` | Generated schema documentation |

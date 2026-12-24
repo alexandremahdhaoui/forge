@@ -90,9 +90,8 @@ func TestValidateMap_InvalidPackagesType(t *testing.T) {
 	if len(output.Errors) != 1 {
 		t.Fatalf("ValidateMap() errors count = %d, want 1", len(output.Errors))
 	}
-	// Error comes from FromMap parsing
-	if output.Errors[0].Field != "spec" {
-		t.Errorf("ValidateMap() error field = %q, want %q", output.Errors[0].Field, "spec")
+	if output.Errors[0].Field != "spec.packages" {
+		t.Errorf("ValidateMap() error field = %q, want %q", output.Errors[0].Field, "spec.packages")
 	}
 }
 

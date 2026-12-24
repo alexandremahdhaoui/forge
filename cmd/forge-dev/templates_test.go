@@ -36,7 +36,7 @@ func TestTemplatesFS_NotEmpty(t *testing.T) {
 	// Check for expected template files
 	expectedTemplates := []string{
 		"spec.go.tmpl",
-		"validate.go.tmpl",
+		"document.go.tmpl",
 		"mcp_builder.go.tmpl",
 		"mcp_testrunner.go.tmpl",
 		"mcp_testenv.go.tmpl",
@@ -66,8 +66,8 @@ func TestTemplatesFS_ReadContent(t *testing.T) {
 			contains: []string{"type Spec struct", "func FromMap(", "func (s *Spec) ToMap()"},
 		},
 		{
-			name:     "validate.go.tmpl",
-			contains: []string{"func Validate(", "func ValidateMap(", "ConfigValidateOutput"},
+			name:     "document.go.tmpl",
+			contains: []string{"const openAPIDocument", "func ValidateMap(", "ConfigValidateOutput"},
 		},
 		{
 			name:     "mcp_builder.go.tmpl",
@@ -111,7 +111,7 @@ func TestTemplatesFS_ReadContent(t *testing.T) {
 func TestParseTemplate(t *testing.T) {
 	templates := []string{
 		"spec.go.tmpl",
-		"validate.go.tmpl",
+		"document.go.tmpl",
 		"mcp_builder.go.tmpl",
 		"mcp_testrunner.go.tmpl",
 		"mcp_testenv.go.tmpl",
@@ -975,44 +975,6 @@ func TestDiscField(t *testing.T) {
 			got := discField(tt.td)
 			if got != tt.want {
 				t.Errorf("discField() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestDiscMapping(t *testing.T) {
-	tests := []struct {
-		name string
-		td   ForgeTypeDefinition
-		want map[string]string
-	}{
-		{
-			name: "has discriminator mapping",
-			td: ForgeTypeDefinition{
-				IsUnion:              true,
-				DiscriminatorField:   "kind",
-				DiscriminatorMapping: map[string]string{"a": "TypeA", "b": "TypeB"},
-			},
-			want: map[string]string{"a": "TypeA", "b": "TypeB"},
-		},
-		{
-			name: "no discriminator mapping",
-			td:   ForgeTypeDefinition{IsUnion: true},
-			want: nil,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := discMapping(tt.td)
-			if len(got) != len(tt.want) {
-				t.Errorf("discMapping() len = %d, want %d", len(got), len(tt.want))
-				return
-			}
-			for k, v := range got {
-				if tt.want[k] != v {
-					t.Errorf("discMapping()[%q] = %q, want %q", k, v, tt.want[k])
-				}
 			}
 		})
 	}

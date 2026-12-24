@@ -47,30 +47,21 @@ func SetupMCPServer(name string, version string, runFn TestRunnerFunc) (*mcpserv
 	return server, nil
 }
 
-// wrapTestRunnerFunc wraps a typed TestRunnerFunc into an engineframework.TestRunnerFunc.
-// It handles parsing and validation of the Spec from the input.
 func wrapTestRunnerFunc(fn TestRunnerFunc) engineframework.TestRunnerFunc {
 	return func(ctx context.Context, input mcptypes.RunInput) (*forge.TestReport, error) {
-		// Parse Spec from input
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, fmt.Errorf("validation failed: %w", err)
+		}
+
 		spec, err := {{if .SpecTypesContext}}{{.SpecTypesContext.Prefix}}{{end}}FromMap(input.Spec)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse spec: %w", err)
 		}
 
-		// Validate Spec
-		output := Validate(spec)
-		if !output.Valid {
-			if len(output.Errors) > 0 {
-				return nil, fmt.Errorf("validation failed: %s", output.Errors[0].Message)
-			}
-			return nil, fmt.Errorf("validation failed")
-		}
-
-		// Call the typed test runner function
 		return fn(ctx, input, spec)
 	}
 }
-
+{{template "document" .}}
 // handleConfigValidate handles the config-validate MCP tool.
 func handleConfigValidate(
 	_ context.Context,

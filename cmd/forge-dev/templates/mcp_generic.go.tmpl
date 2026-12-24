@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
@@ -69,17 +70,13 @@ func wrap{{.GoName}}(fn {{.FuncType}}) func(
 		input {{.InputType}},
 	) (*mcp.CallToolResult, any, error) {
 {{- if .UseSpec}}
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, nil, fmt.Errorf("invalid spec for {{.Name}}: %w", err)
+		}
+
 		spec, err := {{if $.SpecTypesContext}}{{$.SpecTypesContext.Prefix}}{{end}}FromMap(input.Spec)
 		if err != nil {
 			return nil, nil, fmt.Errorf("parsing spec for {{.Name}}: %w", err)
-		}
-
-		if validation := Validate(spec); !validation.Valid {
-			if len(validation.Errors) > 0 {
-				return nil, nil, fmt.Errorf("invalid spec for {{.Name}}: %s", validation.Errors[0].Message)
-			}
-
-			return nil, nil, fmt.Errorf("invalid spec for {{.Name}}")
 		}
 {{end}}
 {{- if .OutputType}}
@@ -100,7 +97,7 @@ func wrap{{.GoName}}(fn {{.FuncType}}) func(
 	}
 }
 {{end}}
-// handleConfigValidate handles the config-validate MCP tool.
+{{template "document" .}}
 func handleConfigValidate(
 	_ context.Context,
 	_ *mcp.CallToolRequest,

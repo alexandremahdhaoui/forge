@@ -57,7 +57,6 @@ var templateFuncs = template.FuncMap{
 	// Template functions for ForgeTypeDefinition
 	"isUnion":        isUnion,
 	"discField":      discField,
-	"discMapping":    discMapping,
 	"isTypeEnum":     isTypeEnum,
 	"isTypeMap":      isTypeMap,
 	"forgeIsEnumRef": forgeIsEnumRef,
@@ -152,9 +151,8 @@ func isSimpleType(goType string) bool {
 	}
 }
 
-// parseTemplate parses a template from the embedded filesystem.
 func parseTemplate(name string) (*template.Template, error) {
-	return template.New(name).Funcs(templateFuncs).ParseFS(templatesFS, "templates/"+name)
+	return template.New(name).Funcs(templateFuncs).ParseFS(templatesFS, "templates/"+name, "templates/document.go.tmpl")
 }
 
 // isRef returns true if the property is a $ref to another schema.
@@ -276,11 +274,6 @@ func isUnion(t ForgeTypeDefinition) bool {
 // discField returns the discriminator field name for union types.
 func discField(t ForgeTypeDefinition) string {
 	return t.DiscriminatorField
-}
-
-// discMapping returns the discriminator value to type mapping.
-func discMapping(t ForgeTypeDefinition) map[string]string {
-	return t.DiscriminatorMapping
 }
 
 // forgeIsEnumRef reports a property that references a named enum. An enum is a

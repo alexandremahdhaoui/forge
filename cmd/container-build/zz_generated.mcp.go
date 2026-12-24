@@ -69,28 +69,87 @@ func SetupMCPServer(name string, version string, buildFn BuildFunc) (*mcpserver.
 	return server, nil
 }
 
-// wrapBuildFunc wraps a typed BuildFunc into an engineframework.BuilderFunc.
-// It handles parsing and validation of the Spec from the input.
 func wrapBuildFunc(fn BuildFunc) engineframework.BuilderFunc {
 	return func(ctx context.Context, input mcptypes.BuildInput) ([]forge.Artifact, error) {
-		// Parse Spec from input
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, fmt.Errorf("validation failed: %w", err)
+		}
+
 		spec, err := FromMap(input.Spec)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse spec: %w", err)
 		}
 
-		// Validate Spec
-		output := Validate(spec)
-		if !output.Valid {
-			if len(output.Errors) > 0 {
-				return nil, fmt.Errorf("validation failed: %s", output.Errors[0].Message)
-			}
-			return nil, fmt.Errorf("validation failed")
-		}
-
-		// Call the typed build function
 		return fn(ctx, input, spec)
 	}
+}
+
+const openAPIDocument = `# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: container-build Spec Schema
+  version: 0.15.0
+  description: >
+    Schema for the container-build engine spec.
+    The container-build engine builds container images using Docker, Podman, or Kaniko.
+
+    NOT IMPLEMENTED, and each fails silently rather than loudly: push,
+    registry and tags are parsed and never read (build.go opens with
+    ` + "`" + `_ = spec // TODO` + "`" + `, and kaniko hardcodes --no-push), and there is no
+    --platform anywhere, so the build is the host architecture only.
+
+    For an image that is a base plus a directory of prebuilt files, use
+    container-build-simple: it needs no daemon and no Containerfile, and
+    multi-architecture costs nothing there. Everything this engine carries
+    exists to support RUN steps.
+components:
+  schemas:
+    Spec:
+      type: object
+      description: Configuration for container-build engine
+      properties:
+        dockerfile:
+          type: string
+          description: Path to Dockerfile (optional)
+        context:
+          type: string
+          description: Build context path (optional)
+        buildArgs:
+          type: object
+          additionalProperties:
+            type: string
+          description: Build arguments (optional)
+        tags:
+          type: array
+          items:
+            type: string
+          description: "NOT IMPLEMENTED: parsed and never read. Image tags (optional)"
+        target:
+          type: string
+          description: Build target stage (optional)
+        push:
+          type: boolean
+          description: "NOT IMPLEMENTED: parsed and never read, and no mode runs a push. Whether to push image (optional)"
+        registry:
+          type: string
+          description: "NOT IMPLEMENTED: parsed and never read. Registry URL (optional)"
+`
+
+func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
+	return engineframework.ValidateSpec(openAPIDocument, spec)
 }
 
 // handleConfigValidate handles the config-validate MCP tool. Beside the

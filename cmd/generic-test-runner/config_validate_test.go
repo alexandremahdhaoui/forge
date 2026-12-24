@@ -50,7 +50,7 @@ func TestConfigValidate_MissingCommand(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, "required field is missing", output.Errors[0].Message)
+	assert.Equal(t, `the key "command" is missing, add command`, output.Errors[0].Message)
 }
 
 func TestConfigValidate_EmptyCommand(t *testing.T) {
@@ -63,7 +63,7 @@ func TestConfigValidate_EmptyCommand(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, "required field is missing", output.Errors[0].Message)
+	assert.Equal(t, "the text has 0 characters, write at least 1 character", output.Errors[0].Message)
 }
 
 func TestConfigValidate_InvalidArgsType(t *testing.T) {
@@ -76,8 +76,8 @@ func TestConfigValidate_InvalidArgsType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected []string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no array")
 }
 
 func TestConfigValidate_InvalidEnvType(t *testing.T) {
@@ -90,8 +90,8 @@ func TestConfigValidate_InvalidEnvType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected map[string]string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no object")
 }
 
 func TestConfigValidate_InvalidContextType(t *testing.T) {
@@ -104,8 +104,8 @@ func TestConfigValidate_InvalidContextType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidEnvFileType(t *testing.T) {
@@ -118,8 +118,8 @@ func TestConfigValidate_InvalidEnvFileType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_NilSpec(t *testing.T) {
@@ -130,7 +130,7 @@ func TestConfigValidate_NilSpec(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, "required field is missing", output.Errors[0].Message)
+	assert.Equal(t, `the key "command" is missing, add command`, output.Errors[0].Message)
 }
 
 func TestConfigValidate_EmptySpec(t *testing.T) {
@@ -141,7 +141,7 @@ func TestConfigValidate_EmptySpec(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, "required field is missing", output.Errors[0].Message)
+	assert.Equal(t, `the key "command" is missing, add command`, output.Errors[0].Message)
 }
 
 func TestConfigValidate_MinimalValidSpec(t *testing.T) {
@@ -165,8 +165,8 @@ func TestConfigValidate_InvalidArgsElementType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidEnvValueType(t *testing.T) {
@@ -181,8 +181,8 @@ func TestConfigValidate_InvalidEnvValueType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 // TestFromMap_Valid tests that FromMap correctly parses a valid spec

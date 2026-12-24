@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
+	"strconv"
 	"strings"
 )
 
@@ -51,6 +52,8 @@ type MCPTemplateData struct {
 	// Incremental is whether the builder declares its output may be reused
 	// while its inputs are unchanged.
 	Incremental bool
+
+	Document string
 }
 
 // platformsLiteral renders a platform declaration as Go source.
@@ -67,14 +70,17 @@ func platformsLiteral(platforms []string) string {
 	return "[]string{" + strings.Join(quoted, ", ") + "}"
 }
 
-// GenerateMCPFile generates the zz_generated.mcp.go file content.
-// It selects the appropriate template based on the engine type:
-// - builder: mcp_builder.go.tmpl
-// - test-runner: mcp_testrunner.go.tmpl
-// - testenv-subengine: mcp_testenv.go.tmpl
-func GenerateMCPFile(config *Config, checksum string, specTypesCtx *SpecTypesContext) ([]byte, error) {
-	// Prepare template data
+func textLiteral(text string) string {
+	if strings.Contains(text, "\r") {
+		return strconv.Quote(text)
+	}
+
+	return "`" + strings.ReplaceAll(text, "`", "` + \"`\" + `") + "`"
+}
+
+func GenerateMCPFile(config *Config, checksum string, specTypesCtx *SpecTypesContext, openAPIDocument string) ([]byte, error) {
 	data := MCPTemplateData{
+		Document:         textLiteral(openAPIDocument),
 		PackageName:      config.Generate.PackageName,
 		ChecksumHeader:   ChecksumHeader(checksum),
 		EngineName:       config.Name,

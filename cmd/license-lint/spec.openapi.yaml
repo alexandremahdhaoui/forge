@@ -39,11 +39,13 @@ components:
       properties:
         files:
           type: array
+          minItems: 1
           items:
             type: string
           description: Files that carry the line, as paths from the repository root with the wildcards *, ? and **. An entry that matches no file is refused
         notice:
           type: string
+          minLength: 1
           description: Line that stands below the Apache header, for example Portions Copyright (c) 2020 Someone, MIT, see NOTICE
       required:
         - files

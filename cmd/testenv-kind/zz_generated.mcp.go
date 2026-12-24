@@ -63,29 +63,66 @@ func SetupMCPServer(name string, version string, createFn CreateFunc, deleteFn D
 	return server, nil
 }
 
-// wrapCreateFunc wraps a typed CreateFunc into an engineframework.CreateFunc.
-// It handles parsing and validation of the Spec from the input.
 func wrapCreateFunc(fn CreateFunc) engineframework.CreateFunc {
 	return func(ctx context.Context, input engineframework.CreateInput) (*engineframework.TestEnvArtifact, error) {
-		// Parse Spec from input
-		// CreateInput.Spec is map[string]any (same as map[string]interface{})
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, fmt.Errorf("validation failed: %w", err)
+		}
+
 		spec, err := FromMap(input.Spec)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse spec: %w", err)
 		}
 
-		// Validate Spec
-		output := Validate(spec)
-		if !output.Valid {
-			if len(output.Errors) > 0 {
-				return nil, fmt.Errorf("validation failed: %s", output.Errors[0].Message)
-			}
-			return nil, fmt.Errorf("validation failed")
-		}
-
-		// Call the typed create function
 		return fn(ctx, input, spec)
 	}
+}
+
+const openAPIDocument = `# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: testenv-kind Spec Schema
+  version: 0.15.0
+  description: Configuration schema for testenv-kind test environment subengine
+
+components:
+  schemas:
+    Spec:
+      type: object
+      description: Configuration for testenv-kind. All fields are optional.
+      properties:
+        name:
+          type: string
+          description: Custom name suffix for the kind cluster (default uses test ID)
+        image:
+          type: string
+          description: Kind node image to use (e.g., kindest/node:v1.27.0)
+        config:
+          type: string
+          description: Path to kind config file for cluster customization
+        waitTimeout:
+          type: string
+          description: Timeout for waiting for cluster to be ready (e.g., 5m)
+        retain:
+          type: boolean
+          description: Whether to retain the cluster on failure for debugging
+`
+
+func ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput {
+	return engineframework.ValidateSpec(openAPIDocument, spec)
 }
 
 // wrapDeleteFunc wraps a typed DeleteFunc into an engineframework.DeleteFunc.

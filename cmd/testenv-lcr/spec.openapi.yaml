@@ -53,6 +53,7 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           description: Image reference, local://name:tag or registry/path:tag
         basicAuth:
           $ref: '#/components/schemas/BasicAuth'

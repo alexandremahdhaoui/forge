@@ -125,7 +125,7 @@ components:
 		}
 
 		// Verify generated files exist
-		for _, fileName := range []string{GeneratedSpecFile, GeneratedValidateFile, GeneratedMCPFile} {
+		for _, fileName := range []string{GeneratedSpecFile, GeneratedMCPFile} {
 			path := filepath.Join(tmpDir, fileName)
 			if _, err := os.Stat(path); os.IsNotExist(err) {
 				t.Errorf("generated file %s does not exist", fileName)

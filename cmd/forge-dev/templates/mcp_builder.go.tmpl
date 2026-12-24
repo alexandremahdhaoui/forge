@@ -58,30 +58,21 @@ func SetupMCPServer(name string, version string, buildFn BuildFunc) (*mcpserver.
 	return server, nil
 }
 
-// wrapBuildFunc wraps a typed BuildFunc into an engineframework.BuilderFunc.
-// It handles parsing and validation of the Spec from the input.
 func wrapBuildFunc(fn BuildFunc) engineframework.BuilderFunc {
 	return func(ctx context.Context, input mcptypes.BuildInput) ([]forge.Artifact, error) {
-		// Parse Spec from input
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, fmt.Errorf("validation failed: %w", err)
+		}
+
 		spec, err := {{if .SpecTypesContext}}{{.SpecTypesContext.Prefix}}{{end}}FromMap(input.Spec)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse spec: %w", err)
 		}
 
-		// Validate Spec
-		output := Validate(spec)
-		if !output.Valid {
-			if len(output.Errors) > 0 {
-				return nil, fmt.Errorf("validation failed: %s", output.Errors[0].Message)
-			}
-			return nil, fmt.Errorf("validation failed")
-		}
-
-		// Call the typed build function
 		return fn(ctx, input, spec)
 	}
 }
-
+{{template "document" .}}
 // handleConfigValidate handles the config-validate MCP tool. Beside the
 // spec, it holds the entry's declared platforms to this engine's
 // Capabilities, so a platform this engine cannot build is refused by

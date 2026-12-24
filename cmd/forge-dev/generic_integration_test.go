@@ -166,6 +166,11 @@ func TestGenericEngineGeneratesAndCompiles(t *testing.T) {
 
 	engine := writeGenericEngine(t, root)
 
+	oldValidation := filepath.Join(engine, "zz_generated.validate.go")
+	if err := os.WriteFile(oldValidation, []byte("package main\n\nfunc ValidateMap() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	artifact, err := generate(context.Background(), mcptypes.BuildInput{
 		Name: "ci-state-git", Src: engine, Engine: "forge://forge-dev",
 	})
@@ -181,7 +186,6 @@ func TestGenericEngineGeneratesAndCompiles(t *testing.T) {
 		"zz_generated.main.go",
 		"zz_generated.mcp.go",
 		"zz_generated.spec.go",
-		"zz_generated.validate.go",
 		"zz_generated.docs.go",
 		"docs/schema.md",
 		"docs/list.yaml",
@@ -191,9 +195,10 @@ func TestGenericEngineGeneratesAndCompiles(t *testing.T) {
 		}
 	}
 
-	// This is the assertion that matters. Per template parsing misses duplicate
-	// identifiers, missing imports and a Handlers field whose type does not
-	// match its wrapper, all of which are cross file.
+	if _, err := os.Stat(oldValidation); !os.IsNotExist(err) {
+		t.Errorf("the validation file of an older forge-dev must go away: %v", err)
+	}
+
 	build := exec.Command("go", "build", "./...")
 	build.Dir = root
 	build.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod")

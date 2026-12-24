@@ -52,31 +52,21 @@ func SetupMCPServer(name string, version string, createFn CreateFunc, deleteFn D
 	return server, nil
 }
 
-// wrapCreateFunc wraps a typed CreateFunc into an engineframework.CreateFunc.
-// It handles parsing and validation of the Spec from the input.
 func wrapCreateFunc(fn CreateFunc) engineframework.CreateFunc {
 	return func(ctx context.Context, input engineframework.CreateInput) (*engineframework.TestEnvArtifact, error) {
-		// Parse Spec from input
-		// CreateInput.Spec is map[string]any (same as map[string]interface{})
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, fmt.Errorf("validation failed: %w", err)
+		}
+
 		spec, err := {{if .SpecTypesContext}}{{.SpecTypesContext.Prefix}}{{end}}FromMap(input.Spec)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse spec: %w", err)
 		}
 
-		// Validate Spec
-		output := Validate(spec)
-		if !output.Valid {
-			if len(output.Errors) > 0 {
-				return nil, fmt.Errorf("validation failed: %s", output.Errors[0].Message)
-			}
-			return nil, fmt.Errorf("validation failed")
-		}
-
-		// Call the typed create function
 		return fn(ctx, input, spec)
 	}
 }
-
+{{template "document" .}}
 // wrapDeleteFunc wraps a typed DeleteFunc into an engineframework.DeleteFunc.
 // It handles parsing the Spec from metadata if available.
 // Note: For delete operations, the Spec may be nil if the engine only needs

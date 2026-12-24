@@ -28,6 +28,7 @@ components:
       properties:
         ident:
           type: string
+          minLength: 1
           description: Go identifier for generated types (required)
         bpf2goVersion:
           type: string

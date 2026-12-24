@@ -80,8 +80,8 @@ func TestConfigValidate_InvalidDockerfileType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidContextType(t *testing.T) {
@@ -94,8 +94,8 @@ func TestConfigValidate_InvalidContextType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidBuildArgsType(t *testing.T) {
@@ -108,8 +108,8 @@ func TestConfigValidate_InvalidBuildArgsType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected map[string]string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no object")
 }
 
 func TestConfigValidate_InvalidBuildArgsValue(t *testing.T) {
@@ -125,8 +125,8 @@ func TestConfigValidate_InvalidBuildArgsValue(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidTagsType(t *testing.T) {
@@ -139,8 +139,8 @@ func TestConfigValidate_InvalidTagsType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected []string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no array")
 }
 
 func TestConfigValidate_InvalidTagsElement(t *testing.T) {
@@ -153,8 +153,8 @@ func TestConfigValidate_InvalidTagsElement(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidTargetType(t *testing.T) {
@@ -167,8 +167,8 @@ func TestConfigValidate_InvalidTargetType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_InvalidPushType(t *testing.T) {
@@ -181,8 +181,8 @@ func TestConfigValidate_InvalidPushType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected bool")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no boolean")
 }
 
 func TestConfigValidate_InvalidRegistryType(t *testing.T) {
@@ -195,8 +195,8 @@ func TestConfigValidate_InvalidRegistryType(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
-	assert.Equal(t, "spec", output.Errors[0].Field)
-	assert.Contains(t, output.Errors[0].Message, "expected string")
+	assert.Contains(t, output.Errors[0].Field, "spec.")
+	assert.Contains(t, output.Errors[0].Message, "is no string")
 }
 
 func TestConfigValidate_PartialValidSpec(t *testing.T) {

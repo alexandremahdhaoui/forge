@@ -222,18 +222,14 @@ Contains:
 - `FromMap(map[string]interface{}) (*Spec, error)` - Parse map to Spec
 - `ToMap() map[string]interface{}` - Convert Spec to map
 
-### zz_generated.validate.go
-
-Contains:
-- `Validate(spec *Spec) *mcptypes.ConfigValidateOutput` - Validate Spec struct
-- `ValidateMap(m map[string]interface{}) *mcptypes.ConfigValidateOutput` - Parse and validate map
-
 ### zz_generated.mcp.go
 
 Contains:
 - Type-safe function type (e.g., `BuildFunc`, `TestRunnerFunc`)
 - `SetupMCPServer(version string, fn TypedFunc) (*mcpserver.Server, error)`
 - Wrapper functions that handle parsing and validation
+- `openAPIDocument` - the text of `spec.openapi.yaml`
+- `ValidateMap(spec map[string]interface{}) *mcptypes.ConfigValidateOutput` - Check a spec against this text with `pkg/documentcontroller`
 
 ## Examples
 
@@ -319,14 +315,9 @@ components:
 
 ## Limitations
 
-The following OpenAPI features are **not supported** in v1:
+A list or a map can hold a named schema through `$ref`. A schema with `oneOf` becomes a Go type that nobody can read from `forge.yaml`, and forge-dev refuses every word that the reader in `pkg/documentcontroller` does not check, for example `anyOf` and `not`.
 
-- `$ref` references to other schemas
-- `oneOf`, `anyOf`, `allOf` combinators
-- Arrays of objects (nested object types)
-- Deeply nested objects (only one level of nesting)
-
-If your engine requires these features, it cannot use forge-dev and must implement manual Spec handling.
+An empty text or an empty list fulfils `required`. Write `minLength: 1` or `minItems: 1` when the engine needs a value.
 
 ## See Also
 

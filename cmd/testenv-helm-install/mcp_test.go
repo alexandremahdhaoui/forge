@@ -123,8 +123,8 @@ charts:
 		t.Errorf("Timeout = %v, want 5m", chart.Timeout)
 	}
 
-	if output := Validate(spec); !output.Valid {
-		t.Fatalf("Validate() errors = %v, want none", output.Errors)
+	if output := ValidateMap(raw); !output.Valid {
+		t.Fatalf("ValidateMap() errors = %v, want none", output.Errors)
 	}
 }
 
@@ -158,29 +158,24 @@ func TestTheSchemaRefusesASourceTypeItDoesNotDeclare(t *testing.T) {
 		},
 	}
 
-	spec, err := FromMap(raw)
-	if err != nil {
-		t.Fatalf("FromMap() error = %v", err)
-	}
-
-	output := Validate(spec)
+	output := ValidateMap(raw)
 	if output.Valid {
-		t.Fatalf("Validate() = valid, want a refusal naming sourceType")
+		t.Fatalf("ValidateMap() = valid, want a refusal naming sourceType")
 	}
 	if !strings.Contains(output.Errors[0].Field, "sourceType") {
-		t.Errorf("Validate() field = %v, want it to name sourceType", output.Errors[0].Field)
+		t.Errorf("ValidateMap() field = %v, want it to name sourceType", output.Errors[0].Field)
 	}
 }
 
 func TestAChartWithNoSourceIsRefusedBeforeHelmRuns(t *testing.T) {
-	spec := &Spec{Charts: []ChartSpec{{Name: "podinfo-release"}}}
-
-	output := Validate(spec)
+	output := ValidateMap(map[string]interface{}{
+		"charts": []interface{}{map[string]interface{}{"name": "podinfo-release"}},
+	})
 	if output.Valid {
-		t.Fatalf("Validate() = valid, want a refusal naming sourceType")
+		t.Fatalf("ValidateMap() = valid, want a refusal naming sourceType")
 	}
 	if !strings.Contains(output.Errors[0].Field, "sourceType") {
-		t.Errorf("Validate() field = %v, want it to name sourceType", output.Errors[0].Field)
+		t.Errorf("ValidateMap() field = %v, want it to name sourceType", output.Errors[0].Field)
 	}
 }
 

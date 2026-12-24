@@ -200,15 +200,7 @@ func TestBuildIntegrationMissingDest(t *testing.T) {
 
 // TestBuildIntegrationMissingIdent tests that validation fails when ident is missing.
 func TestBuildIntegrationMissingIdent(t *testing.T) {
-	// Test that the validation layer catches missing ident.
-	// The generated MCP wrapper validates before calling Build().
-	input := mcptypes.BuildInput{
-		Name: "test-missing-ident",
-		Spec: map[string]any{}, // Missing ident
-	}
-
-	spec, _ := FromMap(input.Spec)
-	output := Validate(spec)
+	output := ValidateMap(map[string]any{})
 	if output.Valid {
 		t.Error("validation should fail when ident is missing")
 	}
