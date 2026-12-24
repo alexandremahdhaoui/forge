@@ -52,8 +52,8 @@ artifactStorePath: .forge/artifact-store.yaml
 #           engine: forge://go-test
 #           spec:
 #             packages: ./pkg/...
-#         - name: go-lint-licenses
-#           engine: forge://go-lint-licenses
+#         - name: go-lint-tags
+#           engine: forge://go-lint-tags
 #           spec: {}
 #
 # Key notes:
