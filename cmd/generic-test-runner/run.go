@@ -86,24 +86,23 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 
 	output := executeCommand(execInput)
 
-	// Create test report based on exit code
-	// CRITICAL: Return report even if tests failed (Status="failed")
 	status := "passed"
-	passed := 1
-	failed := 0
+	stats := forge.TestStats{Total: 1, Passed: 1}
 	errorMessage := ""
 
 	if output.ExitCode != 0 {
 		status = "failed"
-		passed = 0
-		failed = 1
+		stats = forge.TestStats{Total: 1, Failed: 1}
 		errorMessage = fmt.Sprintf("Command exited with code %d", output.ExitCode)
 		if output.Error != "" {
 			errorMessage += fmt.Sprintf(": %s", output.Error)
 		}
+	} else if reportsNoTest(output.Stdout + "\n" + output.Stderr) {
+		status = "failed"
+		stats = forge.TestStats{}
+		errorMessage = "no test found: " + strings.Join(append([]string{command}, args...), " ")
 	}
 
-	// Log output
 	if output.Stdout != "" {
 		log.Printf("Stdout: %s", output.Stdout)
 	}
@@ -118,11 +117,7 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 		ErrorMessage: errorMessage,
 		StartTime:    time.Now().UTC(),
 		Duration:     0, // Duration not tracked for generic test runner
-		TestStats: forge.TestStats{
-			Total:  1,
-			Passed: passed,
-			Failed: failed,
-		},
+		TestStats:    stats,
 		Coverage: forge.Coverage{
 			Percentage: 0.0, // Coverage not tracked for generic test runner
 		},

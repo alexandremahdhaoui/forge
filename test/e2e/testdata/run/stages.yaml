@@ -55,6 +55,33 @@ testCases:
       - {command: check-file-exists, input: {path: first.txt}}
       - {command: check-file-absent, input: {path: third.txt}}
 
+  - name: "a stage that finds no test fails and says where it looked"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            test:
+              - {name: wrong-tag, runner: "forge://go-test"}
+              - {name: wrong-filter, runner: "forge://go-test", spec: {tags: [unit], packages: [./greet/...], args: [-run, TestNothing]}}
+              - {name: script, runner: "forge://generic-test-runner", spec: {command: go, args: [test, ./...]}}
+              - {name: script-with-tag, runner: "forge://generic-test-runner", spec: {command: go, args: [test, -tags, unit, ./...]}}
+      - {command: write-file, input: {path: go.mod, content: "module example.com/small\n\ngo 1.25\n"}}
+      - {command: write-file, input: {path: greet/greet.go, content: "package greet\n"}}
+      - {command: write-file, input: {path: greet/greet_test.go, content: "//go:build unit\n\npackage greet\n\nimport \"testing\"\n\nfunc TestGood(t *testing.T) {}\n"}}
+    steps:
+      - mode: cli
+        command: test
+        input: {_args: [run, wrong-tag]}
+        expected: {exitCode: 1, stderr: {contains: ["no test found: the build tag wrong-tag matches no test in ./..."]}}
+      - mode: cli
+        command: test
+        input: {_args: [run, wrong-filter]}
+        expected: {exitCode: 1, stderr: {contains: ["no test found: the build tag unit matches no test in ./greet/... with the arguments -run TestNothing"]}}
+      - {mode: cli, command: test, input: {_args: [run, script]}, expected: {exitCode: 1, stderr: {contains: ["no test found: go test ./..."]}}}
+      - {mode: cli, command: test, input: {_args: [run, script-with-tag]}}
+
   - name: "a lint stage names the mistake"
     setup:
       - command: write-forge-yaml
