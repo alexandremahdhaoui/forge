@@ -23,6 +23,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/runnerexec"
@@ -38,6 +39,12 @@ func runRun(args []string) error {
 		return fmt.Errorf("run needs a target: a runnable name, a ./path, or a module path")
 	}
 
+	if forgepath.IsExternalModule(target) {
+		if err := allowlist.Address(target); err != nil {
+			return fmt.Errorf("forge does not run %s: %w", target, err)
+		}
+	}
+
 	if os.Getenv(materializedEnvVar) == "" {
 		if forgepath.IsExternalModule(target) || targetNeedsContext(target) {
 			return delegateToForgeFactory(append([]string{"run"}, args...))
@@ -48,7 +55,31 @@ func runRun(args []string) error {
 }
 
 func runClone(args []string) error {
+	if source, ok := cloneSource(args); ok {
+		if err := allowlist.Remote(source); err != nil {
+			return fmt.Errorf("forge does not clone %s: %w", source, err)
+		}
+	}
+
 	return delegateToForgeFactory(append([]string{"bootstrap"}, args...))
+}
+
+func cloneSource(args []string) (string, bool) {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--cache" || args[i] == "-cache":
+			i++
+		case !strings.HasPrefix(args[i], "-"):
+			source := args[i]
+			if at := strings.LastIndex(source, "@"); at > strings.LastIndex(source, "/") {
+				source = source[:at]
+			}
+
+			return source, true
+		}
+	}
+
+	return "", false
 }
 
 func splitRunArgs(args []string) (string, []string) {
@@ -273,7 +304,14 @@ func execAttached(command string, args []string, env []string) error {
 // then PATH, then go run at the pinned companion - never latest, so a cold
 // machine gets the forge-factory this forge was proved with.
 func delegateToForgeFactory(args []string) error {
-	useWorkspaceBin()
+	tool, err := workspaceTool("forge-factory")
+	if err != nil {
+		return err
+	}
+
+	if tool != "" {
+		return execAttached(tool, args, nil)
+	}
 
 	inv, err := toolresolver.ForgeFactory()
 	if err != nil {
@@ -336,7 +374,14 @@ func delegation(verb string, rest []string) (companion, []string, bool) {
 // with nothing provisioned gets told what provisions it, not a go run at
 // some guessed version.
 func delegateToTool(name, module string, args []string) error {
-	useWorkspaceBin()
+	tool, err := workspaceTool(name)
+	if err != nil {
+		return err
+	}
+
+	if tool != "" {
+		return execAttached(tool, args, nil)
+	}
 
 	r := toolresolver.Resolver{StoreLookup: toolresolver.DefaultStoreLookup}
 

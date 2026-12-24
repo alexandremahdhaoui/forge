@@ -18,10 +18,12 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
@@ -45,7 +47,16 @@ func loadProject() error {
 		return nil
 	}
 
-	useWorkspaceBin()
+	wd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("reading the working directory: %w", err)
+	}
+
+	if err := allowlist.Directory(wd); err != nil {
+		return fmt.Errorf("forge builds, tests and runs nothing here: %w", err)
+	}
+
+	toolresolver.EnsureWorkspaceBin(wd)
 
 	if err := cmdutil.SourceEnvFile(config.EnvFile); err != nil {
 		return fmt.Errorf("sourcing envFile: %w", err)
@@ -54,10 +65,40 @@ func loadProject() error {
 	return nil
 }
 
-func useWorkspaceBin() {
-	if wd, err := os.Getwd(); err == nil {
-		toolresolver.EnsureWorkspaceBin(wd)
+func workspaceTool(name string) (string, error) {
+	wd, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("reading the working directory: %w", err)
 	}
+
+	if err := allowlist.RepositoriesAround(wd); err != nil {
+		return "", fmt.Errorf("forge starts no %s here: %w", name, err)
+	}
+
+	if allowlist.Directory(wd) == nil {
+		toolresolver.EnsureWorkspaceBin(wd)
+
+		return "", nil
+	}
+
+	tool, _ := toolresolver.WorkspaceToolInStore(wd, name)
+
+	return tool, nil
+}
+
+func checkEnginesMayStart(cfgPath string) error {
+	wd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("reading the working directory: %w", err)
+	}
+
+	for _, dir := range []string{wd, filepath.Dir(cfgPath)} {
+		if err := allowlist.Directory(dir); err != nil {
+			return fmt.Errorf("the structure of %s is valid, but forge starts no engine to check the rest: %w", cfgPath, err)
+		}
+	}
+
+	return nil
 }
 
 func enterProject(cwd string) (func(), error) {

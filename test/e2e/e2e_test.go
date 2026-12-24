@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
 	"github.com/alexandremahdhaoui/forge/test/e2e/testrunner"
 )
 
@@ -37,8 +38,7 @@ func TestMain(m *testing.M) {
 	}
 	forgeBinary = bin
 
-	code := m.Run()
-	os.Exit(code)
+	os.Exit(allowlisttest.RunWithAllowedFixtures(m))
 }
 
 // TestE2EDeclarative discovers and runs YAML-based test files from testdata/.

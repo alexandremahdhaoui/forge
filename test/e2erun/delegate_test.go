@@ -22,6 +22,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
 )
 
 // A workspace's provisioned tooling must reach a delegated verb with no
@@ -54,11 +56,14 @@ func TestDelegationFindsTheWorkspaceBinWithNoEnvrc(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	configDir := t.TempDir()
+	if err := allowlisttest.WriteConfig(configDir, root); err != nil {
+		t.Fatal(err)
+	}
+
 	cmd := exec.Command(filepath.Join(bin, "forge"), "ci", "apply", "--config", "x.yaml")
 	cmd.Dir = sub
-	// A deliberately minimal PATH: no go-installed tooling, nothing but
-	// the shell's own directories. The workspace bin is all there is.
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir()}
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "XDG_CONFIG_HOME=" + configDir}
 
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("forge ci through the workspace bin: %v: %s", err, out)

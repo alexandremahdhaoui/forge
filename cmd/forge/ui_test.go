@@ -20,12 +20,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
+	"github.com/alexandremahdhaoui/forge/internal/adapter/userconfigadapter"
 )
 
 func TestResolveUIBinary_UserOverride(t *testing.T) {
-	cfg := cmdutil.UserConfig{
-		Tools: cmdutil.ToolsConfig{
+	cfg := userconfigadapter.Config{
+		Tools: userconfigadapter.Tools{
 			UI: "/usr/local/bin/my-custom-ui",
 		},
 	}
@@ -40,7 +40,7 @@ func TestResolveUIBinary_UserOverride(t *testing.T) {
 }
 
 func TestResolveUIBinary_NotFound(t *testing.T) {
-	cfg := cmdutil.UserConfig{}
+	cfg := userconfigadapter.Config{}
 
 	_, err := resolveUIBinary(cfg)
 	if err == nil {

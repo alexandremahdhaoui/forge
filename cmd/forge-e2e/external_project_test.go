@@ -25,6 +25,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
 )
 
 // TestExternalProject_BinaryPathResolution is an end-to-end test that reproduces
@@ -45,6 +47,7 @@ func TestExternalProject_BinaryPathResolution(t *testing.T) {
 
 	// Create a temporary user project directory
 	tmpDir := t.TempDir()
+	allowlisttest.Allow(t, tmpDir)
 	t.Logf("Created temporary project directory: %s", tmpDir)
 
 	// Create empty .envrc (required by forge default)
@@ -142,6 +145,7 @@ func TestExternalProject_BuildCommand(t *testing.T) {
 
 	// Create a temporary user project directory
 	tmpDir := t.TempDir()
+	allowlisttest.Allow(t, tmpDir)
 
 	// Create a simple Go project to build
 	mainGo := `package main

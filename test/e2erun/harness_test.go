@@ -30,6 +30,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
 )
 
 var (
@@ -128,6 +130,10 @@ func newUniverse(t *testing.T) *universe {
 		t.Fatal(err)
 	}
 
+	if err := allowlisttest.WriteConfig(filepath.Join(home, ".config"), root, "example.com"); err != nil {
+		t.Fatal(err)
+	}
+
 	return &universe{t: t, root: root, home: home, bin: bin}
 }
 
@@ -136,6 +142,7 @@ func (u *universe) env() []string {
 
 	return append(os.Environ(),
 		"HOME="+u.home,
+		"XDG_CONFIG_HOME="+filepath.Join(u.home, ".config"),
 		"PATH="+u.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"FORGE_RUN_LOCAL_ENABLED=true",
 		"FORGE_RUN_LOCAL_BASEDIR="+forge,

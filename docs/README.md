@@ -28,6 +28,7 @@ Documentation for using forge to build, test, and manage your projects.
 - **[Generic Test Runner](./user/generic-test-runner.md)** - Custom test commands
 - **[Workspace Development](./user/workspace-development.md)** - Multi-repo Go workspace setup
 - **[Lazy Rebuild](./user/lazy-rebuild.md)** - Skip unchanged artifacts
+- **[Allow List](./user/allow-list.md)** - Engines and repositories that forge may start
 - **[Migrating from Makefile](./user/migrating-from-makefile.md)** - Replace your Makefile
 
 ## Extending Forge

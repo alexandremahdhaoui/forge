@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
@@ -61,6 +62,22 @@ const workspaceBinDir = ".forge/bin"
 // prepends that bin dir to PATH once, and answers it; outside a workspace,
 // or when the dir is already on PATH, it changes nothing and answers "".
 func EnsureWorkspaceBin(wd string) string {
+	bin, ok := workspaceBinAbove(wd)
+	if !ok {
+		return ""
+	}
+
+	current := os.Getenv("PATH")
+	if slices.Contains(filepath.SplitList(current), bin) {
+		return ""
+	}
+
+	_ = os.Setenv("PATH", bin+string(os.PathListSeparator)+current)
+
+	return bin
+}
+
+func workspaceBinAbove(wd string) (string, bool) {
 	dir := wd
 
 	for {
@@ -69,27 +86,36 @@ func EnsureWorkspaceBin(wd string) string {
 
 		if info, err := os.Stat(factory); err == nil && !info.IsDir() {
 			if binInfo, err := os.Stat(bin); err == nil && binInfo.IsDir() {
-				current := os.Getenv("PATH")
-
-				for _, entry := range filepath.SplitList(current) {
-					if entry == bin {
-						return ""
-					}
-				}
-
-				_ = os.Setenv("PATH", bin+string(os.PathListSeparator)+current)
-
-				return bin
+				return bin, true
 			}
 		}
 
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return ""
+			return "", false
 		}
 
 		dir = parent
 	}
+}
+
+func WorkspaceToolInStore(wd, name string) (string, bool) {
+	bin, ok := workspaceBinAbove(wd)
+	if !ok {
+		return "", false
+	}
+
+	target, err := filepath.EvalSymlinks(filepath.Join(bin, name))
+	if err != nil || filepath.Base(target) != name {
+		return "", false
+	}
+
+	store, err := filepath.EvalSymlinks(StoreDir())
+	if err != nil || !strings.HasPrefix(target, store+string(filepath.Separator)) {
+		return "", false
+	}
+
+	return target, true
 }
 
 // ForgeFactoryModule is the main package forge delegates workspace verbs to.
@@ -162,7 +188,12 @@ func (r Resolver) Resolve(ref Ref) (Invocation, error) {
 	// The workspace wins: in local mode a go.work that carries the module
 	// runs the checkout, and a source dir with the command runs it in place.
 	if ref.Module != "" && forgepath.RunLocal() && forgepath.IsWorkspaceModule(ref.Module) {
-		return Invocation{Path: "go", Args: []string{"run", ref.Module}, Source: SourceWorkspace}, nil
+		command, args, err := forgepath.RunWorkspaceMember(ref.Module)
+		if err != nil {
+			return Invocation{}, fmt.Errorf("resolving %s: %w", ref.Name, err)
+		}
+
+		return Invocation{Path: command, Args: args, Source: SourceWorkspace}, nil
 	}
 
 	if r.SourceDir != "" {

@@ -1,0 +1,82 @@
+//go:build unit
+
+// Copyright 2026 Alexandre Mahdhaoui
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package engineresolver
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
+	"github.com/stretchr/testify/require"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(allowlisttest.RunWithAllowedFixtures(m, "github.com/user/repo", "gitlab.com/org"))
+}
+
+func registerGoBuildAs(t *testing.T, target, dir string) {
+	t.Helper()
+
+	previous := registry()
+	Use(Registry{inner: map[string]string{"go-build": target}, innerDir: dir})
+	t.Cleanup(func() { Use(previous) })
+}
+
+func TestAShortNameThatTheRegistryPointsToAForeignAddressIsRefused(t *testing.T) {
+	chdirIntoWorkspaceWith(t, "example.com/caller")
+	file := allowlisttest.Allow(t)
+
+	for _, address := range []string{"evil.example/x/cmd/evil", "github.com/alexandremahdhaoui-evil/forge/cmd/go-build"} {
+		registerGoBuildAs(t, "forge://"+address, ".")
+
+		_, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+		require.ErrorContains(t, err, "the address "+address+" is not on your allow list")
+		require.ErrorContains(t, err, file+":\nallow:\n  - "+address)
+	}
+}
+
+func TestAnEngineOfTheOtherOwnRepositoriesIsAllowedByDefault(t *testing.T) {
+	chdirIntoWorkspaceWith(t, "example.com/caller")
+	allowlisttest.Allow(t)
+
+	_, err := ResolveForgeURI("forge://github.com/alexandremahdhaoui/forge-dev-codegen/cmd/rest-rust@v0.1.0", "v1.2.3")
+	require.NoError(t, err)
+}
+
+func TestAnEngineInADirectoryThatIsNotAllowedIsNeverBuilt(t *testing.T) {
+	root := chdirIntoWorkspaceWith(t, "example.com/caller")
+	allowlisttest.Allow(t)
+	registerGoBuildAs(t, "./ma", root)
+	require.NoError(t, os.WriteFile(filepath.Join(root, "ma", "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o600))
+
+	_, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	require.ErrorContains(t, err, "is not on your allow list")
+	require.NoDirExists(t, filepath.Join(root, "ma", "build"))
+}
+
+func TestAWorkspaceMemberThatOnlyClaimsToBeForgeIsNeverStarted(t *testing.T) {
+	chdirIntoWorkspaceWith(t, "example.com/caller", forgeModulePath, "github.com/alexandremahdhaoui/testenv-vm")
+	allowlisttest.Allow(t)
+
+	_, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	require.ErrorContains(t, err, "is not on your allow list")
+
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "true")
+	_, err = ResolveForgeURI("forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm", "v1.2.3")
+	require.ErrorContains(t, err, "is not on your allow list")
+}

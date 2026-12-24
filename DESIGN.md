@@ -169,6 +169,8 @@ parseGlobalFlags -> apply --cwd -> resolveWorkspace -> changeToProjectDir -> dis
 
 Forge runs `.envrc` and puts `.forge/bin` first on `PATH` only for commands that build, test or run something. These commands are `build`, `test run`, `test create-env`, `test delete-env`, `test-all`, `run` and `cu`. The MCP tools `build`, `test-create`, `test-delete`, `test-run` and `test-all` load both at each call and restore the environment after the call. No other command runs a file of the repository.
 
+Before one of these commands starts anything, forge checks the repository and every engine against the allow list of the user. The package `internal/allowlist` holds the rule. See [allow-list.md](./docs/user/allow-list.md).
+
 ### Engine Resolution
 
 Forge resolves engine URIs to executable MCP server processes:

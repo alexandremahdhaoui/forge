@@ -27,20 +27,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-const runAsForge = "FORGE_TEST_RUNS_AS_FORGE"
-
-func TestMain(m *testing.M) {
-	if os.Getenv(runAsForge) == "true" {
-		main()
-		os.Exit(0)
-	}
-
-	os.Exit(m.Run())
-}
 
 type plantedRepository struct {
 	dir       string
@@ -60,6 +50,7 @@ func plantRepository(t *testing.T, forgeYAML string) plantedRepository {
 		configDir: filepath.Join(root, "config"),
 	}
 
+	require.NoError(t, allowlisttest.WriteConfig(repository.configDir, root, "example.com"))
 	repository.write(t, "forge.yaml", forgeYAML, 0o644)
 	repository.write(t, "forge-factory.yaml", "name: planted\n", 0o644)
 	repository.write(t, ".envrc", fmt.Sprintf("echo ran >> %q\nexport PLANTED_VARIABLE=from-envrc\n", repository.envrcRan), 0o644)

@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/userconfigadapter"
 	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 )
 
@@ -62,10 +63,9 @@ func runCU(args []string) error {
 		return err
 	}
 
-	// Load user config for binary resolution.
-	userConfig, err := cmdutil.LoadUserConfig()
+	userConfig, err := userconfigadapter.Read()
 	if err != nil {
-		return fmt.Errorf("failed to load user config: %w", err)
+		return err
 	}
 
 	// Load forge.yaml for cu configuration.

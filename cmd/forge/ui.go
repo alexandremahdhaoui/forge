@@ -19,12 +19,13 @@ import (
 	"os"
 	"syscall"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/userconfigadapter"
 	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 )
 
 // resolveUIBinary resolves the forge-ui-tui binary path from user config or PATH.
 // Extracted for testability since syscall.Exec cannot be tested in unit tests.
-func resolveUIBinary(userConfig cmdutil.UserConfig) (string, error) {
+func resolveUIBinary(userConfig userconfigadapter.Config) (string, error) {
 	binary, _, err := cmdutil.ResolveToolBinary(userConfig.Tools.UI, "forge-ui-tui", "", "")
 	if err != nil {
 		return "", fmt.Errorf("forge-ui-tui binary not found: install it or set tools.ui in ~/.config/forge/config.yaml")
@@ -34,9 +35,9 @@ func resolveUIBinary(userConfig cmdutil.UserConfig) (string, error) {
 
 // runUI launches the forge-ui-tui binary, replacing the current process.
 func runUI(args []string) error {
-	userConfig, err := cmdutil.LoadUserConfig()
+	userConfig, err := userconfigadapter.Read()
 	if err != nil {
-		return fmt.Errorf("failed to load user config: %w", err)
+		return err
 	}
 
 	binary, err := resolveUIBinary(userConfig)

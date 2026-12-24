@@ -80,7 +80,10 @@ func runConfigValidate(args []string) error {
 		return nil
 	}
 
-	// Validate each engine's spec
+	if err := checkEnginesMayStart(cfgPath); err != nil {
+		return err
+	}
+
 	ctx := context.Background()
 	var results []validationResult
 
@@ -200,7 +203,10 @@ func validateConfig(configPathArg string) *mcptypes.ConfigValidateOutput {
 		}
 	}
 
-	// Validate each engine's spec
+	if err := checkEnginesMayStart(cfgPath); err != nil {
+		return &mcptypes.ConfigValidateOutput{Valid: false, InfraError: err.Error()}
+	}
+
 	ctx := context.Background()
 	var results []validationResult
 

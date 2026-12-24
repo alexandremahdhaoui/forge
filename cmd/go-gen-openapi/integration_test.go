@@ -22,6 +22,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist/allowlisttest"
 )
 
 // TestIntegration_BuildViaForge tests go-gen-openapi via forge build command.
@@ -32,6 +34,7 @@ func TestIntegration_BuildViaForge(t *testing.T) {
 
 	// Setup test environment
 	tmpDir := t.TempDir()
+	allowlisttest.Allow(t, tmpDir)
 
 	// Create minimal OpenAPI spec
 	openAPISpec := `openapi: 3.0.0

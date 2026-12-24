@@ -76,6 +76,12 @@ docs:
     url: "docs/user/lazy-rebuild.md"
     tags: ["usage", "optimization", "build"]
 
+  - name: "allow-list"
+    title: "Allow List"
+    description: "Name the engines and repositories that forge may start"
+    url: "docs/user/allow-list.md"
+    tags: ["usage", "security", "configuration"]
+
   - name: "migrating-from-makefile"
     title: "Migrating from Makefile"
     description: "Replace your Makefile with declarative YAML"

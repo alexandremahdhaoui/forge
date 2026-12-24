@@ -17,51 +17,11 @@
 package cmdutil
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestLoadUserConfig_ValidFile(t *testing.T) {
-	tmpDir := t.TempDir()
-	configFile := filepath.Join(tmpDir, "config.yaml")
-
-	content := `tools:
-  cu: /usr/local/bin/forge-cu
-  ws: /usr/local/bin/forge-ws
-  ui: /usr/local/bin/forge-ui
-`
-	require.NoError(t, os.WriteFile(configFile, []byte(content), 0o644))
-
-	cfg, err := loadUserConfigFromPath(configFile)
-	require.NoError(t, err)
-	assert.Equal(t, "/usr/local/bin/forge-cu", cfg.Tools.CU)
-	assert.Equal(t, "/usr/local/bin/forge-ws", cfg.Tools.WS)
-	assert.Equal(t, "/usr/local/bin/forge-ui", cfg.Tools.UI)
-}
-
-func TestLoadUserConfig_MissingFile(t *testing.T) {
-	cfg, err := loadUserConfigFromPath("/non/existent/path/config.yaml")
-	require.NoError(t, err)
-	assert.Equal(t, UserConfig{}, cfg)
-}
-
-func TestLoadUserConfig_InvalidYAML(t *testing.T) {
-	tmpDir := t.TempDir()
-	configFile := filepath.Join(tmpDir, "config.yaml")
-
-	content := `tools:
-  cu: [invalid yaml
-  ws: "unclosed
-`
-	require.NoError(t, os.WriteFile(configFile, []byte(content), 0o644))
-
-	_, err := loadUserConfigFromPath(configFile)
-	assert.Error(t, err)
-}
 
 func TestResolveToolBinary_UserOverride(t *testing.T) {
 	binary, args, err := ResolveToolBinary("/custom/path/tool", "tool", "github.com/example/mod", "v1.0.0")

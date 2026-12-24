@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
@@ -278,7 +279,7 @@ func EngineCommand(packageName, forgeVersion string) (string, []string, error) {
 	}
 
 	if IsForgeWorkspaceMember() {
-		return "go", []string{"run", forgeModule + "/cmd/" + packageName}, nil
+		return RunWorkspaceMember(forgeModule + "/cmd/" + packageName)
 	}
 
 	if forgeVersion == "" {
@@ -382,6 +383,10 @@ func BuildEngineFromSource(pkgDir, name string) (string, error) {
 		return "", fmt.Errorf("building engine %s from %s: no go.mod above it", name, pkgDir)
 	}
 
+	if err := allowlist.Directory(pkgDir); err != nil {
+		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
+	}
+
 	rel, err := filepath.Rel(moduleRoot, pkgDir)
 	if err != nil {
 		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
@@ -420,27 +425,40 @@ func ModuleRootOf(dir string) (string, bool) {
 }
 
 func IsWorkspaceModule(packagePath string) bool {
-	_, carried := WorkspaceModuleOf(packagePath)
+	_, _, carried := WorkspaceModuleOf(packagePath)
 
 	return carried
 }
 
-func WorkspaceModuleOf(packagePath string) (string, bool) {
+func RunWorkspaceMember(packagePath string) (string, []string, error) {
+	module, dir, carried := WorkspaceModuleOf(packagePath)
+	if !carried {
+		return "", nil, fmt.Errorf("running %s from its checkout: go.work carries no module for it", packagePath)
+	}
+
+	if err := allowlist.Directory(dir); err != nil {
+		return "", nil, fmt.Errorf("running %s from the go.work member %s at %s: %w", packagePath, module, dir, err)
+	}
+
+	return "go", []string{"run", packagePath}, nil
+}
+
+func WorkspaceModuleOf(packagePath string) (string, string, bool) {
 	if os.Getenv("GOWORK") == "off" {
-		return "", false
+		return "", "", false
 	}
 
 	goWorkDir := findGoWork()
 	if goWorkDir == "" {
-		return "", false
+		return "", "", false
 	}
 
 	content, err := os.ReadFile(filepath.Join(goWorkDir, "go.work"))
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 
-	owner := ""
+	owner, ownerDir := "", ""
 
 	for _, useDir := range parseGoWorkUseDirs(string(content)) {
 		absDir := useDir
@@ -450,11 +468,11 @@ func WorkspaceModuleOf(packagePath string) (string, bool) {
 
 		modPath := readModulePath(filepath.Join(absDir, "go.mod"))
 		if modPath != "" && moduleCarries(modPath, packagePath) && len(modPath) > len(owner) {
-			owner = modPath
+			owner, ownerDir = modPath, absDir
 		}
 	}
 
-	return owner, owner != ""
+	return owner, ownerDir, owner != ""
 }
 
 func moduleCarries(modPath, packagePath string) bool {

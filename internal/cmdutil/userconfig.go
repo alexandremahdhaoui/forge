@@ -16,65 +16,10 @@ package cmdutil
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
-
-	"sigs.k8s.io/yaml"
 )
 
-// UserConfig represents the user-level forge configuration.
-type UserConfig struct {
-	Tools ToolsConfig `json:"tools"`
-}
-
-// ToolsConfig holds user-specified tool binary overrides.
-type ToolsConfig struct {
-	CU string `json:"cu,omitempty"`
-	WS string `json:"ws,omitempty"`
-	UI string `json:"ui,omitempty"`
-}
-
-// LoadUserConfig reads the user configuration from ~/.config/forge/config.yaml.
-// Returns a zero-value UserConfig if the file does not exist (not an error).
-// Returns an error only for invalid YAML.
-func LoadUserConfig() (UserConfig, error) {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		return UserConfig{}, fmt.Errorf("failed to get user config dir: %w", err)
-	}
-
-	path := filepath.Join(configDir, "forge", "config.yaml")
-	return loadUserConfigFromPath(path)
-}
-
-// loadUserConfigFromPath reads the user configuration from the given file path.
-// Returns a zero-value UserConfig if the file does not exist (not an error).
-// Returns an error only for invalid YAML.
-func loadUserConfigFromPath(path string) (UserConfig, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return UserConfig{}, nil
-		}
-		return UserConfig{}, fmt.Errorf("failed to read config file: %w", err)
-	}
-
-	var cfg UserConfig
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return UserConfig{}, fmt.Errorf("failed to parse config file: %w", err)
-	}
-
-	return cfg, nil
-}
-
-// ResolveToolBinary resolves a tool binary through the shared toolresolver
-// precedence: user override, then the workspace, then PATH, then a pinned
-// `go run` - never latest.
-//
-// Returns (binary, args, error) where binary is the executable path and args
-// are additional arguments (non-nil only for the go run fallback).
 func ResolveToolBinary(userOverride, binaryName, goModule, forgeVersion string) (string, []string, error) {
 	ref := toolresolver.Ref{Name: binaryName, Version: forgeVersion}
 	if goModule != "" {

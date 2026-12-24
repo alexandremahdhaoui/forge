@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
@@ -97,7 +98,11 @@ func ResolveForgeURI(engineURI, forgeVersion string) (Invocation, error) {
 }
 
 func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
-	module, member := forgepath.WorkspaceModuleOf(bare)
+	if err := allowlist.Address(bare); err != nil {
+		return Invocation{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
+	}
+
+	module, _, member := forgepath.WorkspaceModuleOf(bare)
 	if !member {
 		return resolveThroughForgeFactory(engineURI, path)
 	}
@@ -108,7 +113,12 @@ func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
 	}
 
 	if forgepath.RunLocal() || runsInsideOwnRepository(workDir, bare) {
-		return Invocation{Command: "go", Args: []string{"run", bare}}, nil
+		command, args, err := forgepath.RunWorkspaceMember(bare)
+		if err != nil {
+			return Invocation{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
+		}
+
+		return Invocation{Command: command, Args: args}, nil
 	}
 
 	if version != "" {
