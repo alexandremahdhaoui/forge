@@ -80,14 +80,12 @@ Define container build specifications:
 
 ```yaml
 build:
-  artifactStorePath: .ignore.artifact-store.yaml
-  specs:
-    - container:
-        name: container-build
-        file: ./containers/container-build/Containerfile
-    - container:
-        name: my-app
-        file: ./containers/my-app/Containerfile
+  - name: container-build
+    src: ./containers/container-build/Containerfile
+    engine: forge://container-build
+  - name: my-app
+    src: ./containers/my-app/Containerfile
+    engine: forge://container-build
 ```
 
 ### Environment Variables

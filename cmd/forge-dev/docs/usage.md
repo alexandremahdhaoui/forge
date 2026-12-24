@@ -93,7 +93,6 @@ build:
     src: ./cmd/my-engine
     dest: ./build/bin
     engine: forge://go-build
-    depends: [generate-my-engine]
 ```
 
 4. Run: `forge build generate-my-engine`

@@ -84,11 +84,10 @@ Array of Artifacts with summary of successes/failures.
 In `forge.yaml`:
 ```yaml
 build:
-  specs:
-    - name: my-app-image
-      src: ./Containerfile
-      dest: localhost:5000
-      builder: forge://container-build
+  - name: my-app-image
+    src: ./Containerfile
+    dest: localhost:5000
+    engine: forge://container-build
 ```
 
 Run with:

@@ -48,8 +48,7 @@ engines:
 
 test:
   - name: e2e
-    stage: e2e
-    testenv: e2e-stub-env
+    testenv: alias://e2e-stub-env
     runner: forge://go-test
 ```
 
@@ -64,8 +63,7 @@ engines:
 
 test:
   - name: unit
-    stage: unit
-    testenv: fast-unit-env
+    testenv: alias://fast-unit-env
     runner: forge://go-test
 ```
 

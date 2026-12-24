@@ -163,5 +163,4 @@ generates; it is refused once every repo has moved.
 ## Migration from surface:
 
 `surface:` is the old name of `layout:`. A file that still carries it
-fails to read with one line: surface was renamed to layout on 2026-09-04,
-rename the block.
+fails to read with the line of the key and the repair, rename the key to layout.

@@ -34,13 +34,24 @@ The `forge.yaml` file defines:
 
 ## Root Schema
 
+`api/forge.v1.yaml` describes every key of `forge.yaml`. Every command refuses a key or a value that this document does not allow, and names the line, the column and the repair:
+
+```
+forge.yaml:28:5: the key "depends" is unknown, the keys are dest, engine, name, platforms, spec, src
+```
+
+A plain word such as `yes` is a text and no boolean. A key without a value is refused. The merge key `<<` of YAML does not exist in `forge.yaml`, but anchors and aliases work.
+
 ```yaml
 name: string                              # Project name
 artifactStorePath: string                 # Artifact store path
 engines: []EngineConfig                   # Engine configurations (optional)
 build: []BuildSpec                        # Build configuration
 test: []TestSpec                          # Test stages configuration
-oapiCodegenHelper: OAPICodegenHelper      # OpenAPI codegen configuration (optional)
+run: []RunSpec                            # Programs that forge run starts (optional)
+envFile: string                           # Shell file with variables, the default is .envrc (optional)
+frozen: bool                              # Refuse a stale dependency lock, the default is true (optional)
+factory: Factory                          # Facts about the repository for forge-factory (optional)
 ```
 
 ### Root Fields
@@ -137,7 +148,6 @@ An entry that names an engine carries no `type` and no composition list.
 **Engine Types:**
 - `builder` - Multi-step build orchestration
 - `testenv` - Test environment setup
-- `dependency-detector` - Dependency detection for lazy rebuild
 
 **Multi-Engine Orchestration:**
 
@@ -246,71 +256,23 @@ test:
     runner: "forge://go-test"
 ```
 
-#### `oapiCodegenHelper` (OAPICodegenHelper, optional)
-
-OpenAPI code generation helper configuration.
-
-**Example:**
-```yaml
-oapiCodegenHelper: {}
-```
-
 ## Build Configuration
 
-The `build` section defines which artifacts to build and how to track them.
-
-### Schema
+The `build` section lists the artifacts to build. Each entry follows the [BuildSpec specification](#buildspec-specification).
 
 ```yaml
 build:
-  artifactStorePath: string    # Path to artifact store file
-  specs:                       # Array of BuildSpec objects
-    - name: string
-      src: string
-      dest: string
-      builder: string
+  - name: my-app
+    src: ./cmd/my-app
+    dest: ./build/bin
+    engine: forge://go-build
+
+  - name: my-container
+    src: ./containers/my-app/Containerfile
+    engine: forge://container-build
 ```
 
-### Fields
-
-#### `artifactStorePath` (string, required)
-
-Path to the artifact store YAML file where forge tracks built artifacts with metadata.
-
-**Default:** `.ignore.artifact-store.yaml`
-
-**Example:**
-```yaml
-build:
-  artifactStorePath: .ignore.artifact-store.yaml
-```
-
-The artifact store file is automatically created and managed by forge. It contains:
-- Artifact name and type
-- Build version (from git)
-- Build timestamp
-- Artifact location
-
-**Automatic Pruning:** The artifact store automatically retains only the 3 most recent build artifacts for each unique `type:name` combination. Older artifacts are automatically removed when the store is updated. This prevents unbounded growth while maintaining recent build history. Test environments are NOT pruned and retain all historical data.
-
-#### `specs` (array of BuildSpec, required)
-
-List of artifacts to build. Each entry follows the [BuildSpec specification](#buildspec-specification).
-
-**Example:**
-```yaml
-build:
-  artifactStorePath: .ignore.artifact-store.yaml
-  specs:
-    - name: my-app
-      src: ./cmd/my-app
-      dest: ./build/bin
-      builder: forge://go-build
-
-    - name: my-container
-      src: ./containers/my-app/Containerfile
-      builder: forge://container-build
-```
+The artifact store file is automatically created and managed by forge. The file holds the name, the type, the version, the build time and the place of each artifact. The artifact store retains only the 3 most recent build artifacts for each unique `type:name` combination.
 
 ## BuildSpec Specification
 
@@ -512,7 +474,7 @@ build:
 - name: my-cli-tool
   src: ./cmd/my-cli-tool
   dest: ./build/bin
-  builder: forge://go-build
+  engine: forge://go-build
 ```
 
 **Results in:**
@@ -525,7 +487,7 @@ build:
 ```yaml
 - name: my-api
   src: ./containers/my-api/Containerfile
-  builder: forge://container-build
+  engine: forge://container-build
 ```
 
 **Results in:**
@@ -669,7 +631,7 @@ pinned tooling arrives through `forge-factory sync`.
 - `name` - Binary name
 - `src` - Go package path
 - `dest` - Output directory
-- `builder: forge://go-build`
+- `engine: forge://go-build`
 
 **Features:**
 - Automatic dependency detection for Go main packages
@@ -684,7 +646,7 @@ pinned tooling arrives through `forge-factory sync`.
 - name: my-app
   src: ./cmd/my-app
   dest: ./build/bin
-  builder: forge://go-build
+  engine: forge://go-build
 ```
 
 **Build Command:**
@@ -726,7 +688,7 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 **Required BuildSpec Fields:**
 - `name` - Image name
 - `src` - Path to Containerfile
-- `builder: forge://container-build`
+- `engine: forge://container-build`
 
 **Optional BuildSpec Fields:**
 - `dest` - Registry prefix (default: uses local tagging)
@@ -740,7 +702,7 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 - name: my-api
   src: ./containers/my-api/Containerfile
   dest: localhost:5000
-  builder: forge://container-build
+  engine: forge://container-build
 ```
 
 **Build Command:**
@@ -779,7 +741,7 @@ tool := mcp.Tool{
 - name: my-artifact
   src: ./source
   dest: ./output
-  builder: forge://my-custom-engine
+  engine: forge://my-custom-engine
 ```
 
 ## Test Configuration
@@ -1067,9 +1029,6 @@ test:
   # Linting
   - name: lint
     runner: "forge://go-lint"
-
-# OpenAPI code generation (optional)
-oapiCodegenHelper: {}
 ```
 
 ## Artifact Store Schema
@@ -1203,11 +1162,11 @@ dest: localhost:5000
 ```yaml
 # Go binaries: use go-build
 - name: my-binary
-  builder: forge://go-build
+  engine: forge://go-build
 
 # Container images: use container-build
 - name: my-image
-  builder: forge://container-build
+  engine: forge://container-build
 ```
 
 ### 5. Self-Hosting
@@ -1216,18 +1175,17 @@ Build tools should build themselves:
 
 ```yaml
 build:
-  specs:
-    # forge builds itself
-    - name: forge
-      src: ./cmd/forge
-      dest: ./build/bin
-      builder: forge://go-build
+  # forge builds itself
+  - name: forge
+    src: ./cmd/forge
+    dest: ./build/bin
+    engine: forge://go-build
 
-    # go-build builds itself
-    - name: go-build
-      src: ./cmd/go-build
-      dest: ./build/bin
-      builder: forge://go-build
+  # go-build builds itself
+  - name: go-build
+    src: ./cmd/go-build
+    dest: ./build/bin
+    engine: forge://go-build
 ```
 
 ### 6. File Ignoring
@@ -1247,14 +1205,7 @@ build/
 To validate your `forge.yaml`:
 
 ```bash
-# Try building
-forge build
-
-# Check for syntax errors
-yq eval . forge.yaml
-
-# Verify all source paths exist
-# (forge will validate this during build)
+forge config validate
 ```
 
 ## Migration from .project.yaml
@@ -1267,7 +1218,7 @@ If migrating from `.project.yaml`:
    ```
 
 2. **Update structure:**
-   - Add `build.specs` array
+   - Add the list `build`
    - Convert old build config to BuildSpec format
    - Update engine references to use `forge://` protocol
 

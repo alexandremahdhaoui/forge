@@ -69,7 +69,6 @@ In `forge.yaml`:
 ```yaml
 test:
   - name: verify-tags
-    stage: verify-tags
     runner: forge://go-lint-tags
 ```
 

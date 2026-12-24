@@ -15,9 +15,11 @@ Add a build target to `forge.yaml`:
 ```yaml
 build:
   - name: format-code
-    command: gofumpt
-    args: ["-w", "./..."]
+    src: .
     engine: forge://generic-builder
+    spec:
+      command: gofumpt
+      args: ["-w", "./..."]
 ```
 
 Run the build:
@@ -70,13 +72,14 @@ Example:
 ```yaml
 build:
   - name: generate-proto
-    command: protoc
-    args:
-      - "--go_out={{ .Dest }}"
-      - "{{ .Src }}/api.proto"
     src: ./proto
     dest: ./pkg/api
     engine: forge://generic-builder
+    spec:
+      command: protoc
+      args:
+        - "--go_out={{ .Dest }}"
+        - "{{ .Src }}/api.proto"
 ```
 
 ## How do I run custom scripts?
@@ -84,11 +87,13 @@ build:
 ```yaml
 build:
   - name: custom-build
-    command: ./scripts/build.sh
-    args: ["{{ .Name }}", "{{ .Version }}"]
-    env:
-      BUILD_MODE: production
+    src: .
     engine: forge://generic-builder
+    spec:
+      command: ./scripts/build.sh
+      args: ["{{ .Name }}", "{{ .Version }}"]
+      env:
+        BUILD_MODE: production
 ```
 
 ## How does it work?

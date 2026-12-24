@@ -26,7 +26,7 @@ An engine is an MCP server that performs a specific task. Forge communicates wit
 1. Create `cmd/my-engine/forge-dev.yaml`:
 ```yaml
 name: my-engine
-type: builder
+kind: builder
 version: 0.1.0
 openapi:
   specPath: ./spec.openapi.yaml

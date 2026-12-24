@@ -13,7 +13,6 @@ Go's built-in test runner outputs plain text that's hard to parse for CI systems
 ```yaml
 test:
   - name: unit
-    stage: unit
     runner: forge://go-test
 ```
 

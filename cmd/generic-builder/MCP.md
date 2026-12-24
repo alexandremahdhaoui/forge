@@ -107,18 +107,21 @@ Arguments support Go template syntax with these fields:
 In `forge.yaml`:
 ```yaml
 build:
-  specs:
-    - name: format-code
+  - name: format-code
+    src: .
+    engine: forge://generic-builder
+    spec:
       command: gofumpt
       args: ["-w", "./..."]
       context: .
-      builder: forge://generic-builder
 
-    - name: generate-mocks
+  - name: generate-mocks
+    src: .
+    dest: ./mocks
+    engine: forge://generic-builder
+    spec:
       command: mockery
       args: ["--all", "--output", "{{ .Dest }}"]
-      dest: ./mocks
-      builder: forge://generic-builder
 ```
 
 ## Use Cases

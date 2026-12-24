@@ -200,9 +200,10 @@ test:
   - name: integration
     runner: forge://go-test
     testenv: forge://testenv
-    env:
-      GIT_CHART_REPO: "https://github.com/example/charts.git"
-      GIT_CHART_PATH: "charts/my-chart"
+    spec:
+      env:
+        GIT_CHART_REPO: "https://github.com/example/charts.git"
+        GIT_CHART_PATH: "charts/my-chart"
 ```
 
 **Recommendation**: Use public repositories for CI/CD. Use local git daemon only for offline development/testing.

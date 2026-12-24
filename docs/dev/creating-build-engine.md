@@ -73,7 +73,6 @@ build:
     src: ./cmd/my-engine
     dest: ./build/bin
     engine: forge://go-build
-    depends: [generate-my-engine]
 ```
 
 ## When to use generic-builder instead?

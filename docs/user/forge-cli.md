@@ -345,17 +345,16 @@ Add `format-code` as the first build spec to ensure code is formatted before bui
 ```yaml
 # forge.yaml
 build:
-  specs:
-    # Format code first
-    - name: format-code
-      src: .
-      builder: forge://go-format
+  # Format code first
+  - name: format-code
+    src: .
+    engine: forge://go-format
 
-    # Then build binaries
-    - name: my-app
-      src: ./cmd/my-app
-      dest: ./build/bin
-      builder: forge://go-build
+  # Then build binaries
+  - name: my-app
+    src: ./cmd/my-app
+    dest: ./build/bin
+    engine: forge://go-build
 ```
 
 #### How It Works
@@ -1137,13 +1136,12 @@ Override the default artifact store path:
 
 ```yaml
 # forge.yaml
+artifactStorePath: ./custom-path/artifacts.yaml
 build:
-  artifactStorePath: ./custom-path/artifacts.yaml
-  specs:
-    - name: my-app
-      src: ./cmd/my-app
-      dest: ./build/bin
-      builder: forge://go-build
+  - name: my-app
+    src: ./cmd/my-app
+    dest: ./build/bin
+    engine: forge://go-build
 ```
 
 ### Custom Test Environment Configuration
@@ -1154,12 +1152,17 @@ Configure test stages in forge.yaml:
 # forge.yaml
 test:
   - name: integration
-    engine: "forge://testenv"
+    testenv: "alias://setup-integration"
     runner: "forge://go-test"
-    config:
-      registry:
-        enabled: true
-        autoPush: true  # Automatically push images after build
+engines:
+  - alias: setup-integration
+    type: testenv
+    testenv:
+      - engine: "forge://testenv-kind"
+      - engine: "forge://testenv-lcr"
+        spec:
+          enabled: true
+          autoPushImages: true  # Automatically push images after build
 ```
 
 **Workflow:**

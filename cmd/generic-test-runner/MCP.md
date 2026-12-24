@@ -95,16 +95,16 @@ In `forge.yaml`:
 ```yaml
 test:
   - name: lint
-    stage: lint
     runner: forge://generic-test-runner
-    command: golangci-lint
-    args: ["run", "./..."]
+    spec:
+      command: golangci-lint
+      args: ["run", "./..."]
 
   - name: security
-    stage: security
     runner: forge://generic-test-runner
-    command: gosec
-    args: ["-fmt=json", "./..."]
+    spec:
+      command: gosec
+      args: ["-fmt=json", "./..."]
 ```
 
 Run with:

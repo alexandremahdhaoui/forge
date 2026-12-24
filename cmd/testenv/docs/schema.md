@@ -9,7 +9,6 @@ This document describes the configuration options for `testenv` in `forge.yaml`.
 ```yaml
 test:
   - name: integration
-    stage: integration
     testenv: forge://testenv
     runner: forge://go-test
 ```
@@ -21,7 +20,6 @@ test:
 | Field | Type | Description |
 |-------|------|-------------|
 | `name` | string | The name of the test stage. |
-| `stage` | string | Stage identifier (e.g., "unit", "integration", "e2e"). |
 | `testenv` | string | Engine URL for test environment orchestration. Must be `forge://testenv`. |
 | `runner` | string | Engine URL for running tests (e.g., `forge://go-test`). |
 
@@ -70,7 +68,6 @@ engines:
 ```yaml
 test:
   - name: integration
-    stage: integration
     testenv: forge://testenv
     runner: forge://go-test
 ```
@@ -104,8 +101,7 @@ engines:
 
 test:
   - name: integration
-    stage: integration
-    testenv: integration-env
+    testenv: alias://integration-env
     runner: forge://go-test
 ```
 
@@ -114,17 +110,14 @@ test:
 ```yaml
 test:
   - name: unit
-    stage: unit
     runner: forge://go-test
     # No testenv needed for unit tests
 
   - name: integration
-    stage: integration
     testenv: forge://testenv
     runner: forge://go-test
 
   - name: e2e
-    stage: e2e
     testenv: forge://testenv
     runner: forge://go-test
 ```

@@ -13,7 +13,6 @@ Go test files without build tags run in ALL test stages or get silently skipped.
 ```yaml
 test:
   - name: verify-tags
-    stage: verify-tags
     runner: forge://go-lint-tags
 ```
 

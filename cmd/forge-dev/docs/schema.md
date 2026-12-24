@@ -9,6 +9,8 @@ This document describes the configuration files required for `forge-dev` code ge
 
 ## forge-dev.yaml Schema
 
+`api/forge-dev.v1.yaml` describes every key of `forge-dev.yaml`. forge-dev refuses every key and value that this document does not allow, and names the line, the column and the repair.
+
 ```yaml
 # Required: Engine name (lowercase alphanumeric with hyphens)
 name: my-engine
@@ -357,6 +359,7 @@ openapi:
 generate:
   packageName: main
   docsBaseURL: https://raw.githubusercontent.com/alexandremahdhaoui/forge-ci/refs/heads/main
+layout:
   tools:
     - name: get
       description: Read one record.
@@ -368,7 +371,7 @@ generate:
       input: StatePutInput
 ```
 
-### generate.tools
+### layout.tools
 
 | Field | Required | Means |
 |---|---|---|

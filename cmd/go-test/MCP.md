@@ -80,13 +80,10 @@ In `forge.yaml`:
 ```yaml
 test:
   - name: unit
-    stage: unit
-    engine: forge://testenv
     runner: forge://go-test
 
   - name: integration
-    stage: integration
-    engine: forge://testenv
+    testenv: forge://testenv
     runner: forge://go-test
 ```
 

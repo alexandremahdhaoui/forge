@@ -15,7 +15,6 @@ Add testenv to your forge.yaml:
 ```yaml
 test:
   - name: integration
-    stage: integration
     testenv: forge://testenv
     runner: forge://go-test
 ```

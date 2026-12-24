@@ -22,7 +22,7 @@ Create 3 files in your engine directory (`cmd/my-engine/`):
 **1. forge-dev.yaml** - Engine metadata:
 ```yaml
 name: my-engine
-type: builder  # or: test-runner, testenv-subengine, dependency-detector
+kind: builder  # or: test-runner, testenv-subengine, dependency-detector
 version: 0.15.0
 openapi:
   specPath: ./spec.openapi.yaml
@@ -62,7 +62,7 @@ forge build generate-my-engine  # Assuming forge.yaml has the build target
 | Field | Required | Description |
 |-------|----------|-------------|
 | `name` | Yes | Engine name (lowercase, hyphens allowed) |
-| `type` | Yes | `builder`, `test-runner`, `testenv-subengine`, or `dependency-detector` |
+| `kind` | Yes | `builder`, `test-runner`, `testenv-subengine`, or `dependency-detector` |
 | `version` | Yes | Semantic version (x.y.z) |
 | `description` | No | Human-readable description |
 | `openapi.specPath` | Yes | Path to OpenAPI spec file |
@@ -77,7 +77,7 @@ For engines with multi-package architectures, you can generate the `Spec` struct
 
 ```yaml
 name: my-engine
-type: builder
+kind: builder
 version: 0.15.0
 openapi:
   specPath: ./spec.openapi.yaml
@@ -147,7 +147,7 @@ All generated files include a checksum header. Regeneration is skipped if source
 
 Create a file (e.g., `build.go`) and implement the typed function:
 
-**For `type: builder`:**
+**For `kind: builder`:**
 ```go
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) (*forge.Artifact, error) {
     // spec.OutputDir, spec.Verbose are typed and validated
@@ -155,14 +155,14 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) (*forge.A
 }
 ```
 
-**For `type: test-runner`:**
+**For `kind: test-runner`:**
 ```go
 func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestReport, error) {
     return &forge.TestReport{Passed: true, ...}, nil
 }
 ```
 
-**For `type: testenv-subengine`:**
+**For `kind: testenv-subengine`:**
 ```go
 func Create(ctx context.Context, input engineframework.CreateInput, spec *Spec) (*engineframework.TestEnvArtifact, error) {
     return &engineframework.TestEnvArtifact{...}, nil
@@ -173,7 +173,7 @@ func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) 
 }
 ```
 
-**For `type: dependency-detector`:** Implement `detectDependencies` tool manually (detector inputs vary).
+**For `kind: dependency-detector`:** Implement `detectDependencies` tool manually (detector inputs vary).
 
 The generated `zz_generated.main.go` references your function by name. The `SetupMCPServer()` in `zz_generated.mcp.go` handles parsing, validation, and MCP registration.
 
@@ -190,7 +190,6 @@ build:
     src: ./cmd/my-engine
     dest: ./build/bin
     engine: forge://go-build
-    depends: [generate-my-engine]
 ```
 
 Build:

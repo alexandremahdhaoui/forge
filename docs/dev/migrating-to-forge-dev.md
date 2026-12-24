@@ -87,7 +87,7 @@ Create `cmd/<your-engine>/forge-dev.yaml`:
 
 ```yaml
 name: your-engine
-type: builder          # or: test-runner, testenv-subengine, dependency-detector
+kind: builder          # or: test-runner, testenv-subengine, dependency-detector
 version: 0.15.0
 description: What your engine does
 openapi:
@@ -265,7 +265,6 @@ build:
     src: ./cmd/your-engine
     dest: ./build/bin
     engine: forge://go-build
-    depends: [gen-your-engine]
 ```
 
 ### Step 6: Generate and test

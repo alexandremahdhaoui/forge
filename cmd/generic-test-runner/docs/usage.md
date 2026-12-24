@@ -13,7 +13,6 @@ Not every test tool produces structured output. generic-test-runner executes any
 ```yaml
 test:
   - name: security
-    stage: security
     runner: forge://generic-test-runner
     spec:
       command: gosec
