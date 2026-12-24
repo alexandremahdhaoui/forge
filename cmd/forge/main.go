@@ -195,11 +195,6 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
-	case "ui":
-		if err := runUI(cmdArgs); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
-		}
 	case "list":
 		if err := runList(cmdArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -381,7 +376,6 @@ More:
                                   list-env, get-env, create-env, delete-env
   docs <list|get> [name]          Read this project's documentation
   config validate [path]          Check a forge.yaml without running anything
-  ui                              The terminal dashboard
   version                         What forge this is
   help                            This message
 

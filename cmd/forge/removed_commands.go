@@ -19,6 +19,7 @@ import "fmt"
 var archivedProjectOfRemovedCommand = map[string]string{
 	"ws":        "forge-station",
 	"workspace": "forge-station",
+	"ui":        "forge-ui",
 }
 
 func refuseRemovedCommand(verb string) error {
