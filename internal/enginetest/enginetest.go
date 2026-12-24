@@ -161,12 +161,9 @@ func TestMCPMode(t *testing.T, engine Engine) {
 
 		select {
 		case <-done:
-			// Process exited
 		case <-time.After(1 * time.Second):
-			// Kill the process if it's still running
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-			}
+			_ = cmd.Process.Kill()
+			<-done
 		}
 
 		// Check stderr for obvious errors
