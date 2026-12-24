@@ -26,22 +26,34 @@ import (
 
 var generatorLine = regexp.MustCompile(`^(?:Code generated |Source: |SourceChecksum: )`)
 
-func CopyrightAbove(dir string) (licensePath, copyright string, err error) {
+type License struct {
+	Path      string
+	Copyright string
+	Note      string
+}
+
+func LicenseAbove(dir string) (License, error) {
 	root, err := repositoryAbove(dir)
 	if err != nil || root == "" {
-		return "", "", err
+		return License{}, err
 	}
+
+	path := filepath.Join(root, licenseName)
+	noHeader := ", so the generated files get no license header"
+	repair := ". Run the program license-header, then forge build --force"
 
 	license, err := readLicense(root, []string{licenseName})
-	if err != nil {
-		return "", "", err
-	}
 
-	if !license.exists() || license.apache && license.holder == "" {
-		return "", "", fmt.Errorf("the repository %s: %s", root, license.problem(nil))
+	switch {
+	case err != nil:
+		return License{Note: fmt.Sprintf("reading the license of %s: %v%s", root, err, noHeader)}, nil
+	case !license.exists():
+		return License{Note: path + " is missing" + noHeader + repair}, nil
+	case license.apache && license.holder == "":
+		return License{Path: path, Note: path + " names no copyright holder" + noHeader + repair}, nil
+	default:
+		return License{Path: path, Copyright: copyrightOfApacheLicense(license.text)}, nil
 	}
-
-	return filepath.Join(root, licenseName), copyrightOfApacheLicense(license.text), nil
 }
 
 func repositoryAbove(dir string) (string, error) {
@@ -87,7 +99,10 @@ func AddToGenerated(path string, content []byte, copyright string) []byte {
 	}
 
 	var updated bytes.Buffer
-	updated.WriteString(strings.TrimRight(string(content[:marks]), "\n") + "\n" + lang.blankLine + "\n")
+	updated.WriteString(strings.TrimRight(string(content[:marks]), "\n") + "\n")
+	if lang.header.open == "" {
+		updated.WriteString(strings.TrimRight(lang.header.prefix, " ") + "\n")
+	}
 	updated.WriteString(renderHeader(lang.header, copyright, "\n"))
 	if rest := bytes.TrimLeft(content[marks:], "\n"); len(rest) > 0 {
 		updated.WriteString(lang.blankLine + "\n")

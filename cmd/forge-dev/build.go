@@ -104,9 +104,12 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return nil, fmt.Errorf("docs/usage.md is required but not found at %s", usagePath)
 	}
 
-	licensePath, copyright, err := licenseheader.CopyrightAbove(srcDir)
+	license, err := licenseheader.LicenseAbove(srcDir)
 	if err != nil {
 		return nil, fmt.Errorf("reading the license for the header of the generated files: %w", err)
+	}
+	if license.Note != "" {
+		log.Printf("forge-dev: %s", license.Note)
 	}
 
 	configPath := filepath.Join(srcDir, ConfigFileName)
@@ -180,14 +183,14 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		log.Printf("forge-dev: successfully generated %d files for %s", len(generatedFiles), config.Name)
 
 		outputs := generatedPaths(srcDir, generatedFiles, specTypesCtx)
-		if err := addLicenseHeaders(outputs, copyright); err != nil {
+		if err := addLicenseHeaders(outputs, license.Copyright); err != nil {
 			return nil, err
 		}
 
 		inputs := append([]string{configPath}, config.specPaths(srcDir)...)
 		inputs = append(inputs, usagePath)
-		if licensePath != "" {
-			inputs = append(inputs, licensePath)
+		if license.Path != "" {
+			inputs = append(inputs, license.Path)
 		}
 
 		dependencies, err := recordedFiles(append(inputs, outputs...))
