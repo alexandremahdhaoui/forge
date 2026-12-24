@@ -31,6 +31,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/internal/godeps"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
@@ -407,12 +408,14 @@ func sourceRootOfAnUntaggedBuild(label, src string) (string, bool) {
 		return "", false
 	}
 
-	abs, err := filepath.Abs(src)
+	source, err := workdir.Resolve(src)
 	if err != nil {
 		return "", false
 	}
 
-	return forgepath.ModuleRootOf(abs)
+	root, ok := forgepath.ModuleRootOf(source)
+
+	return root.Path(), ok
 }
 
 // gitLabel is the human name of this build. The pipeline's version wins when

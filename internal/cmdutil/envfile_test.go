@@ -187,7 +187,7 @@ func TestSourceEnvFile_ImportsWhatASourcedFileExports(t *testing.T) {
 	t.Setenv("DIRECT", "")
 	os.Unsetenv("DIRECT")
 
-	if err := SourceEnvFile("envrc"); err != nil {
+	if err := SourceEnvFile(t.Context(), "envrc"); err != nil {
 		t.Fatalf("SourceEnvFile failed: %v", err)
 	}
 
@@ -213,7 +213,7 @@ func TestSourceEnvFile_UnsetLeavesAndUntouchedStays(t *testing.T) {
 	t.Setenv("DOOMED", "present")
 	t.Setenv("UNTOUCHED", "kept")
 
-	if err := SourceEnvFile("envrc"); err != nil {
+	if err := SourceEnvFile(t.Context(), "envrc"); err != nil {
 		t.Fatalf("SourceEnvFile failed: %v", err)
 	}
 

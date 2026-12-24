@@ -16,9 +16,9 @@ package cmdutil
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 )
@@ -143,17 +143,8 @@ func shellQuote(s string) string {
 	return "'" + escaped + "'"
 }
 
-// executeEnvFileInShell executes the environment file in a bash shell
-// and captures the resulting environment variables.
-func executeEnvFileInShell(path string) ([]byte, error) {
-	// Quote the path for shell safety
-	quotedPath := shellQuote(path)
-
-	// Build the shell command: source the file and print env with null-termination
-	shellCmd := fmt.Sprintf("source %s && env -0", quotedPath)
-
-	// Execute in bash
-	cmd := exec.Command("/bin/bash", "-c", shellCmd)
+func executeEnvFileInShell(ctx context.Context, path string) ([]byte, error) {
+	cmd := CommandThatEndsWith(ctx, "/bin/bash", "-c", fmt.Sprintf("source %s && env -0", shellQuote(path)))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -198,14 +189,14 @@ func parseEnvOutput(output []byte) map[string]string {
 // exports - which is exactly how a generated env file sourced from a
 // managed block lost every variable except the one the block exported
 // directly.
-func SourceEnvFile(envFilePath string) error {
+func SourceEnvFile(ctx context.Context, envFilePath string) error {
 	// Step 1: Validate the path
 	if err := validateEnvFilePath(envFilePath); err != nil {
 		return fmt.Errorf("invalid env file path: %w", err)
 	}
 
 	// Step 2: Execute the file in a shell and capture the resulting env
-	output, err := executeEnvFileInShell(envFilePath)
+	output, err := executeEnvFileInShell(ctx, envFilePath)
 	if err != nil {
 		return fmt.Errorf("failed to execute env file: %w", err)
 	}

@@ -21,6 +21,7 @@ import (
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 
 	"sigs.k8s.io/yaml"
@@ -67,8 +68,8 @@ type factoryEngines struct {
 	} `json:"modules"`
 }
 
-func Load(spec *forge.Spec, specDir string) (Registry, error) {
-	r := Registry{innerDir: specDir}
+func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
+	r := Registry{innerDir: specDir.Path()}
 
 	if spec != nil {
 		r.inner = spec.Registry()
@@ -129,21 +130,10 @@ func declaredModuleVersion(root, module string) (string, error) {
 	return "", nil
 }
 
-func factoryRoot(from string) (string, bool) {
-	dir := from
+func factoryRoot(from workdir.Directory) (string, bool) {
+	root, ok := from.NearestAbove(workdir.Holds("forge-factory.yaml"))
 
-	for {
-		if info, err := os.Stat(filepath.Join(dir, "forge-factory.yaml")); err == nil && !info.IsDir() {
-			return dir, true
-		}
-
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", false
-		}
-
-		dir = parent
-	}
+	return root.Path(), ok
 }
 
 var (

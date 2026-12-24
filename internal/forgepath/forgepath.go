@@ -26,6 +26,7 @@ import (
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
@@ -112,25 +113,18 @@ func findForgeRepoUncached() (string, error) {
 		return "", fmt.Errorf("failed to get executable path: %w", err)
 	}
 
-	// Resolve symlinks
 	execPath, err = filepath.EvalSymlinks(execPath)
 	if err != nil {
 		return "", fmt.Errorf("failed to resolve executable symlinks: %w", err)
 	}
 
-	// Walk up the directory tree
-	dir := filepath.Dir(execPath)
-	for {
-		if IsForgeRepo(dir) {
-			return dir, nil
-		}
+	dir, err := workdir.Resolve(filepath.Dir(execPath))
+	if err != nil {
+		return "", err
+	}
 
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			// Reached filesystem root
-			break
-		}
-		dir = parent
+	if repository, ok := dir.NearestAbove(IsForgeRepo); ok {
+		return repository.Path(), nil
 	}
 
 	return "", fmt.Errorf("forge repository not found (checked: env var, go list, executable path)")
@@ -247,26 +241,16 @@ func IsExternalModule(path string) bool {
 	return strings.Contains(firstSegment, ".")
 }
 
-// cwdHasModuleContext checks whether the current working directory is inside
-// a Go module or workspace. It walks up from CWD looking for go.mod or go.work.
 func cwdHasModuleContext() bool {
-	dir, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
 		return false
 	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return true
-		}
-		if _, err := os.Stat(filepath.Join(dir, "go.work")); err == nil {
-			return true
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return false
-		}
-		dir = parent
-	}
+
+	_, inModule := current.NearestAbove(workdir.Holds("go.mod"))
+	_, inWorkspace := current.NearestAbove(workdir.Holds("go.work"))
+
+	return inModule || inWorkspace
 }
 
 func EngineCommand(packageName, forgeVersion string) (string, []string, error) {
@@ -325,12 +309,12 @@ func IsForgeWorkspaceMember() bool {
 }
 
 func cwdOrDot() string {
-	cwd, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
 		return "."
 	}
 
-	return cwd
+	return current.Path()
 }
 
 func buildLocalEngine(packageName string) (string, []string, error) {
@@ -373,27 +357,29 @@ func forgeCheckoutNamedBy(dir, source string) (string, error) {
 	return dir, nil
 }
 
-// BuildEngineFromSource compiles the main package at pkgDir into the
-// enclosing module's build/local-engines/<name> and answers the binary, so
-// an engine run from source keeps the caller's working directory. The
-// module root is the nearest go.mod above pkgDir.
 func BuildEngineFromSource(pkgDir, name string) (string, error) {
-	moduleRoot, ok := ModuleRootOf(pkgDir)
+	source, err := allowlist.Directory(pkgDir)
+	if err != nil {
+		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
+	}
+
+	root, ok := ModuleRootOf(source.Directory())
 	if !ok {
 		return "", fmt.Errorf("building engine %s from %s: no go.mod above it", name, pkgDir)
 	}
 
-	for _, dir := range []string{pkgDir, moduleRoot} {
-		if err := allowlist.Directory(dir); err != nil {
-			return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
-		}
+	allowedRoot, err := allowlist.Directory(root.Path())
+	if err != nil {
+		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
 	}
+
+	moduleRoot := allowedRoot.Path()
 
 	if err := checkReplacedModules(moduleRoot); err != nil {
 		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
 	}
 
-	rel, err := filepath.Rel(moduleRoot, pkgDir)
+	rel, err := filepath.Rel(moduleRoot, source.Path())
 	if err != nil {
 		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
 	}
@@ -421,19 +407,8 @@ func SourceDirLDFlag(moduleRoot string) string {
 	return "-X " + forgeModule + "/internal/forgepath.SourceDir=" + moduleRoot
 }
 
-func ModuleRootOf(dir string) (string, bool) {
-	for {
-		if info, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil && !info.IsDir() {
-			return dir, true
-		}
-
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", false
-		}
-
-		dir = parent
-	}
+func ModuleRootOf(dir workdir.Directory) (workdir.Directory, bool) {
+	return dir.NearestAbove(workdir.Holds("go.mod"))
 }
 
 func IsWorkspaceModule(packagePath string) bool {
@@ -486,23 +461,15 @@ func moduleCarries(modPath, packagePath string) bool {
 	return packagePath == modPath || strings.HasPrefix(packagePath, modPath+"/")
 }
 
-// findGoWork walks up from CWD looking for a go.work file and returns the
-// directory containing it, or "" if not found.
 func findGoWork() string {
-	dir, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
 		return ""
 	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.work")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
-	}
+
+	root, _ := current.NearestAbove(workdir.Holds("go.work"))
+
+	return root.Path()
 }
 
 // parseGoWorkUseDirs extracts directory paths from go.work use directives.

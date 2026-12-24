@@ -63,6 +63,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := startDirectory.Enter(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
 	// Global flags that come BEFORE the verb are forge's, and --cwd among
 	// them decides which workspace everything after this reads. Applying it
 	// after the workspace-bin lookup picked up the wrong .forge/bin, and
@@ -208,7 +213,7 @@ func changeToProjectDir() error {
 	if dir == "." {
 		return nil
 	}
-	if err := os.Chdir(dir); err != nil {
+	if err := enterDirectory(dir); err != nil {
 		return fmt.Errorf("cannot change to project directory %q: %w", dir, err)
 	}
 	configPath = filepath.Base(configPath)
@@ -276,14 +281,8 @@ func applyCwdOverride() {
 		return
 	}
 
-	absPath, err := filepath.Abs(cwdOverride)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: cannot resolve --cwd path %q: %v\n", cwdOverride, err)
-		os.Exit(1)
-	}
-
-	if err := os.Chdir(absPath); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: cannot change to --cwd directory %q: %v\n", absPath, err)
+	if err := enterDirectory(cwdOverride); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: cannot change to --cwd directory %q: %v\n", cwdOverride, err)
 		os.Exit(1)
 	}
 

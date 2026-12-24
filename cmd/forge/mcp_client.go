@@ -18,41 +18,33 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
+	"slices"
 
+	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// callMCPEngine calls an MCP engine with the specified tool and parameters.
-// It spawns the engine process with --mcp flag, sets up stdio transport, and calls the tool.
-// The command and args parameters specify how to execute the MCP server:
-//   - For go run: command="go", args=["run", "package/path"]
-//   - For binary: command="binary-path", args=nil
-func callMCPEngine(command string, args []string, toolName string, params interface{}) (interface{}, error) {
-	// Create command to spawn MCP server
-	// Append --mcp flag to the args
-	cmdArgs := append(args, "--mcp")
-	cmd := exec.Command(command, cmdArgs...)
-	// Inherit environment variables from parent process
-	cmd.Env = os.Environ()
+var runsToItsEnd = map[string]bool{"create": true, "delete": true}
 
-	// Forward stderr from the MCP server to show build logs
-	// Stdin/Stdout are used for JSON-RPC, but stderr is free for logs
+func callMCPEngine(command string, args []string, toolName string, params interface{}) (interface{}, error) {
+	ctx := callInProgress
+	if runsToItsEnd[toolName] {
+		ctx = context.Background()
+	}
+
+	cmd := cmdutil.CommandThatEndsWith(ctx, command, append(slices.Clone(args), "--mcp")...)
+	cmd.Env = os.Environ()
 	cmd.Stderr = os.Stderr
 
-	// Create MCP client
 	client := mcp.NewClient(&mcp.Implementation{
 		Name:    "forge-client",
 		Version: "v1.0.0",
 	}, nil)
 
-	// Create command transport
 	transport := &mcp.CommandTransport{
 		Command: cmd,
 	}
 
-	// Connect to the MCP server
-	ctx := context.Background()
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to MCP server %s %v: %w", command, args, err)

@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/google/uuid"
 )
 
@@ -40,13 +41,13 @@ type ForgeDirs struct {
 // createForgeDirs creates and returns standardized forge directories.
 // It creates the tmp directory with a unique UUID suffix and returns absolute paths.
 func createForgeDirs() (*ForgeDirs, error) {
-	// Get current working directory (root dir)
-	rootDir, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get working directory: %w", err)
+		return nil, err
 	}
 
-	// Build dir is ./build
+	rootDir := current.Path()
+
 	buildDir := filepath.Join(rootDir, "build")
 	if err := os.MkdirAll(buildDir, 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create build directory: %w", err)
@@ -73,12 +74,12 @@ func createForgeDirs() (*ForgeDirs, error) {
 // cleanupOldTmpDirs removes tmp directories older than the specified number of runs to keep.
 // It keeps the N most recent tmp-* directories based on modification time.
 func cleanupOldTmpDirs(keepCount int) error {
-	rootDir, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
-		return fmt.Errorf("failed to get working directory: %w", err)
+		return err
 	}
 
-	tmpBase := filepath.Join(rootDir, "tmp")
+	tmpBase := filepath.Join(current.Path(), "tmp")
 	if _, err := os.Stat(tmpBase); os.IsNotExist(err) {
 		return nil // No tmp directory, nothing to clean
 	}

@@ -36,7 +36,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 )
 
 // Sources name where an invocation came from, for logs and doctor output.
@@ -55,14 +57,8 @@ const (
 // pinned tooling. EnsureWorkspaceBin exposes it; Resolve labels it.
 const workspaceBinDir = ".forge/bin"
 
-// EnsureWorkspaceBin puts the enclosing workspace's pinned tooling on this
-// process's PATH, so every child - engines, delegated tools, run targets -
-// resolves it with no .envrc sourced. It walks up from wd to the first
-// directory carrying forge-factory.yaml alongside a .forge/bin directory,
-// prepends that bin dir to PATH once, and answers it; outside a workspace,
-// or when the dir is already on PATH, it changes nothing and answers "".
-func EnsureWorkspaceBin(wd string) string {
-	bin, ok := workspaceBinAbove(wd)
+func EnsureWorkspaceBin(dir allowlist.AllowedDirectory) string {
+	bin, ok := workspaceBinAbove(dir.Directory())
 	if !ok {
 		return ""
 	}
@@ -77,30 +73,21 @@ func EnsureWorkspaceBin(wd string) string {
 	return bin
 }
 
-func workspaceBinAbove(wd string) (string, bool) {
-	dir := wd
+func workspaceBinAbove(dir workdir.Directory) (string, bool) {
+	root, ok := dir.NearestAbove(func(dir string) bool {
+		info, err := os.Stat(filepath.Join(dir, workspaceBinDir))
 
-	for {
-		factory := filepath.Join(dir, "forge-factory.yaml")
-		bin := filepath.Join(dir, workspaceBinDir)
-
-		if info, err := os.Stat(factory); err == nil && !info.IsDir() {
-			if binInfo, err := os.Stat(bin); err == nil && binInfo.IsDir() {
-				return bin, true
-			}
-		}
-
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", false
-		}
-
-		dir = parent
+		return workdir.Holds("forge-factory.yaml")(dir) && err == nil && info.IsDir()
+	})
+	if !ok {
+		return "", false
 	}
+
+	return filepath.Join(root.Path(), workspaceBinDir), true
 }
 
-func WorkspaceToolInStore(wd, name string) (string, bool) {
-	bin, ok := workspaceBinAbove(wd)
+func WorkspaceToolInStore(dir workdir.Directory, name string) (string, bool) {
+	bin, ok := workspaceBinAbove(dir)
 	if !ok {
 		return "", false
 	}
