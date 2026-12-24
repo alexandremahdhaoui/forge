@@ -17,6 +17,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -100,4 +101,44 @@ func TestAProgramThatIsNoEngineNeverStarted(t *testing.T) {
 	_, err := callMCPEngine(engineInvocation{command: "true"}, "create", map[string]any{})
 	require.ErrorIs(t, err, errEngineNotStarted)
 	assert.ErrorContains(t, err, "true")
+}
+
+func TestAnEngineThatDiesDuringItsCreateStarted(t *testing.T) {
+	t.Setenv(runAsAnEngineThatDies, "true")
+
+	_, err := callMCPEngine(engineInvocation{command: os.Args[0]}, "create", map[string]any{})
+	require.ErrorContains(t, err, "MCP tool call failed")
+	assert.NotErrorIs(t, err, errEngineNotStarted)
+}
+
+func TestAnEngineThatDiedDuringItsCreateIsDeletedAgainUntilItsDeleteSucceeds(t *testing.T) {
+	workDir := t.TempDir()
+	t.Chdir(workDir)
+
+	storePath := filepath.Join(workDir, "artifact-store.yaml")
+	writeForgeSpec(t, workDir, storePath, "alias://setup", "forge://one", "forge://two")
+
+	_, commands := installFakeEngineRegistry(t, map[engineCall]error{
+		{engine: "forge://two", tool: "create"}: errors.New("connection closed"),
+		{engine: "forge://two", tool: "delete"}: errors.New("the rollback failed"),
+	})
+
+	_, err := commands.cmdCreate("integration")
+	require.ErrorContains(t, err, "connection closed")
+	require.ErrorContains(t, err, "the rollback failed")
+
+	recorded := singleRecordedEnvironment(t, storePath)
+	assert.Equal(t, []string{"forge://two"}, recorded.Subengines)
+
+	registry, commands := installFakeEngineRegistry(t, map[engineCall]error{
+		{engine: "forge://two", tool: "delete"}: errors.New("still fails"),
+	})
+	require.ErrorContains(t, commands.cmdDelete(recorded.ID), "still fails")
+	assert.Equal(t, []engineCall{{engine: "forge://two", tool: "delete"}}, registry.calls)
+	assert.Equal(t, []string{"forge://two"}, singleRecordedEnvironment(t, storePath).Subengines)
+
+	registry, commands = installFakeEngineRegistry(t, nil)
+	require.NoError(t, commands.cmdDelete(recorded.ID))
+	assert.Equal(t, []engineCall{{engine: "forge://two", tool: "delete"}}, registry.calls)
+	assertNoRecordedEnvironment(t, storePath)
 }
