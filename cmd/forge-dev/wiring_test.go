@@ -93,7 +93,7 @@ func TestConfigValidateWarnsWhenTheWiringFileIsNotThereYet(t *testing.T) {
 	dir := t.TempDir()
 	writeKindFixture(t, dir, customKindYaml()+"wiring:\n  specPath: ./wiring.yaml\n")
 
-	output := validateForgeDevConfig(mcptypes.ConfigValidateInput{Spec: map[string]interface{}{"configPath": dir}})
+	output := validateForgeDevConfig(mcptypes.ConfigValidateInput{DirectoryParams: &mcptypes.DirectoryParams{RootDir: dir}})
 
 	require.True(t, output.Valid, "%+v", output.Errors)
 
@@ -105,7 +105,7 @@ func TestConfigValidateWarnsWhenTheWiringFileIsNotThereYet(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "wiring.yaml"), []byte(smallWiring), 0o644))
 
-	output = validateForgeDevConfig(mcptypes.ConfigValidateInput{Spec: map[string]interface{}{"configPath": dir}})
+	output = validateForgeDevConfig(mcptypes.ConfigValidateInput{DirectoryParams: &mcptypes.DirectoryParams{RootDir: dir}})
 
 	require.True(t, output.Valid, "%+v", output.Errors)
 	require.Empty(t, output.Warnings)

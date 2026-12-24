@@ -24,10 +24,10 @@ import (
 )
 
 func TestDeleteSucceedsWhenTheStubEnvironmentWasNeverCreated(t *testing.T) {
-	err := deleteStubEnv(context.Background(), engineframework.DeleteInput{
+	err := Delete(context.Background(), engineframework.DeleteInput{
 		TestID:   "test-integration-00000000-deadbeef",
 		Metadata: map[string]string{},
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("expected delete to succeed on a stub environment that is not there, got %v", err)
 	}

@@ -424,6 +424,15 @@ build:
   - name: gen-testenv-lcr
     src: ./cmd/testenv-lcr
     engine: forge://forge-dev
+  - name: gen-testenv-stub
+    src: ./cmd/testenv-stub
+    engine: forge://forge-dev
+  - name: gen-testenv
+    src: ./cmd/testenv
+    engine: forge://forge-dev
+  - name: gen-forge-dev
+    src: ./cmd/forge-dev
+    engine: forge://forge-dev
 
   # Containers
   - name: for-testing-purposes

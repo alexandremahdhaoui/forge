@@ -36,12 +36,8 @@ The testenv system provides a composable, extensible way to create and manage te
 
 **Example Usage**:
 ```bash
-# Via MCP
-./build/bin/testenv --mcp
-
-# CLI (for debugging)
-./build/bin/testenv create integration
-./build/bin/testenv delete test-integration-20250106-abc123
+forge test create-env integration
+forge test delete-env integration test-integration-20250106-abc123
 ```
 
 ### 2. testenv-kind (Subengine)

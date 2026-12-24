@@ -79,7 +79,7 @@ This allows testenv-lcr to use the kubeconfig from testenv-kind, and testenv-hel
 
 ## What's next?
 
-- [schema.md](schema.md) - Configuration reference
+- [environment.md](environment.md) - Keys of forge.yaml, recorded environments and variables
 - [MCP.md](../MCP.md) - MCP tool documentation
 - [testenv-kind](../../testenv-kind/docs/usage.md) - Kind cluster subengine
 - [testenv-lcr](../../testenv-lcr/docs/usage.md) - Local container registry subengine

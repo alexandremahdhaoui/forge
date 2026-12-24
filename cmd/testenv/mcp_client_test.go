@@ -22,7 +22,6 @@ import (
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
-	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 	"github.com/stretchr/testify/require"
 )
@@ -78,9 +77,9 @@ func TestAMemberOutsideTheWorkspaceMaterializesThroughForgeFactoryFromTheCallers
 func pinTestenvVersion(t *testing.T, version string) {
 	t.Helper()
 
-	previous := versionInfo
-	versionInfo = &engineversion.Info{ToolName: "testenv", Version: version, CommitSHA: "abc1234", BuildTimestamp: "now"}
-	t.Cleanup(func() { versionInfo = previous })
+	previousVersion, previousCommit, previousTime := Version, CommitSHA, BuildTimestamp
+	Version, CommitSHA, BuildTimestamp = version, "abc1234", "now"
+	t.Cleanup(func() { Version, CommitSHA, BuildTimestamp = previousVersion, previousCommit, previousTime })
 }
 
 func TestForgesOwnEngineRunsFromTheForgeModuleDirectory(t *testing.T) {

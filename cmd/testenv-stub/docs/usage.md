@@ -40,8 +40,12 @@ test:
 | Output | Value |
 |--------|-------|
 | `TESTENV_STUB_ACTIVE` env var | `true` |
-| Marker file | `stub-marker.txt` in tmpDir |
-| Metadata | Timestamps and test identifiers |
+| File `testenv-stub.marker` | `stub-marker.txt` in tmpDir |
+| Metadata `testenv-stub.createdAt` | Time of the creation, such as `2025-01-06T10:00:00Z` |
+| Metadata `testenv-stub.testID` | Test environment ID, such as `test-unit-20250106-abc123` |
+| Metadata `testenv-stub.stage` | Test stage name, such as `unit` |
+
+`create` needs a few milliseconds and starts no external program. `delete` does nothing, because testenv removes tmpDir. Several environments can exist at the same time, because each one has its own tmpDir.
 
 ## What's next?
 

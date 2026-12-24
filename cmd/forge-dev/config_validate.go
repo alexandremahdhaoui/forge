@@ -15,89 +15,27 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 
-	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// handleConfigValidate validates forge-dev configuration.
-// It validates both forge-dev.yaml schema and the referenced spec.openapi.yaml.
-//
-// The input.Spec should contain:
-//   - "configPath": string - path to the directory containing forge-dev.yaml
-//
-// Returns ConfigValidateOutput with valid=true if all validations pass,
-// or with errors for invalid configuration.
-func handleConfigValidate(
-	_ context.Context,
-	_ *mcp.CallToolRequest,
-	input mcptypes.ConfigValidateInput,
-) (*mcp.CallToolResult, any, error) {
-	output := validateForgeDevConfig(input)
-
-	// forge-dev declares no platform: it generates code on the machine it
-	// runs on. A build entry that declares platforms for a forge-dev cell
-	// is refused here, before anything builds.
-	if len(input.Platforms) > 0 {
-		if err := engineframework.RefusePlatforms(Name, engineframework.Capabilities{}, input.Platforms); err != nil {
-			output.Valid = false
-			output.Errors = append(output.Errors, mcptypes.ValidationError{Field: "platforms", Message: err.Error()})
-		}
-	}
-
-	// Return result with appropriate success/error status
-	if output.Valid {
-		result, artifact := mcputil.SuccessResultWithArtifact(
-			"Configuration is valid",
-			output,
-		)
-		return result, artifact, nil
-	}
-
-	// Validation failed
-	result, artifact := mcputil.SuccessResultWithArtifact(
-		fmt.Sprintf("Configuration validation failed with %d error(s)", len(output.Errors)),
-		output,
-	)
-	return result, artifact, nil
-}
-
-// validateForgeDevConfig validates the forge-dev configuration.
-// It checks:
-//  1. forge-dev.yaml exists and is valid
-//  2. spec.openapi.yaml exists and is valid
-//  3. Spec schema is properly defined in the OpenAPI spec
 func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.ConfigValidateOutput {
 	var errors []mcptypes.ValidationError
 	var warnings []mcptypes.ValidationWarning
 
-	// Get configPath from spec or directoryParams
-	configPath := ""
-	if input.DirectoryParams != nil && input.DirectoryParams.RootDir != "" {
-		configPath = input.DirectoryParams.RootDir
-	}
-	if pathVal, ok := input.Spec["configPath"].(string); ok && pathVal != "" {
-		configPath = pathVal
+	if input.DirectoryParams == nil || input.DirectoryParams.RootDir == "" {
+		return &mcptypes.ConfigValidateOutput{Errors: []mcptypes.ValidationError{{
+			Field:   "src",
+			Message: "a build entry of forge-dev needs src, the directory of forge-dev.yaml",
+		}}}
 	}
 
-	if configPath == "" {
-		errors = append(errors, mcptypes.ValidationError{
-			Field:   "configPath",
-			Message: "configPath is required for forge-dev validation",
-		})
-		return &mcptypes.ConfigValidateOutput{
-			Valid:  false,
-			Errors: errors,
-		}
-	}
+	configPath := input.DirectoryParams.RootDir
 
-	// Step 1: Read and validate forge-dev.yaml
 	config, err := ReadConfig(configPath)
 	if err != nil {
 		return &mcptypes.ConfigValidateOutput{Valid: false, Errors: mcputil.MistakesOf(err, "forge-dev.yaml")}

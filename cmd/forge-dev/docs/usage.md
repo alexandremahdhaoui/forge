@@ -165,5 +165,5 @@ A generator writes no header. forge-dev adds the header to the files of every ge
 
 ## What's next?
 
-- [schema.md](schema.md) - Configuration reference
+- [forge-dev-yaml.md](forge-dev-yaml.md) - Keys of forge-dev.yaml and words of spec.openapi.yaml
 - [DESIGN.md](../../../DESIGN.md) - System design

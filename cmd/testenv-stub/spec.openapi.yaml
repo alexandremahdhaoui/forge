@@ -1,0 +1,62 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: testenv-stub Spec Schema
+  version: 0.1.0
+  description: Settings of testenv-stub
+
+components:
+  schemas:
+    Spec:
+      type: object
+      description: Settings of testenv-stub. The engine needs no setting.
+      properties:
+        envPropagation:
+          $ref: '#/components/schemas/EnvPropagation'
+    EnvPropagation:
+      type: object
+      description: Filter for the environment variables that testenv hands to the next engine. testenv applies the filter.
+      properties:
+        disabled:
+          type: boolean
+          description: Hand over no variable
+        priority:
+          type: integer
+          minimum: 0
+          description: The variable with the lowest number wins when two engines set the same variable
+        whitelist:
+          type: array
+          items:
+            type: string
+          description: Hand over only these variables. Exclude blacklist
+        blacklist:
+          type: array
+          items:
+            type: string
+          description: Hand over every variable except these. Exclude whitelist
+        envs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/EnvPropagationOverride'
+          description: Settings for one variable, by its name
+    EnvPropagationOverride:
+      type: object
+      description: Settings for one variable
+      properties:
+        priority:
+          type: integer
+          minimum: 0
+          description: Priority of this variable in place of the common priority

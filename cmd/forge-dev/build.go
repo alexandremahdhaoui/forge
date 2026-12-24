@@ -54,10 +54,15 @@ func configGeneratorSpecText(srcDir string, config *Config) (string, error) {
 	return config.openAPISpecText(srcDir)
 }
 
-// generate is the main code generation function for forge-dev.
-// It reads forge-dev.yaml and spec.openapi.yaml from the input.Src directory,
-// computes checksums to check if regeneration is needed, and generates
-// all three zz_generated files using the embedded templates.
+func Build(ctx context.Context, input mcptypes.BuildInput, _ *Spec) ([]forge.Artifact, error) {
+	artifact, err := generate(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+
+	return []forge.Artifact{*artifact}, nil
+}
+
 func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
 	srcDir := input.Src
 	if srcDir == "" {

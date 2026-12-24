@@ -1,0 +1,48 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+openapi: 3.0.3
+info:
+  title: testenv Spec Schema
+  version: 0.1.0
+  description: Settings and tools of testenv
+
+components:
+  schemas:
+    Spec:
+      type: object
+      description: testenv has no setting. The alias in forge.yaml holds the list of engines, and each engine has its own spec.
+    CreateInput:
+      type: object
+      required: [stage]
+      properties:
+        stage:
+          type: string
+          minLength: 1
+          description: Name of the test stage in forge.yaml
+    CreateOutput:
+      type: object
+      required: [testID]
+      properties:
+        testID:
+          type: string
+          description: ID of the new test environment
+    DeleteInput:
+      type: object
+      required: [testID]
+      properties:
+        testID:
+          type: string
+          minLength: 1
+          description: ID of the test environment

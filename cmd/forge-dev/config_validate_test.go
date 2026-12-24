@@ -60,9 +60,7 @@ components:
 		}
 
 		input := mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{
-				"configPath": tmpDir,
-			},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		}
 
 		output := validateForgeDevConfig(input)
@@ -92,7 +90,7 @@ generate:
 		}
 
 		output := validateForgeDevConfig(mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{"configPath": tmpDir},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		})
 
 		if !output.Valid {
@@ -123,7 +121,7 @@ generate:
 		}
 
 		output := validateForgeDevConfig(mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{"configPath": tmpDir},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		})
 
 		if output.Valid {
@@ -135,9 +133,7 @@ generate:
 		tmpDir := t.TempDir()
 
 		input := mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{
-				"configPath": tmpDir,
-			},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		}
 
 		output := validateForgeDevConfig(input)
@@ -177,9 +173,7 @@ generate:
 		}
 
 		input := mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{
-				"configPath": tmpDir,
-			},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		}
 
 		output := validateForgeDevConfig(input)
@@ -234,9 +228,7 @@ components:
 		}
 
 		input := mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{
-				"configPath": tmpDir,
-			},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		}
 
 		output := validateForgeDevConfig(input)
@@ -256,25 +248,11 @@ components:
 		}
 	})
 
-	t.Run("missing configPath returns error", func(t *testing.T) {
-		input := mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{},
-		}
+	t.Run("an entry without src is refused", func(t *testing.T) {
+		output := validateForgeDevConfig(mcptypes.ConfigValidateInput{})
 
-		output := validateForgeDevConfig(input)
-
-		if output.Valid {
-			t.Error("expected valid=false for missing configPath")
-		}
-		found := false
-		for _, err := range output.Errors {
-			if err.Field == "configPath" {
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Errorf("expected error for configPath field, got: %v", output.Errors)
+		if output.Valid || len(output.Errors) != 1 || output.Errors[0].Field != "src" {
+			t.Errorf("expected one error for src, got: %v", output.Errors)
 		}
 	})
 
@@ -310,9 +288,7 @@ components:
 		}
 
 		input := mcptypes.ConfigValidateInput{
-			Spec: map[string]interface{}{
-				"configPath": tmpDir,
-			},
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: tmpDir},
 		}
 
 		output := validateForgeDevConfig(input)
@@ -325,51 +301,4 @@ components:
 		}
 	})
 
-	t.Run("uses directoryParams.RootDir as fallback", func(t *testing.T) {
-		tmpDir := t.TempDir()
-
-		// Create valid forge-dev.yaml
-		configContent := `name: dir-params-engine
-kind: mcp-server
-profile: builder
-version: 0.1.0
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
-`
-		if err := os.WriteFile(filepath.Join(tmpDir, "forge-dev.yaml"), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("writing forge-dev.yaml: %v", err)
-		}
-
-		// Create valid spec.openapi.yaml
-		specContent := `openapi: 3.0.3
-info:
-  title: dir-params-engine Spec Schema
-  version: 0.1.0
-components:
-  schemas:
-    Spec:
-      type: object
-      properties:
-        field:
-          type: string
-`
-		if err := os.WriteFile(filepath.Join(tmpDir, "spec.openapi.yaml"), []byte(specContent), 0o644); err != nil {
-			t.Fatalf("writing spec.openapi.yaml: %v", err)
-		}
-
-		input := mcptypes.ConfigValidateInput{
-			DirectoryParams: &mcptypes.DirectoryParams{
-				RootDir: tmpDir,
-			},
-			Spec: map[string]interface{}{},
-		}
-
-		output := validateForgeDevConfig(input)
-
-		if !output.Valid {
-			t.Errorf("expected valid=true using directoryParams, got errors: %v", output.Errors)
-		}
-	})
 }

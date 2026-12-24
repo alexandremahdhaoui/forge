@@ -191,7 +191,7 @@ func TestConfigValidateWarnsWhenACellWithBothSpecsIsMissingItsProto(t *testing.T
 	dir := t.TempDir()
 	writeKindFixture(t, dir, customKindYaml()+"proto:\n  specPath: ./hello.v1.proto\n")
 
-	output := validateForgeDevConfig(mcptypes.ConfigValidateInput{Spec: map[string]interface{}{"configPath": dir}})
+	output := validateForgeDevConfig(mcptypes.ConfigValidateInput{DirectoryParams: &mcptypes.DirectoryParams{RootDir: dir}})
 
 	require.True(t, output.Valid, "%+v", output.Errors)
 
@@ -207,7 +207,7 @@ func TestConfigValidateAcceptsAProtoOnlyCellAndWarnsWhenTheProtoIsNotThereYet(t 
 	createRequiredDocs(t, dir)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "forge-dev.yaml"), []byte(protoOnlyCellYaml()), 0o644))
 
-	output := validateForgeDevConfig(mcptypes.ConfigValidateInput{Spec: map[string]interface{}{"configPath": dir}})
+	output := validateForgeDevConfig(mcptypes.ConfigValidateInput{DirectoryParams: &mcptypes.DirectoryParams{RootDir: dir}})
 
 	require.True(t, output.Valid, "%+v", output.Errors)
 	require.Len(t, output.Warnings, 1)
@@ -215,7 +215,7 @@ func TestConfigValidateAcceptsAProtoOnlyCellAndWarnsWhenTheProtoIsNotThereYet(t 
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "hello.v1.proto"), []byte(smallProto), 0o644))
 
-	output = validateForgeDevConfig(mcptypes.ConfigValidateInput{Spec: map[string]interface{}{"configPath": dir}})
+	output = validateForgeDevConfig(mcptypes.ConfigValidateInput{DirectoryParams: &mcptypes.DirectoryParams{RootDir: dir}})
 
 	require.True(t, output.Valid, "%+v", output.Errors)
 	require.Empty(t, output.Warnings)

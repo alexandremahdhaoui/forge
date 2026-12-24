@@ -68,13 +68,7 @@ Delete a test environment and clean up all resources.
 }
 ```
 
-**Output:**
-```json
-{
-  "success": true,
-  "message": "Deleted test environment: test-unit-20250106-abc123"
-}
-```
+**Output:** none. A failure returns an error that names each engine whose `delete` failed.
 
 **What It Does:**
 1. Retrieves TestEnvironment from artifact store
@@ -82,6 +76,10 @@ Delete a test environment and clean up all resources.
 3. Calls testenv-kind delete
 4. Removes temporary directory
 5. Removes TestEnvironment from artifact store
+
+### `openapi` and `config-validate`
+
+`openapi` returns the document `spec.openapi.yaml`. `config-validate` checks a `spec` against this document. forge checks the `spec` of every engine in an alias by itself.
 
 ## Integration with Forge
 
