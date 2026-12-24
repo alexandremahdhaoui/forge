@@ -32,7 +32,7 @@ Forge allows a repository when one of these conditions holds:
 
 Every repository around the current directory must be allowed too. A submodule and a nested repository of a denied repository are therefore denied, also when their own remote is allowed.
 
-Forge denies a repository when git reports an error that forge does not know. A build entry with the key `context` follows the same rule for the directory or the repository of its context.
+Forge denies a repository when git reports an error that forge does not know.
 
 In a denied repository forge builds, tests and runs nothing. Forge does not run its `.envrc` and does not use its `.forge/bin`. The commands `version`, `help`, `list`, `docs`, `test list` and `test get` still work. `forge config validate` checks the structure of `forge.yaml` and starts no engine.
 
