@@ -232,6 +232,17 @@ func TestADirectoryWithTheLicenseOfTheRepositoryIsNotLeftOut(t *testing.T) {
 	assert.Equal(t, []string{"lib/a.go"}, result.Added)
 }
 
+func TestAnExcludedLicenseFileNoLongerLeavesItsDirectoryOut(t *testing.T) {
+	root := newLicensedRepository(t, map[string]string{
+		"nvim/LICENSE.md": mitLicense, "nvim/init.lua": "return {}\n", "nvim/own.lua": "return {}\n",
+	})
+
+	result, err := AddToRepository(t.Context(), root, testHolder, []string{"nvim/LICENSE.md", "nvim/init.lua"}, testYear)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"nvim/own.lua"}, result.Added)
+	assert.Empty(t, lint(t, root, "nvim/LICENSE.md", "nvim/init.lua").Problems)
+}
+
 func TestAnotherLicenseBesideTheLicenseIsReportedByName(t *testing.T) {
 	for _, name := range []string{"LICENSE-MIT", "LICENSE.md", "COPYING", "UNLICENSE", "NOTICE"} {
 		root := newLicensedRepository(t, map[string]string{name: mitLicense})
