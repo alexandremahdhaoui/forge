@@ -21,14 +21,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
-
-var projectMu sync.Mutex
 
 func startsPrograms(command string, args []string) bool {
 	switch command {
@@ -102,26 +99,16 @@ func checkEnginesMayStart(cfgPath string) error {
 }
 
 func enterProject(cwd string) (func(), error) {
-	projectMu.Lock()
-
 	leaveCWD, err := setupCWD(cwd)
 	if err != nil {
-		projectMu.Unlock()
 		return nil, err
 	}
 
 	environment := os.Environ()
-	wd, wdErr := os.Getwd()
 
 	leave := func() {
 		restoreEnvironment(environment)
-
-		if wdErr == nil {
-			_ = os.Chdir(wd)
-		}
-
 		leaveCWD()
-		projectMu.Unlock()
 	}
 
 	if err := resolveWorkspace(); err != nil {

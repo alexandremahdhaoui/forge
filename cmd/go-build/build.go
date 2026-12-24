@@ -29,6 +29,7 @@ import (
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/internal/godeps"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
@@ -430,7 +431,7 @@ func gitLabel() string {
 		return version
 	}
 
-	out, err := exec.Command("git", "describe", "--tags", "--always", "--match", "v[0-9]*").Output()
+	out, err := gitutil.Command(context.Background(), ".", "describe", "--tags", "--always", "--match", "v[0-9]*").Output()
 	if err != nil {
 		return ""
 	}

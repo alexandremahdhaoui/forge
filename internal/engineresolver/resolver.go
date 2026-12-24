@@ -102,7 +102,7 @@ func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
 		return Invocation{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
 	}
 
-	module, _, member := forgepath.WorkspaceModuleOf(bare)
+	module, member := forgepath.WorkspaceModuleOf(bare)
 	if !member {
 		return resolveThroughForgeFactory(engineURI, path)
 	}

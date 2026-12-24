@@ -53,6 +53,7 @@ type documentReader struct {
 	owner      string
 	references []reference
 	read       map[*yaml.Node]*documenttypes.Schema
+	keys       map[*yaml.Node]*yaml.Node
 }
 
 func ReadDocument(address, content string) *documenttypes.Document {
@@ -61,6 +62,7 @@ func ReadDocument(address, content string) *documenttypes.Document {
 		text:     written,
 		document: &documenttypes.Document{Address: address, Schemas: map[string]*documenttypes.Schema{}, Findings: broken},
 		read:     map[*yaml.Node]*documenttypes.Schema{},
+		keys:     map[*yaml.Node]*yaml.Node{},
 	}
 
 	if broken == nil {
@@ -106,7 +108,15 @@ func (r *documentReader) readOperations(path string, item map[string]*yaml.Node)
 }
 
 func (r *documentReader) refuse(node *yaml.Node, field, message string) {
-	at, ok := r.firstPlaceIn(node)
+	at, ok := r.placeOf(node)
+	if key := r.keys[node]; !ok && key != nil {
+		at, ok = r.placeOf(key)
+	}
+
+	if !ok {
+		at, ok = r.firstPlaceIn(node)
+	}
+
 	if !ok {
 		at = place{line: max(node.Line, 1), column: max(node.Column, 1), end: max(node.Column, 1)}
 	}
@@ -141,7 +151,9 @@ func (r *documentReader) object(node *yaml.Node, field string) map[string]*yaml.
 			r.refuse(key, joined(field, key.Value), duplicateKeyMessage(key.Value))
 		}
 
-		parts[key.Value] = followed(node.Content[i+1])
+		value := followed(node.Content[i+1])
+		parts[key.Value] = value
+		r.keys[value] = key
 	}
 
 	return parts

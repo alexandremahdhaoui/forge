@@ -16,76 +16,122 @@ package allowlist
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
+	"regexp"
 	"strings"
+	"syscall"
+
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 )
 
-type repository struct {
-	root   string
-	origin string
+const gitExitCodeForAMissingKey = 1
+
+var addressForm = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]+)?(/[A-Za-z0-9._~+-]+)*$`)
+
+func repositoryRootAbove(dir string) (string, bool, error) {
+	for {
+		_, err := os.Lstat(filepath.Join(dir, ".git"))
+		if err == nil {
+			return dir, true, nil
+		}
+
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", false, fmt.Errorf("looking for a git repository in %q: %w", dir, err)
+		}
+
+		if isBareRepository(dir) {
+			return "", false, fmt.Errorf("%q is a bare git repository, and forge starts nothing there", dir)
+		}
+
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false, nil
+		}
+
+		dir = parent
+	}
 }
 
-func repositoryAround(dir string) (repository, bool, error) {
-	root, message, err := git(dir, "rev-parse", "--show-toplevel")
-	if strings.Contains(message, "not a git repository") {
-		return repository{}, false, nil
-	}
-
-	if err != nil {
-		return repository{}, false, fmt.Errorf("reading the git repository of %s: %w: %s", dir, err, message)
-	}
-
-	origin, message, err := git(root, "config", "--local", "--default", "", "--get", "remote.origin.url")
-	if err != nil {
-		return repository{}, false, fmt.Errorf("reading the remote origin of %s: %w: %s", root, err, message)
-	}
-
-	return repository{root: root, origin: origin}, true, nil
-}
-
-func git(dir string, args ...string) (string, string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "safe.bareRepository=explicit"}, args...)...)
-	cmd.Env = append(withoutChosenRepository(os.Environ()), "LC_ALL=C")
-
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
-
-	if errors.Is(err, exec.ErrNotFound) {
-		return "", "", errors.New("forge needs the program git to read the address of a repository")
-	}
-
-	return strings.TrimSuffix(stdout.String(), "\n"), strings.TrimSpace(stderr.String()), err
-}
-
-func withoutChosenRepository(environment []string) []string {
-	kept := make([]string, 0, len(environment))
-
-	for _, entry := range environment {
-		switch name, _, _ := strings.Cut(entry, "="); name {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM":
-		default:
-			kept = append(kept, entry)
+func isBareRepository(dir string) bool {
+	for _, name := range []string{"HEAD", "objects", "refs"} {
+		if _, err := os.Lstat(filepath.Join(dir, name)); err != nil {
+			return false
 		}
 	}
 
-	return kept
+	return true
+}
+
+func originsOf(root string) ([]string, error) {
+	var stdout, stderr bytes.Buffer
+
+	cmd := gitutil.Command(context.Background(), root, "config", "--local", "--includes", "--null", "--get-all", "remote.origin.url")
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+
+	err := cmd.Run()
+	if err == nil {
+		return strings.Split(strings.TrimSuffix(stdout.String(), "\x00"), "\x00"), nil
+	}
+
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == gitExitCodeForAMissingKey {
+		return nil, nil
+	}
+
+	if belongsToAnotherUser(root) {
+		return nil, fmt.Errorf("the repository %q belongs to another user of this machine, so git does not read its remote origin and forge denies it. "+
+			"Make your user the owner, or trust the repository with: git config --global --add safe.directory %q", root, root)
+	}
+
+	return nil, fmt.Errorf("forge denies the repository %q, because git cannot read its remote origin: %w: %q", root, err, strings.TrimSpace(stderr.String()))
+}
+
+func belongsToAnotherUser(root string) bool {
+	for _, name := range []string{root, filepath.Join(root, ".git")} {
+		info, err := os.Lstat(name)
+		if err != nil {
+			continue
+		}
+
+		if owner, ok := info.Sys().(*syscall.Stat_t); ok && int(owner.Uid) != os.Geteuid() {
+			return true
+		}
+	}
+
+	return false
 }
 
 func addressOfRemote(remote string) (string, bool) {
 	host, repositoryPath, ok := splitRemote(remote)
-	if !ok || host == "" {
+	if !ok {
 		return "", false
 	}
 
 	repositoryPath = strings.TrimSuffix(strings.Trim(path.Clean("/"+repositoryPath), "/"), ".git")
+	address := withLowerCaseHost(host + "/" + repositoryPath)
 
-	return strings.ToLower(host) + "/" + repositoryPath, repositoryPath != ""
+	return address, isAddress(address)
+}
+
+func withLowerCaseHost(address string) string {
+	host, rest, found := strings.Cut(address, "/")
+	if !found {
+		return strings.ToLower(host)
+	}
+
+	return strings.ToLower(host) + "/" + rest
+}
+
+func isAddress(address string) bool {
+	return addressForm.MatchString(address) && path.Clean(address) == address
 }
 
 func splitRemote(remote string) (string, string, bool) {
