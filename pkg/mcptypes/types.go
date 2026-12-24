@@ -137,11 +137,6 @@ type DetectDependenciesInput struct {
 	DirectoryParams
 }
 
-// DetectMockDependenciesInput is the input for go-gen-mocks-dep-detector.
-type DetectMockDependenciesInput struct {
-	RootDir string `json:"rootDir"` // Directory to search for .mockery.yaml
-}
-
 // DetectOpenAPIDependenciesInput is the input for go-gen-openapi-dep-detector.
 type DetectOpenAPIDependenciesInput struct {
 	SpecSources []string `json:"specSources"` // Absolute paths to OpenAPI spec files

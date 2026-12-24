@@ -154,7 +154,7 @@ Every tool of Forge is an MCP server.
 |---|---|---|---|
 | Orchestration | 3 | forge, forge-dev, forge-e2e | CLI orchestrator, engine scaffolding, e2e testing |
 | Build Engines | 3 | go-build, container-build, generic-builder | Go binaries, container images, arbitrary commands |
-| Dependency Detection | 3 | go-dependency-detector, go-gen-mocks-dep-detector, go-gen-openapi-dep-detector | Track file and package dependencies for lazy rebuild |
+| Dependency Detection | 2 | go-dependency-detector, go-gen-openapi-dep-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
 | Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
 | Test Management | 1 | test-report | Aggregate and query test reports |

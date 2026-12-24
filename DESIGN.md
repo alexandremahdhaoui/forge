@@ -380,11 +380,6 @@ Key types from `pkg/mcptypes/`:
 ```go
 // BuildInput and RunInput use CWD (process-level) set by forge before dispatch.
 // They do not carry a WorkDir field. Engines inherit the process CWD.
-//
-// DetectMockDependenciesInput uses RootDir for project root discovery.
-type DetectMockDependenciesInput struct {
-    RootDir string `json:"rootDir"` // Project root for .mockery.yaml discovery
-}
 ```
 
 ### MCP Protocol
@@ -453,7 +448,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
-| go-gen-mocks-dep-detector | `cmd/go-gen-mocks-dep-detector` | Dependency Detection | `detectDependencies` |
 | go-gen-openapi-dep-detector | `cmd/go-gen-openapi-dep-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-kind | `cmd/testenv-kind` | Test Environment | `create`, `get`, `list`, `delete` |

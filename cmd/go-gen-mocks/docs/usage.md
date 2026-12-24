@@ -6,7 +6,7 @@
 
 ## What problem does go-gen-mocks solve?
 
-Unit testing with dependency injection requires mock implementations. go-gen-mocks automates mock generation using mockery, keeping mocks synchronized with interface definitions and supporting lazy rebuild.
+Unit testing with dependency injection requires mock implementations. go-gen-mocks automates mock generation using mockery and keeps mocks synchronized with interface definitions.
 
 ## How do I use go-gen-mocks?
 
@@ -75,7 +75,6 @@ build:
 - Cleans existing mocks directory before generating
 - Runs `go run github.com/vektra/mockery/v3@{version}`
 - Discovers interfaces via mockery configuration
-- Supports lazy rebuild via dependency detection
 
 ## What's next?
 

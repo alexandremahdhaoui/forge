@@ -33,8 +33,6 @@ engines:
     path: cmd/go-gen-bpf
   - name: go-gen-mocks
     path: cmd/go-gen-mocks
-  - name: go-gen-mocks-dep-detector
-    path: cmd/go-gen-mocks-dep-detector
   - name: go-gen-openapi
     path: cmd/go-gen-openapi
   - name: go-gen-openapi-dep-detector

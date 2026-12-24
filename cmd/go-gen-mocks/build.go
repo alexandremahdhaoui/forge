@@ -22,7 +22,6 @@ import (
 	"os/exec"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
-	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -38,51 +37,11 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		return nil, fmt.Errorf("mock generation failed: %w", err)
 	}
 
-	// Detect dependencies for lazy rebuild
-	deps, err := detectMockDependencies(ctx, input.RootDir)
-	if err != nil {
-		// Log warning but don't fail - lazy build is optional optimization
-		log.Printf("WARNING: dependency detection failed: %v", err)
-		// Return artifact without dependencies (will always rebuild)
-		return engineframework.One(engineframework.CreateArtifact(
-			input.Name,
-			forge.TypeGenerated,
-			getMocksDir(mocksDir),
-		)), nil
-	}
-
-	// Return artifact WITH dependencies for lazy rebuild
-	artifact := engineframework.CreateArtifact(
+	return engineframework.One(engineframework.CreateArtifact(
 		input.Name,
 		forge.TypeGenerated,
 		getMocksDir(mocksDir),
-	)
-	artifact.Dependencies = deps
-	artifact.DependencyDetectorEngine = "forge://go-gen-mocks-dep-detector"
-	return engineframework.One(artifact), nil
-}
-
-// detectMockDependencies calls the go-gen-mocks-dep-detector MCP server
-// to discover which files the mock generation depends on.
-func detectMockDependencies(ctx context.Context, rootDir string) ([]forge.ArtifactDependency, error) {
-	// Resolve detector URI to command and args
-	// Use GetEffectiveVersion to handle both ldflags version and go run @version
-	cmd, args, err := engineframework.ResolveDetector("forge://go-gen-mocks-dep-detector", engineversion.GetEffectiveVersion(Version))
-	if err != nil {
-		return nil, err
-	}
-
-	// Handle empty RootDir (use current working directory)
-	workDir := rootDir
-	if workDir == "" {
-		workDir, _ = os.Getwd()
-	}
-
-	input := map[string]any{
-		"rootDir": workDir,
-	}
-
-	return engineframework.CallDetector(ctx, cmd, args, "detectDependencies", input)
+	)), nil
 }
 
 func getMocksDir(mocksDir string) string {

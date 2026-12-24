@@ -75,8 +75,6 @@ engines:
     engine: ./cmd/testenv
   - alias: go-dependency-detector
     engine: ./cmd/go-dependency-detector
-  - alias: go-gen-mocks-dep-detector
-    engine: ./cmd/go-gen-mocks-dep-detector
   - alias: go-gen-openapi-dep-detector
     engine: ./cmd/go-gen-openapi-dep-detector
   - alias: generic-builder
@@ -419,11 +417,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: go-gen-mocks-dep-detector
-    src: ./cmd/go-gen-mocks-dep-detector
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: go-gen-openapi-dep-detector
     src: ./cmd/go-gen-openapi-dep-detector
     dest: ./build/bin
@@ -483,9 +476,6 @@ build:
     engine: forge://forge-dev
   - name: gen-go-gen-mocks
     src: ./cmd/go-gen-mocks
-    engine: forge://forge-dev
-  - name: gen-go-gen-mocks-dep-detector
-    src: ./cmd/go-gen-mocks-dep-detector
     engine: forge://forge-dev
   - name: gen-go-gen-openapi
     src: ./cmd/go-gen-openapi
