@@ -51,6 +51,23 @@ func TestARemovedKeyAtTheTopOfTheFileIsNamedWithItsRepair(t *testing.T) {
 	require.ErrorContains(t, readSpecText(t, "cu: {compoURL: x}\n"), "cu: is no longer a key of forge.yaml, delete it")
 }
 
+func TestABuildEntryWithAContextAndATestStageWithAFilterAreBothNamed(t *testing.T) {
+	err := readSpecText(t, `build:
+  - {name: a, src: ./a, engine: "forge://go-build", context: ../b}
+test:
+  - {name: unit, runner: "forge://go-test", envPropagation: {disabled: true}}
+`)
+
+	require.ErrorContains(t, err, "build[0].context: is no longer a key of forge.yaml")
+	require.ErrorContains(t, err, "test[0].envPropagation: is no longer a key of forge.yaml")
+}
+
+func TestTheSpecOfAnEntryMayHoldTheNameOfARemovedKey(t *testing.T) {
+	require.NoError(t, readSpecText(t, `build:
+  - {name: a, src: ./a, engine: "forge://generic-builder", spec: {command: sh, context: ./b}}
+`))
+}
+
 func TestATestRunnerAliasIsNamedWithItsRepair(t *testing.T) {
 	err := readSpecText(t, `engines:
   - alias: all-tests

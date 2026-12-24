@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -105,15 +104,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 	var groups []engineGroup
 	result := &BuildAllResult{}
 
-	// Track cleanup functions for git-cloned context directories.
-	// Temp dirs must persist until all engine builds complete because specs
-	// are grouped by engine and sent as a batch -- cleanup after all builds.
-	var cleanups []func()
-	defer func() {
-		for _, fn := range cleanups {
-			fn()
-		}
-	}()
+	rootDir, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("getting the working directory: %w", err)
+	}
 
 	matched := 0
 	owned := config.OwnedBuilds()
@@ -171,25 +165,11 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 		engine := spec.Engine
 
-		// Resolve build context
-		contextDir, cleanup, err := resolveContextDir(spec.Context)
-		if err != nil {
-			return nil, fmt.Errorf("failed to resolve context for %s: %w", spec.Name, err)
-		}
-		cleanups = append(cleanups, cleanup)
-
-		// Resolve src relative to context directory.
-		// Only join if spec.Src is relative AND context is explicitly set.
-		resolvedSrc := spec.Src
-		if spec.Context != "" && spec.Context != "." && !filepath.IsAbs(spec.Src) {
-			resolvedSrc = filepath.Join(contextDir, spec.Src)
-		}
-
 		params := map[string]any{
 			"name":      spec.Name,
-			"src":       resolvedSrc,
+			"src":       spec.Src,
 			"dest":      spec.Dest,
-			"context":   contextDir,
+			"context":   rootDir,
 			"engine":    engine,
 			"platforms": platforms,
 		}

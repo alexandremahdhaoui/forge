@@ -48,9 +48,6 @@ type RunInput struct {
 	// Testenv environment variables (propagated from testenv chain)
 	TestenvEnv map[string]string `json:"testenvEnv,omitempty" jsonschema:"Environment variables propagated from the testenv chain"`
 
-	// EnvPropagation configuration for filtering testenv environment variables
-	EnvPropagation *forge.EnvPropagation `json:"envPropagation,omitempty" jsonschema:"Configuration for filtering which testenv environment variables to propagate"`
-
 	// Spec contains runner-specific configuration (free-form, alternative to individual fields)
 	// When present, runners should prefer spec fields over individual Args/Env fields
 	// This allows passing configuration from TestSpec.Spec directly through MCP

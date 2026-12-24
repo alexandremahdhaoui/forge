@@ -20,21 +20,16 @@ import (
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
-	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/stretchr/testify/require"
 )
 
-func TestGoTestHandsTheTestsTheFilteredTestenvPlusTheForgeMetadataPlusTheSpecEnv(t *testing.T) {
+func TestGoTestHandsTheTestsTheTestenvPlusTheForgeMetadataPlusTheSpecEnv(t *testing.T) {
 	input := mcptypes.RunInput{
-		Stage: "integration",
-		TestenvEnv: map[string]string{
-			"KUBECONFIG":   "/tmp/kubeconfig",
-			"SECRET_TOKEN": "secret",
-		},
-		EnvPropagation: &forge.EnvPropagation{Blacklist: []string{"SECRET_TOKEN"}},
-		TestenvTmpDir:  "/tmp/test-123",
-		ArtifactFiles:  map[string]string{"testenv-kind.kubeconfig": "kubeconfig"},
+		Stage:         "integration",
+		TestenvEnv:    map[string]string{"KUBECONFIG": "/tmp/kubeconfig"},
+		TestenvTmpDir: "/tmp/test-123",
+		ArtifactFiles: map[string]string{"testenv-kind.kubeconfig": "kubeconfig"},
 		TestenvMetadata: map[string]string{
 			"cluster.name": "kind-test",
 		},

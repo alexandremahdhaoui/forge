@@ -15,14 +15,17 @@
 package engineframework
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
 func BuildTestEnv(input mcptypes.RunInput, specEnv map[string]string) map[string]string {
-	env := propagatedTestenvEnv(input)
+	env := make(map[string]string, len(input.TestenvEnv))
+
+	for key, value := range input.TestenvEnv {
+		env[key] = value
+	}
 
 	if input.TestenvTmpDir != "" {
 		env["FORGE_TESTENV_TMPDIR"] = input.TestenvTmpDir
@@ -41,43 +44,6 @@ func BuildTestEnv(input mcptypes.RunInput, specEnv map[string]string) map[string
 	}
 
 	for key, value := range specEnv {
-		env[key] = value
-	}
-
-	return env
-}
-
-func propagatedTestenvEnv(input mcptypes.RunInput) map[string]string {
-	env := make(map[string]string, len(input.TestenvEnv))
-	policy := input.EnvPropagation
-
-	if policy == nil {
-		for key, value := range input.TestenvEnv {
-			env[key] = value
-		}
-
-		return env
-	}
-
-	if policy.Disabled {
-		return env
-	}
-
-	if len(policy.Whitelist) > 0 {
-		for _, key := range policy.Whitelist {
-			if value, ok := input.TestenvEnv[key]; ok {
-				env[key] = value
-			}
-		}
-
-		return env
-	}
-
-	for key, value := range input.TestenvEnv {
-		if slices.Contains(policy.Blacklist, key) {
-			continue
-		}
-
 		env[key] = value
 	}
 

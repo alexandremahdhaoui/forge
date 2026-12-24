@@ -667,10 +667,6 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		if len(env.Env) > 0 {
 			params["testenvEnv"] = env.Env
 		}
-		// Pass EnvPropagation filtering config if present
-		if testSpec.EnvPropagation != nil {
-			params["envPropagation"] = testSpec.EnvPropagation
-		}
 	}
 
 	result, err := callTestRunner(runnerCommand, runnerArgs, params, testSpec, testID)

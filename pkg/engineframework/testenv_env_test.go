@@ -19,7 +19,6 @@ package engineframework
 import (
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/stretchr/testify/require"
 )
@@ -32,61 +31,8 @@ func testenvEnvFixture() map[string]string {
 	}
 }
 
-func TestEveryTestenvVariableReachesTheTestsWhenNoPolicyIsSet(t *testing.T) {
+func TestEveryTestenvVariableReachesTheTests(t *testing.T) {
 	env := BuildTestEnv(mcptypes.RunInput{TestenvEnv: testenvEnvFixture()}, nil)
-
-	require.Equal(t, testenvEnvFixture(), env)
-}
-
-func TestAWhitelistKeepsOnlyTheNamedVariablesAndIgnoresNamesTheTestenvNeverSet(t *testing.T) {
-	env := BuildTestEnv(mcptypes.RunInput{
-		TestenvEnv:     testenvEnvFixture(),
-		EnvPropagation: &forge.EnvPropagation{Whitelist: []string{"KUBECONFIG", "NOT_SET"}},
-	}, nil)
-
-	require.Equal(t, map[string]string{"KUBECONFIG": "/tmp/kubeconfig"}, env)
-}
-
-func TestABlacklistDropsOnlyTheNamedVariables(t *testing.T) {
-	env := BuildTestEnv(mcptypes.RunInput{
-		TestenvEnv:     testenvEnvFixture(),
-		EnvPropagation: &forge.EnvPropagation{Blacklist: []string{"SECRET_TOKEN"}},
-	}, nil)
-
-	require.Equal(t, map[string]string{
-		"KUBECONFIG":       "/tmp/kubeconfig",
-		"TESTENV_LCR_FQDN": "localhost:5000",
-	}, env)
-}
-
-func TestADisabledPolicyPassesNoTestenvVariableButStillExportsTheForgeMetadata(t *testing.T) {
-	env := BuildTestEnv(mcptypes.RunInput{
-		TestenvEnv:      testenvEnvFixture(),
-		EnvPropagation:  &forge.EnvPropagation{Disabled: true},
-		TestenvTmpDir:   "/tmp/testenv",
-		TestenvMetadata: map[string]string{"cluster-name": "kind"},
-	}, nil)
-
-	require.Equal(t, map[string]string{
-		"FORGE_TESTENV_TMPDIR":        "/tmp/testenv",
-		"FORGE_METADATA_CLUSTER_NAME": "kind",
-	}, env)
-}
-
-func TestADisabledPolicyBeatsANonEmptyWhitelist(t *testing.T) {
-	env := BuildTestEnv(mcptypes.RunInput{
-		TestenvEnv:     testenvEnvFixture(),
-		EnvPropagation: &forge.EnvPropagation{Disabled: true, Whitelist: []string{"KUBECONFIG"}},
-	}, nil)
-
-	require.Empty(t, env)
-}
-
-func TestAnEmptyWhitelistAndAnEmptyBlacklistMeanNoFiltering(t *testing.T) {
-	env := BuildTestEnv(mcptypes.RunInput{
-		TestenvEnv:     testenvEnvFixture(),
-		EnvPropagation: &forge.EnvPropagation{Whitelist: []string{}, Blacklist: []string{}},
-	}, nil)
 
 	require.Equal(t, testenvEnvFixture(), env)
 }

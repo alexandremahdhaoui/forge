@@ -195,17 +195,6 @@ test:
     # `forge build` leaves it alone (it wants a daemon), this stage builds it
     # before creating its environment, and nothing filters anything.
     needs: [for-testing-purposes]
-    # spec:
-    #   # -- Example: Test runner environment filtering (optional)
-    #   # Control which environment variables from testenv are passed to tests
-    #   # envPropagation:
-    #     # whitelist:                # Only propagate these variables
-    #     #   - KUBECONFIG
-    #     #   - TESTENV_LCR_FQDN
-    #     # blacklist:                # Propagate all except these (mutually exclusive with whitelist)
-    #     #   - REGISTRY_PASSWORD
-    #     #   - SECRET_TOKEN
-    #     # disabled: false           # Set to true to disable all environment propagation to tests
 
   # -- e2e tests - comprehensive forge integration tests (no environment needed)
   - name: e2e

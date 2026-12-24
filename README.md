@@ -87,7 +87,6 @@ build:
 
   - name: ws-controller-image
     src: ./containers/ws-controller/Containerfile
-    context: git@github.com:user/other-repo.git  # Build from sibling repo
     engine: forge://container-build
 
 test:
@@ -184,17 +183,6 @@ Yes. Run `forge --mcp` to start Forge as an MCP server. All engines speak MCP na
 
 **How do test environments work?**
 Testenv sub-engines compose into sequential chains. Each sub-engine (Kind cluster, TLS registry, Helm charts) propagates environment variables to the next via `envPropagation` config. Template expansion (`{{.Env.KUBECONFIG}}`) enables dynamic configuration. See [testing.md](./docs/user/testing.md).
-
-**How do I build from a different repository?**
-Set the `context` field in `forge.yaml` to a git URL. Forge parses the module path, checks `go.work` for a local match, and resolves to the local directory if found. Otherwise, it clones to a temp directory. The `src` path resolves relative to the context directory.
-
-```yaml
-build:
-  - name: controller-image
-    src: ./containers/controller/Containerfile
-    context: git@github.com:user/other-repo.git
-    engine: forge://container-build
-```
 
 **How do I run Forge from a Go workspace?**
 Forge auto-detects Go workspaces. When the `go.work` above CWD lists the forge module, every builtin engine resolves to `go run github.com/alexandremahdhaoui/forge/cmd/<name>` with no version, from the caller's directory, so the workspace checkout runs. When it does not, the engine runs at the pinned forge version. No environment variable is needed. `FORGE_RUN_LOCAL_ENABLED=true` remains a forced override that builds engines from the checkout named by `FORGE_RUN_LOCAL_BASEDIR`. If CWD is the workspace root or not inside a `use` directive member, forge changes to the forge repo member directory. Use `--skip-workspace-resolution` to disable auto-detection. See [workspace-development.md](./docs/user/workspace-development.md).

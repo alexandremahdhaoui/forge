@@ -25,8 +25,6 @@ type TestSpec struct {
 
 	Spec map[string]interface{} `json:"spec,omitempty"`
 
-	EnvPropagation *EnvPropagation `json:"envPropagation,omitempty"`
-
 	Manual bool `json:"manual,omitempty"`
 
 	Needs []string `json:"needs,omitempty"`
