@@ -1,0 +1,118 @@
+# Common list of cases
+
+Each reader of OpenAPI documents runs every case in this directory and writes its answers. A test compares the answers of the Go reader with the answers of the Rust reader. The cases hold no expected answers, because a shared expectation lets one common mistake pass in both languages.
+
+## Form of a case file
+
+```yaml
+documents:
+  menu: |
+    openapi: 3.0.3
+    components: { schemas: { Menu: { type: object, properties: { title: { type: string } } } } }
+cases:
+  - name: a_wrong_key_is_unknown
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "titel: Monday\n" }
+```
+
+| Key | Meaning |
+|---|---|
+| `documents` | Text of each OpenAPI document by its address |
+| `files` | All files of one project. Names that one file defines are known in every other file of the case |
+| `document` and `schema` | The document and the schema below `components.schemas` that describe the file |
+| `text` | The complete text of the file |
+
+An address in `x-spec-of` or `format: engine` also names an entry of `documents`. A reader gives the message `no engine has the address "ADDRESS"` when `documents` has no such entry. The schema of an engine is always `Spec`.
+
+## Form of the answers
+
+The answers are one JSON object. Each key is the name of a case, and each value is the list of its findings:
+
+```json
+{ "a_wrong_key_is_unknown": [
+  { "path": "menu.yaml", "line": 1, "column": 1, "endColumn": 6, "rule": "unknown-key",
+    "message": "the key \"titel\" is unknown, the keys are title, write title" } ] }
+```
+
+- The findings are sorted by path, line, column, rule and message.
+- A line and a column start at 1. A column counts Unicode characters and not bytes. `endColumn` is the first column after the marked word.
+- A finding in a wrong document has the address of the document as its `path`. A case with a wrong document reports only the findings of the document.
+
+## Place of a finding
+
+1. A finding about a key marks the key.
+2. A finding about a text or a number that stands in one line marks this value with its quotes.
+3. Every other finding marks the key directly before the value.
+4. An entry of a list has no key. The finding marks the first text or number inside the entry.
+5. An empty entry of a list has nothing to mark. The finding marks the nearest key above. In a file without any key above, the finding marks line 1 from column 1 to column 1.
+
+## Rules and messages
+
+| Rule | Message |
+|---|---|
+| `syntax` | text of the YAML library. The comparison looks only at the path and the rule |
+| `unknown-key` | `the key "minuts" is unknown, the keys are cook, minutes, write minutes` |
+| `missing-key` | `the key "minutes" is missing, add minutes` |
+| `duplicate-key` | `the key "minutes" stands twice, remove one of them` |
+| `wrong-type` | `the value 5 is no string, write a text, in quotes when it looks like a number` |
+| `unknown-value` | `the value "rad" is unknown, the values are blue, red, write red` |
+| `unknown-value` for a `discriminator` | `the kind "Profil" is unknown, the kinds are Profile, ScriptSet, write Profile` |
+| `bounds` | `the value 0 is too small, the smallest value is 1, write 1 or more` |
+| `pattern` | `the value "Ab" does not match the pattern ^[a-z]+$, write a text that matches the pattern` |
+| `unknown-name` | `the dish "sup" is unknown, the dishes are soup, stew, write soup` |
+| `unknown-engine` | the message of the program that searched the address |
+| `document` | a part of an OpenAPI document that no reader can check |
+
+- Allowed keys and names are sorted by their characters. The values of `enum` and the kinds keep the order of the document. The kinds of a `mapping` keep the order of the `mapping`.
+- `, write WORD` appears when the nearest allowed word differs in at most 2 characters and in fewer characters than the wrong word has. The first of several nearest words wins. A swap of two characters counts as 2.
+- The plural of a set name ends with `es` after `s`, `x`, `ch` and `sh`. The plural ends with `ies` in place of `y` after a consonant. Every other plural ends with `s`.
+- A message without allowed words ends with `, no key is allowed here, remove WORD` or with `, no dish is defined`.
+
+| Case of `wrong-type` | End of the message |
+|---|---|
+| string | `write a text, in quotes when it looks like a number` |
+| integer | `write a number without quotes, such as 1` |
+| number | `write a number without quotes, such as 1.5` |
+| boolean | `write true or false` |
+| array | `write a list, each entry starts with a dash` |
+| object | `write keys with values` |
+
+| Case of `document` | Place and message |
+|---|---|
+| `$ref` without a target | the address: `the schema "Dsh" is unknown, the schemas are Dish, Menu, write Dish` |
+| `$ref` in a circle without any type | each address in the circle: `the schema "Menu" refers only to itself, write its type`. The message names the schema that contains the address |
+| a word with a value of the wrong type | the value, or its key: the message of `wrong-type` |
+| `pattern` | the pattern: `Go and Rust cannot both read the pattern "^(?!soup)", write a pattern without look ahead, look behind and back reference` |
+| a word of OpenAPI that no reader checks | the word: `no reader checks the word "not", remove not` |
+| `type` | the type: `the type "text" is unknown, the types are array, boolean, integer, number, object, string` |
+
+A message prints a word or an address without any change between two quotes, and prints a line break as `\n`. A value in the message is the written text without quotes. For a map, a list, a text over several lines or an empty value the message starts with `the value is no KIND` or with `the value does not match the pattern`. The words are `1 character` and `1 entry` in the singular.
+
+| Case of `bounds` | Message |
+|---|---|
+| `minimum`, `maximum` | `the value 0 is too small, the smallest value is 1, write 1 or more`, `the value 9 is too large, the largest value is 5, write 5 or less` |
+| `exclusiveMinimum`, `exclusiveMaximum` | `the value 0 is too small, write more than 0`, `the value 5 is too large, write less than 5` |
+| `minLength`, `maxLength` | `the text has 2 characters, write at least 8 characters`, `the text has 9 characters, write at most 5 characters` |
+| `minItems`, `maxItems` | `the list has 0 entries, write at least 1 entry`, `the list has 3 entries, write at most 2 entries` |
+
+A message prints a bound in its shortest decimal form without an exponent, so `1.0` in the document becomes `1`.
+
+## Meaning of the words
+
+The readers check `$ref`, `type`, `properties`, `required`, `items`, `enum`, `oneOf`, `allOf`, `discriminator`, `additionalProperties`, `nullable`, `pattern`, `format: engine`, all bounds of the table above, `x-defines`, `x-refers` and `x-spec-of`. The readers accept `title`, `description`, `default`, `example`, `examples`, `deprecated`, `readOnly`, `writeOnly`, `externalDocs`, every other `format` and every other word with `x-`. Every other word is refused.
+
+- An object refuses every key that `properties` does not name. `additionalProperties` with a schema or with `true` allows free keys.
+- A schema with `properties` or `additionalProperties` and without `type` counts as `object`. A schema with `items` and without `type` counts as `array`.
+- `allOf` joins the keys of all parts. A key that stands in two parts must fit both parts. Words beside `$ref` and beside `oneOf` count too, and `properties` beside `oneOf` join the keys of each choice.
+- When a value has the wrong type for one part, only `wrong-type` appears for this value.
+- A circle goes through `$ref`, `allOf` and `oneOf`. A reference below `properties` or `items` makes no circle.
+- An empty value is refused, unless the schema says `nullable: true`. A schema without `type`, `properties` and `items` accepts every value.
+- A plain value follows the core schema of YAML 1.2. `yes` and `2026-12-24` are texts, `1` is an integer and a number, and `1.0` is only a number. `<<` is a normal key.
+- An identical finding appears once, for example for an anchor and its aliases. An anchor that contains itself is a finding of the rule `syntax`.
+- The value of a key that stands twice is checked like the value of the first key.
+- Settings with `x-spec-of` are not checked when the address is missing or unknown. An unknown address gives one finding at the address. A document without the schema `Spec` gives the finding `the document of the engine "ADDRESS" has no schema Spec` of the rule `unknown-engine`.
+- A key that is a map or a list gets the finding `the value is no string` at the first word inside the key, and its value is not checked.
+- Each YAML document of a file with several documents is checked. An empty document beside other documents is skipped. A file without any content counts as an empty map.
+- `oneOf` with `discriminator` chooses the schema whose name stands in the key. `mapping` replaces the names. `oneOf` without `discriminator` prefers the schemas whose `type` fits the value, and chooses the first schema with the fewest findings among them. A missing or unknown kind ends the check of the object.
+- `x-defines` on an object defines each free key. `x-defines` on a text defines the text. `x-refers` works at the same two places.
+- A set with a dot takes the name of its owner. `method` in the set `controller.method` below the controller `Menu` gives `Menu.check`.

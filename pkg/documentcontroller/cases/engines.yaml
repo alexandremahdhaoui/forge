@@ -1,0 +1,79 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+documents:
+  forge: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Forge:
+          type: object
+          properties:
+            build: { type: array, items: { $ref: "#/components/schemas/Build" } }
+            test: { type: array, items: { type: object, properties: { runner: { type: string, format: engine }, spec: { type: object, x-spec-of: runner } } } }
+        Build:
+          type: object
+          required: [engine]
+          properties:
+            engine: { type: string, format: engine }
+            spec: { type: object, x-spec-of: engine }
+  "forge://builder": |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Spec:
+          type: object
+          required: [command]
+          properties:
+            command: { type: string }
+            env: { type: object, additionalProperties: { type: string } }
+            before: { $ref: "#/components/schemas/Step" }
+        Step: { type: object, properties: { command: { type: string } } }
+  "forge://many": |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Spec:
+          type: object
+          properties:
+            builders: { type: array, items: { type: object, properties: { engine: { type: string, format: engine }, spec: { type: object, x-spec-of: engine } } } }
+  "forge://plain": |
+    openapi: 3.0.3
+    components: { schemas: { Spec: { type: object } } }
+  "forge://nothing": |
+    openapi: 3.0.3
+    components: { schemas: { Other: { type: object } } }
+cases:
+  - name: the_engine_describes_its_settings
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - engine: forge://builder\n    spec: { command: go, env: { A: b }, before: { command: x } }\n" }
+  - name: a_wrong_key_in_the_settings_of_an_engine
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - spec:\n      comand: go\n      before: { comand: x }\n    engine: forge://builder\ntest:\n  - { runner: \"forge://plain\", spec: { a: 1 } }\n" }
+  - name: an_engine_inside_an_engine
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - engine: forge://many\n    spec:\n      builders:\n        - { engine: \"forge://builder\", spec: { command: 5 } }\n        - { engine: \"forge://nobody\", spec: { command: 5 } }\n" }
+  - name: an_unknown_engine_is_marked_once
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - engine: forge://nobody\n    spec: { any: 1 }\n" }
+  - name: settings_without_an_engine
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - spec: { any: 1 }\n" }
+  - name: empty_settings_of_an_engine
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - engine: forge://builder\n    spec:\n  - engine: forge://builder\n    spec: {}\n" }
+  - name: an_engine_without_a_schema_for_its_settings
+    files:
+      - { path: forge.yaml, document: forge, schema: Forge, text: "build:\n  - engine: forge://nothing\n    spec: { any: 1 }\n" }

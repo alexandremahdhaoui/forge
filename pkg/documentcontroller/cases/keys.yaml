@@ -1,0 +1,107 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+documents:
+  menu: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          required: [dishes]
+          properties:
+            title: { type: string }
+            dishes:
+              type: object
+              additionalProperties: { $ref: "#/components/schemas/Dish" }
+            week:
+              type: array
+              items: { $ref: "#/components/schemas/Meal" }
+            notes: { type: object, additionalProperties: true }
+            closed: { type: object, properties: {} }
+            bare: { type: object }
+        Dish:
+          type: object
+          required: [minutes]
+          properties:
+            minutes: { type: integer, description: Time to cook the dish }
+            cook: { type: string }
+        Meal:
+          type: object
+          required: [dish]
+          properties:
+            dish: { type: string }
+            guests: { type: integer }
+cases:
+  - name: a_correct_file_has_no_finding
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "title: Monday\ndishes:\n  soup: { minutes: 20, cook: Ada }\nweek:\n  - dish: soup\n    guests: 2\nnotes: { any: [1, two, { three: 3 }] }\nclosed: {}\n" }
+  - name: a_wrong_key_names_the_nearest_key
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup:\n    minuts: 20\n    minutes: 20\n" }
+  - name: a_wrong_key_without_a_near_key_gets_no_repair
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: {}\ncolor: red\n" }
+  - name: a_short_wrong_key_gets_no_far_repair
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: { soup: { minutes: 1, co: Ada, ck: Ada } }\n" }
+  - name: a_wrong_key_in_quotes_is_marked_with_its_quotes
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: {}\n\"titel\": Monday\n" }
+  - name: a_wrong_key_after_a_wide_character_counts_characters
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: { crêpe🥞: { minutes: 3, coock: Ada } }\n" }
+  - name: a_key_in_a_closed_object_is_refused
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: {}\nclosed: { a: 1 }\nbare: { b: 1 }\n" }
+  - name: a_key_twice_marks_the_second_key
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: {}\ntitle: a\ntitle: b\n" }
+  - name: a_free_key_twice_marks_the_second_key
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup: { minutes: 1 }\n  soup: { minuts: 1 }\n" }
+  - name: a_missing_key_marks_the_key_above
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup:\n    cook: Ada\n  stew: { cook: Ada }\n  tea: {}\n" }
+  - name: a_missing_key_in_a_list_marks_the_first_word_of_the_entry
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: {}\nweek:\n  - dish: soup\n  - guests: 2\n  - {}\n" }
+  - name: a_missing_key_of_the_file_marks_its_first_key
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "\ntitle: Monday\n" }
+  - name: an_empty_file_misses_its_keys
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "" }
+  - name: every_document_of_a_file_is_checked
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: {}\n---\ntitle: Monday\n---\ndishes: {}\ntitel: Monday\n" }
+  - name: a_broken_file_reports_only_the_broken_place
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "titel: Monday\ndishes: { soup: [ }\n" }
+  - name: an_anchor_is_checked_at_the_place_of_its_text
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup: &base\n    minutes: 1\n  stew: *base\n" }
+  - name: an_anchor_and_its_aliases_give_one_finding
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup: &base { minutes: 1, coook: Ada }\n  stew: *base\n  tea: *base\n" }
+  - name: an_anchor_that_contains_itself
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: &all\n  soup: *all\n" }
+  - name: a_merge_key_is_a_normal_key
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup: &base { minutes: 1 }\n  stew: { <<: *base, minutes: 2 }\n" }
+  - name: a_key_that_is_no_text
+    files:
+      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: { { a: 1 }: { minutes: 1 } }\n" }

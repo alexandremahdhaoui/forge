@@ -1,0 +1,100 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+documents:
+  setup: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Setup:
+          type: object
+          properties:
+            text: { type: string }
+            whole: { type: integer }
+            decimal: { type: number }
+            switch: { type: boolean }
+            list: { type: array, items: { type: string } }
+            map: { type: object, properties: { a: { type: string } } }
+            anything: { description: Every value }
+            empty: { type: string, nullable: true }
+            color: { type: string, enum: [red, blue, "1"] }
+            size: { type: integer, enum: [1, 2, 4] }
+            port: { type: integer, minimum: 1, maximum: 65535 }
+            share: { type: number, minimum: 0, maximum: 1, exclusiveMinimum: true, exclusiveMaximum: true }
+            code: { type: string, minLength: 2, maxLength: 4 }
+            pair: { type: array, minItems: 1, maxItems: 2, items: { type: integer } }
+            word: { type: string, pattern: "^[a-z]+$" }
+            part: { type: string, pattern: "[0-9]{2}" }
+            digits: { type: string, pattern: "^\\d+$" }
+            free: { type: object, additionalProperties: { type: string, pattern: "^[a-z]+$" } }
+cases:
+  - name: every_value_with_the_right_type
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "text: a\nwhole: -5\ndecimal: 1\nswitch: true\nlist: [a, \"1\"]\nmap: { a: b }\nanything: [1]\nempty:\ncolor: \"1\"\nsize: 4\nport: 65535\nshare: 0.5\ncode: \"12\"\npair: [1, 2]\nword: abc\npart: a12b\ndigits: \"42\"\nfree: { x: abc }\n" }
+  - name: texts_that_look_like_other_types
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "list:\n  - yes\n  - 2026-12-24\n  - 1.2.3\n  - 1e3\n  - 0x1F\n  - .inf\n  - true\n  - ~\n  - null\n  - 08\n" }
+  - name: a_number_in_place_of_a_text
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "text: 5\n" }
+  - name: a_text_in_place_of_a_number
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "whole: \"5\"\ndecimal: many\n" }
+  - name: a_decimal_number_in_place_of_a_whole_number
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "whole: 1.5\n" }
+  - name: a_text_in_place_of_a_switch
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "switch: yes\n" }
+  - name: a_text_in_place_of_a_list_or_a_map
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "list: a\nmap: b\n" }
+  - name: a_map_or_a_list_in_place_of_a_text_marks_the_key
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "text: { a: 1 }\nword:\n  - a\nwhole: [1]\n" }
+  - name: a_text_over_several_lines_marks_the_key
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "whole: |\n  one\n  two\nword: >\n  One\n" }
+  - name: an_empty_value_marks_the_key
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "text:\nlist:\nmap: ~\n" }
+  - name: an_unknown_value_names_the_allowed_values_in_their_order
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "color: rad\nsize: 3\n" }
+  - name: numbers_outside_of_their_bounds
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "port: 0\nshare: 0\n" }
+      - { path: more.yaml, document: setup, schema: Setup, text: "port: 70000\nshare: 1.0\n" }
+  - name: texts_outside_of_their_bounds_count_characters
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "code: é\n" }
+      - { path: more.yaml, document: setup, schema: Setup, text: "code: ééééé\n" }
+      - { path: right.yaml, document: setup, schema: Setup, text: "code: éééé\n" }
+  - name: lists_outside_of_their_bounds
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "pair: []\n" }
+      - { path: more.yaml, document: setup, schema: Setup, text: "pair:\n  - 1\n  - 2\n  - 3\n" }
+  - name: a_pattern_searches_inside_the_text
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "word: Ab\npart: a1b2\nfree: { x: A1 }\n" }
+  - name: a_digit_in_a_pattern_is_an_ascii_digit
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "digits: \"٤٢\"\n" }
+  - name: a_wrong_type_reports_no_second_finding_for_the_same_value
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "color: 5\nport: high\ncode: 1\nword: 1\n" }
+  - name: a_whole_number_with_a_dot_is_no_integer
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "whole: 1.0\n" }

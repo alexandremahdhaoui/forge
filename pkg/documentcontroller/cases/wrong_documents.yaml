@@ -1,0 +1,99 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+documents:
+  target: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            dish: { $ref: "#/components/schemas/Dsh" }
+        Dish: { type: string }
+  pattern: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            dish: { type: string, pattern: "^(?!soup)" }
+  word: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            dish: { type: string, not: { type: integer } }
+  type: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            dish: { type: text }
+  circle: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu: { $ref: "#/components/schemas/Week" }
+        Week: { $ref: "#/components/schemas/Menu" }
+  tree: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu: { type: object, properties: { menus: { type: array, items: { $ref: "#/components/schemas/Menu" } } } }
+  required: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          required: dish
+          properties: { dish: { type: string, minLength: many } }
+  parts: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu: { allOf: [{ $ref: "#/components/schemas/Week" }] }
+        Week: { oneOf: [{ type: string }, { $ref: "#/components/schemas/Menu" }] }
+cases:
+  - name: a_reference_without_a_target
+    files:
+      - { path: menu.yaml, document: target, schema: Menu, text: "dish: soup\n" }
+  - name: a_pattern_that_one_language_cannot_read
+    files:
+      - { path: menu.yaml, document: pattern, schema: Menu, text: "dish: soup\n" }
+  - name: a_word_that_no_reader_checks
+    files:
+      - { path: menu.yaml, document: word, schema: Menu, text: "dish: soup\n" }
+  - name: a_type_that_openapi_does_not_have
+    files:
+      - { path: menu.yaml, document: type, schema: Menu, text: "dish: soup\n" }
+  - name: references_in_a_circle
+    files:
+      - { path: menu.yaml, document: circle, schema: Menu, text: "dish: soup\n" }
+  - name: a_schema_inside_itself_is_allowed
+    files:
+      - { path: menu.yaml, document: tree, schema: Menu, text: "menus: [{ menus: [{ menu: [] }] }]\n" }
+  - name: a_word_with_a_value_of_the_wrong_type
+    files:
+      - { path: menu.yaml, document: required, schema: Menu, text: "dish: soup\n" }
+  - name: a_circle_through_parts_and_choices
+    files:
+      - { path: menu.yaml, document: parts, schema: Menu, text: "dish: soup\n" }

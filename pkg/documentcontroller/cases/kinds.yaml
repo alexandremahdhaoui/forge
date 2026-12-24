@@ -1,0 +1,107 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+documents:
+  resource: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Resource:
+          oneOf: [{ $ref: "#/components/schemas/Profile" }, { $ref: "#/components/schemas/ScriptSet" }]
+          discriminator: { propertyName: kind }
+        Head:
+          type: object
+          required: [kind, metadata]
+          properties:
+            kind: { type: string }
+            metadata: { type: object, required: [name], properties: { name: { type: string } } }
+        Profile:
+          allOf:
+            - { $ref: "#/components/schemas/Head" }
+            - { type: object, required: [refs], properties: { refs: { type: array, items: { type: string } } } }
+        ScriptSet:
+          allOf:
+            - { $ref: "#/components/schemas/Head" }
+            - { type: object, required: [scripts], properties: { scripts: { type: object, additionalProperties: { type: string } } } }
+        Step:
+          oneOf: [{ $ref: "#/components/schemas/Open" }, { $ref: "#/components/schemas/Save" }]
+          discriminator:
+            propertyName: do
+            mapping: { open: "#/components/schemas/Open", save: "#/components/schemas/Save" }
+        Open: { type: object, properties: { do: { type: string }, path: { type: string } } }
+        Save: { type: object, properties: { do: { type: string } } }
+        Width:
+          type: object
+          properties:
+            width: { oneOf: [{ type: integer }, { type: array, items: { type: integer } }, { type: object, required: [min], properties: { min: { type: integer }, max: { type: integer } } }] }
+        Both:
+          allOf:
+            - { type: object, required: [size], properties: { size: { type: integer, minimum: 1 }, name: { type: string } } }
+            - { type: object, properties: { size: { type: integer, maximum: 5 }, name: { type: string, enum: [a, b] } } }
+          properties:
+            color: { type: string }
+        Beside:
+          properties:
+            kind: { type: string }
+            note: { type: string }
+          oneOf: [{ $ref: "#/components/schemas/Small" }, { $ref: "#/components/schemas/Large" }]
+          discriminator: { propertyName: kind }
+        Small: { type: object, properties: { cups: { type: integer } } }
+        Large: { type: object, properties: { pots: { type: integer } } }
+        Strict:
+          type: object
+          properties:
+            word: { $ref: "#/components/schemas/Word", maxLength: 3 }
+        Word: { type: string, pattern: "^[a-z]+$" }
+cases:
+  - name: the_kind_chooses_the_allowed_keys
+    files:
+      - { path: profile.yaml, document: resource, schema: Resource, text: "kind: Profile\nmetadata: { name: a }\nrefs: [b]\n" }
+      - { path: scripts.yaml, document: resource, schema: Resource, text: "metadata: { name: a }\nrefs: [b]\nkind: ScriptSet\n" }
+  - name: a_wrong_kind_names_the_kinds_and_stops
+    files:
+      - { path: profile.yaml, document: resource, schema: Resource, text: "kind: Profil\nmetadta: { name: a }\n" }
+  - name: a_missing_kind_is_a_missing_key
+    files:
+      - { path: profile.yaml, document: resource, schema: Resource, text: "metadata: { name: a }\n" }
+  - name: a_kind_that_is_no_text
+    files:
+      - { path: profile.yaml, document: resource, schema: Resource, text: "kind: [Profile]\n" }
+      - { path: list.yaml, document: resource, schema: Resource, text: "- kind: Profile\n" }
+  - name: a_mapping_replaces_the_names_of_the_schemas
+    files:
+      - { path: open.yaml, document: resource, schema: Step, text: "do: open\npath: a\n" }
+      - { path: save.yaml, document: resource, schema: Step, text: "do: save\npath: a\n" }
+      - { path: wrong.yaml, document: resource, schema: Step, text: "do: Open\n" }
+  - name: a_choice_without_a_kind_takes_the_schema_with_the_fewest_findings
+    files:
+      - { path: a.yaml, document: resource, schema: Width, text: "width: 5\n" }
+      - { path: b.yaml, document: resource, schema: Width, text: "width: [1, 2]\n" }
+      - { path: c.yaml, document: resource, schema: Width, text: "width: { min: 1, max: many }\n" }
+      - { path: d.yaml, document: resource, schema: Width, text: "width: wide\n" }
+  - name: a_key_in_two_parts_must_fit_both_parts
+    files:
+      - { path: large.yaml, document: resource, schema: Both, text: "size: 9\nname: c\ncolor: red\n" }
+      - { path: small.yaml, document: resource, schema: Both, text: "size: 0\nname: a\ncolour: red\n" }
+      - { path: type.yaml, document: resource, schema: Both, text: "size: many\nname: 1\n" }
+      - { path: missing.yaml, document: resource, schema: Both, text: "name: a\n" }
+  - name: keys_beside_a_choice_join_each_choice
+    files:
+      - { path: small.yaml, document: resource, schema: Beside, text: "kind: Small\nnote: a\ncups: 1\npots: 1\n" }
+      - { path: large.yaml, document: resource, schema: Beside, text: "kind: Large\nnote: a\npots: 1\n" }
+  - name: words_beside_a_reference_count
+    files:
+      - { path: a.yaml, document: resource, schema: Strict, text: "word: abcd\n" }
+      - { path: b.yaml, document: resource, schema: Strict, text: "word: A\n" }
