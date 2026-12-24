@@ -141,6 +141,7 @@ A file with one of these forms has only one finding of the rule `syntax`:
 
 - The characters U+2028, U+2029 and U+0085 end a line in YAML 1.1 and not in YAML 1.2. A reader refuses them everywhere, also in a comment, with `the character U+2028 ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u2028" in double quotes`. The written escape is allowed.
 - A text after `...` needs `---` before it.
+- The line `%YAML 1.2` is refused in Go and accepted in Rust, because the library in Go knows only YAML 1.1. The list holds no case for this line.
 - A key without any text, as in `: 1`, is refused. `~` and `""` are keys with a text.
 
 ## Meaning of the words
@@ -153,7 +154,7 @@ The readers check `$ref`, `type`, `properties`, `required`, `items`, `enum`, `on
 - When a value has the wrong type for one part, only `wrong-type` appears for this value.
 - A circle goes through `$ref`, `allOf` and `oneOf`. A reference below `properties` or `items` makes no circle.
 - `type` can be a list of one type and `"null"`, as in OpenAPI 3.1. The list means the same as this type with `nullable: true`. Every other list is refused.
-- An empty value is refused, unless the schema says `nullable: true`. A schema without `type`, `properties` and `items` accepts every value.
+- An empty value is refused, unless the schema says `nullable: true`. A schema without `type`, `properties`, `items` and `enum` accepts every value.
 - A plain value follows the core schema of YAML 1.2. `yEs` and `2026-12-24` are texts, `1` is an integer and a number, and `1.0` is only a number.
 - A tag decides the type of its value, so `!!str 5` is a text, `!!int "5"` is an integer and `!!float 5` is only a number.
 - A value equals an entry of `enum` when both have the same type and the same text. Two numbers are equal when their values are equal, so `1.0` equals `1`.

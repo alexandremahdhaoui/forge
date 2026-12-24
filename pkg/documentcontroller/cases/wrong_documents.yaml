@@ -107,7 +107,44 @@ documents:
               type:
                 - string
                 - integer
+  mapping: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          oneOf:
+            - $ref: "#/components/schemas/Week"
+          discriminator:
+            propertyName: kind
+            mapping:
+              a: Menu
+        Week:
+          type: object
+  discriminator: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          discriminator:
+            propertyName: kind
+            unknown: x
 cases:
+  - name: a_mapping_that_leads_to_its_own_schema
+    files:
+      - path: menu.yaml
+        document: mapping
+        schema: Menu
+        text: |
+          kind: a
+  - name: an_unknown_word_inside_a_discriminator
+    files:
+      - path: menu.yaml
+        document: discriminator
+        schema: Menu
+        text: |
+          kind: a
   - name: a_reference_without_a_target
     files:
       - path: menu.yaml

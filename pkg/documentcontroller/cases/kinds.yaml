@@ -123,6 +123,29 @@ documents:
           properties:
             color:
               type: string
+        Empty:
+          type: object
+          properties:
+            chosen:
+              nullable: true
+              oneOf:
+                - $ref: "#/components/schemas/Small"
+                - $ref: "#/components/schemas/Large"
+              discriminator:
+                propertyName: kind
+            word:
+              enum:
+                - x
+            twice:
+              allOf:
+                - oneOf:
+                    - type: string
+                      pattern: "^a"
+                    - type: integer
+                - oneOf:
+                    - type: string
+                      pattern: "b$"
+                    - type: boolean
         Beside:
           properties:
             kind:
@@ -305,3 +328,29 @@ cases:
         schema: Strict
         text: |
           word: A
+  - name: an_empty_value_passes_where_a_choice_is_nullable
+    files:
+      - path: empty.yaml
+        document: resource
+        schema: Empty
+        text: |
+          chosen:
+  - name: an_empty_value_is_no_allowed_word
+    files:
+      - path: empty.yaml
+        document: resource
+        schema: Empty
+        text: |
+          word:
+  - name: a_text_must_fit_one_choice_of_every_part
+    files:
+      - path: right.yaml
+        document: resource
+        schema: Empty
+        text: |
+          twice: ab
+      - path: wrong.yaml
+        document: resource
+        schema: Empty
+        text: |
+          twice: cc

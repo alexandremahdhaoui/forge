@@ -475,3 +475,11 @@ cases:
           a: 18446744073709551616
           b: 0.12
           c: 1
+  - name: a_tag_can_stand_one_line_above_its_text
+    files:
+      - path: texts.yaml
+        document: texts
+        schema: Texts
+        text: |
+          whole: !!str
+            5
