@@ -27,24 +27,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
-// clearArtifactsOnly removes all artifacts from the store while preserving
-// testEnvironments and testReports, so a test starts fresh on artifacts
-// without interfering with testenv cleanup.
-func clearArtifactsOnly(t *testing.T, artifactStorePath string) {
-	t.Helper()
-
-	store, err := forge.ReadArtifactStore(artifactStorePath)
-	if err != nil {
-		return
-	}
-
-	store.Artifacts = nil
-
-	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
-		t.Logf("Warning: failed to clear artifacts: %v", err)
-	}
-}
-
 // lazyFixture is a one-binary Go module in a temporary directory with its
 // own forge.yaml, so every test here edits files nobody else owns. The
 // freshness rule is content: a touch changes nothing, a one-byte edit

@@ -31,13 +31,29 @@ testCases:
       - {command: write-file, input: {path: cmd/app/main_test.go, content: "//go:build unit\n\npackage main\n\nimport \"testing\"\n\nfunc TestGood(t *testing.T) {}\n"}}
       - command: git-commit
     steps:
-      - {mode: cli, command: test-all}
+      - {mode: cli, command: test-all, expected: {stderr: {contains: ["Running test stage: unit", "All test stages passed"]}}}
       - {command: check-file-exists, input: {path: said.txt}, expected: {content: "hello\n"}}
       - {command: write-file, input: {path: cmd/app/bad_test.go, content: "//go:build unit\n\npackage main\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Fatal(\"bad\") }\n"}}
       - {mode: cli, command: test, input: {_args: [run, unit]}, expected: {exitCode: 1, stderr: {contains: ["TestBad"]}}}
       - {mode: cli, command: test-all, expected: {exitCode: 1}}
       - {command: write-file, input: {path: cmd/app/untagged_test.go, content: "package main\n\nimport \"testing\"\n\nfunc TestUntagged(t *testing.T) {}\n"}}
       - {mode: cli, command: test, input: {_args: [run, lint-tags]}, expected: {exitCode: 1, stderr: {contains: ["untagged_test.go"]}}}
+
+  - name: "the first failed stage ends the run of all stages"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            test:
+              - {name: first, runner: "forge://generic-test-runner", spec: {command: touch, args: [first.txt]}}
+              - {name: second, runner: "forge://generic-test-runner", spec: {command: "false"}}
+              - {name: third, runner: "forge://generic-test-runner", spec: {command: touch, args: [third.txt]}}
+    steps:
+      - {mode: cli, command: test-all, expected: {exitCode: 1, stderr: {contains: ["Stage 'first' passed", "test stage 'second' failed"]}}}
+      - {command: check-file-exists, input: {path: first.txt}}
+      - {command: check-file-absent, input: {path: third.txt}}
 
   - name: "a lint stage names the mistake"
     setup:

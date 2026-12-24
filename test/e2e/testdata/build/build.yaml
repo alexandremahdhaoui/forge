@@ -71,6 +71,42 @@ testCases:
         input: {path: cmd/app/main.go}
         expected: {content: "package main\n\nfunc main() { println(\"hello\") }\n"}
 
+  - name: "a build of one entry formats nothing, and a build without a name formats the source and builds every program"
+    setup:
+      - *project
+      - *module
+      - *app
+      - *greet
+      - {command: write-file, input: {path: cmd/other/main.go, content: "package main\nfunc   main(){}\n"}}
+      - *commit
+    steps:
+      - {mode: cli, command: build, input: {_args: [other]}}
+      - {command: check-file-exists, input: {path: cmd/other/main.go}, expected: {content: "package main\nfunc   main(){}\n"}}
+      - {mode: cli, command: build, expected: {stderr: {contains: ["forge://go-format", "forge://go-build"]}}}
+      - {command: check-file-exists, input: {path: cmd/other/main.go}, expected: {content: "package main\n\nfunc main() {}\n"}}
+      - {command: check-file-exists, input: {path: build/bin/app}}
+      - {command: check-file-exists, input: {path: build/bin/other}}
+
+  - name: "an alias with three builders runs all of them"
+    setup:
+      - command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            engines:
+              - alias: three-steps
+                type: builder
+                builder:
+                  - {engine: "forge://generic-builder", spec: {command: sh, args: ["-c", "echo one >> steps.txt"]}}
+                  - {engine: "forge://generic-builder", spec: {command: sh, args: ["-c", "echo two >> steps.txt"]}}
+                  - {engine: "forge://generic-builder", spec: {command: sh, args: ["-c", "echo three >> steps.txt"]}}
+            build:
+              - {name: all, src: ., engine: "alias://three-steps"}
+    steps:
+      - {mode: cli, command: build, expected: {stderr: {contains: ["Multi-engine builder detected"]}}}
+      - {command: check-file-exists, input: {path: steps.txt}, expected: {content: "one\ntwo\nthree\n"}}
+
   - name: "a program that does not compile fails the build"
     setup:
       - *project
