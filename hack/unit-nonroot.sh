@@ -46,11 +46,13 @@ work="$home/forge"
 
 rm -rf "$work"
 mkdir -p "$work"
-tar -cf - --exclude=.git --exclude=build . | (cd "$work" && tar -xf -)
+tar -cf - --exclude=./build . | (cd "$work" && tar -xf -)
 mkdir -p "$home/go" "$home/.cache"
 chown -R "$NONROOT_USER" "$work" "$home/go" "$home/.cache"
 
 refuse_a_writable_root su "$NONROOT_USER" -c 'mkdir /forge-nonroot-probe'
+
+unset FORGE_RUN_LOCAL_ENABLED FORGE_RUN_LOCAL_BASEDIR
 
 su "$NONROOT_USER" -c "cd '$work' && \
     HOME='$home' GOPATH='$home/go' GOCACHE='$home/.cache/go-build' \
