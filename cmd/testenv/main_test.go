@@ -17,12 +17,34 @@
 package main
 
 import (
+	"context"
 	"os"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 )
 
+const runAsAnEngineThatDies = "TESTENV_TEST_RUNS_AS_AN_ENGINE_THAT_DIES"
+
 func TestMain(m *testing.M) {
+	if os.Getenv(runAsAnEngineThatDies) == "true" {
+		dieDuringTheCreate()
+	}
+
 	os.Exit(allowlisttest.RunWithAllowedFixtures(m))
+}
+
+func dieDuringTheCreate() {
+	server := mcpserver.New("dies", "1")
+	mcpserver.RegisterTool(server, &mcp.Tool{Name: "create"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
+		os.Exit(1)
+		return nil, nil, nil
+	})
+
+	_ = server.RunDefault()
+
+	os.Exit(1)
 }

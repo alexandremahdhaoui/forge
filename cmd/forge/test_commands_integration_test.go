@@ -594,7 +594,7 @@ test:
 	t.Log("Testing MCP handler returns test reports...")
 
 	input := TestListInput{Stage: "unit"}
-	result, artifact, err := handleTestListTool(nil, nil, input)
+	result, artifact, err := handleTestListTool(t.Context(), nil, input)
 	if err != nil {
 		t.Errorf("MCP handler failed: %v", err)
 	}
