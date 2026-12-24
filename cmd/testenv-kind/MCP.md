@@ -88,7 +88,7 @@ Delete a Kind cluster.
 
 **What It Does:**
 1. Reconstructs cluster name from testID
-2. Runs `kind delete cluster --name {clusterName}`
+2. Kills the nodes and runs `kind delete cluster --name {clusterName}`, up to three times
 3. Best-effort cleanup (doesn't fail if cluster already gone)
 
 ## Integration
