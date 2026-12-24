@@ -18,144 +18,91 @@ package main
 
 import (
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// TestGolangciLintVersion tests that the correct golangci-lint version is used
+func programInPath(t *testing.T, name, script string) string {
+	t.Helper()
+
+	directory := t.TempDir()
+	path := filepath.Join(directory, name)
+	require.NoError(t, os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755))
+	t.Setenv("PATH", directory)
+
+	return path
+}
+
 func TestGolangciLintVersion(t *testing.T) {
-	tests := []struct {
-		name        string
-		envValue    string
-		expected    string
-		description string
+	const module = "github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
+
+	for _, test := range []struct {
+		name, inPath, variable string
+		want                   []string
 	}{
-		{
-			name:        "Default version",
-			envValue:    "",
-			expected:    "v2.6.0",
-			description: "Should use v2.6.0 as default when env var not set",
-		},
-		{
-			name:        "Custom version from env",
-			envValue:    "v2.7.0",
-			expected:    "v2.7.0",
-			description: "Should use custom version when env var is set",
-		},
-	}
+		{"without a program in PATH the version of go-lint is downloaded", "", "", []string{"go", "run", module + "@v2.13.1"}},
+		{"without a program in PATH the version of the variable is downloaded", "", "v2.7.0", []string{"go", "run", module + "@v2.7.0"}},
+		{"a program with the version of go-lint runs", "2.13.1", "", []string{"golangci-lint"}},
+		{"a program with the letter v before its version runs", "v2.13.1", "", []string{"golangci-lint"}},
+		{"a program with the version of the variable runs", "2.7.0", "v2.7.0", []string{"golangci-lint"}},
+		{"the variable wins over a program with another version", "2.13.1", "v2.7.0", []string{"go", "run", module + "@v2.7.0"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(versionVariable, test.variable)
+			t.Setenv("PATH", t.TempDir())
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Clear environment
-			originalEnv := os.Getenv("GOLANGCI_LINT_VERSION")
-			defer os.Setenv("GOLANGCI_LINT_VERSION", originalEnv)
-
-			if tt.envValue != "" {
-				os.Setenv("GOLANGCI_LINT_VERSION", tt.envValue)
-			} else {
-				os.Unsetenv("GOLANGCI_LINT_VERSION")
+			if test.inPath != "" {
+				programInPath(t, "golangci-lint", "echo 'golangci-lint has version "+test.inPath+" built with go1.26.5 from (unknown)'")
 			}
 
-			// Simulate the version selection logic from runLint
-			golangciVersion := os.Getenv("GOLANGCI_LINT_VERSION")
-			if golangciVersion == "" {
-				golangciVersion = "v2.6.0"
-			}
+			got, err := linter()
+			require.NoError(t, err)
 
-			if golangciVersion != tt.expected {
-				t.Errorf("%s: expected %s, got %s", tt.description, tt.expected, golangciVersion)
-			}
+			got[0] = filepath.Base(got[0])
+			assert.Equal(t, test.want, got)
 		})
 	}
 }
 
-// TestGolangciLintPackagePath tests that the v2 module path is used
-func TestGolangciLintPackagePath(t *testing.T) {
-	tests := []struct {
-		name        string
-		version     string
-		expected    string
-		description string
-	}{
-		{
-			name:        "Default version v2.6.0",
-			version:     "v2.6.0",
-			expected:    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.0",
-			description: "Should use v2 module path for v2.x versions",
-		},
-		{
-			name:        "Custom version v2.7.0",
-			version:     "v2.7.0",
-			expected:    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.7.0",
-			description: "Should use v2 module path for any v2.x version",
-		},
-	}
+func TestAnotherVersionInPathIsRefusedWithBothNumbers(t *testing.T) {
+	t.Setenv(versionVariable, "")
+	path := programInPath(t, "golangci-lint", "echo 'golangci-lint has version 2.6.0 built with go1.25.3 from abc'")
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Simulate package path construction from runLint
-			golangciPkg := "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@" + tt.version
-
-			if golangciPkg != tt.expected {
-				t.Errorf("%s: expected %s, got %s", tt.description, tt.expected, golangciPkg)
-			}
-
-			// Verify it contains /v2/ for major version 2
-			if !strings.Contains(golangciPkg, "/v2/") {
-				t.Errorf("Package path should contain /v2/ for major version 2, got: %s", golangciPkg)
-			}
-		})
-	}
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "failed", report.Status)
+	assert.Equal(t, `failed to execute linter: golangci-lint v2.6.0 stands at `+path+` and go-lint runs v2.13.1, `+
+		`install v2.13.1 with "go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1", or set GOLANGCI_LINT_VERSION=v2.6.0 to keep your version`, report.ErrorMessage)
 }
 
-// TestRunInputStructure tests the RunInput structure
-func TestRunInputStructure(t *testing.T) {
-	input := mcptypes.RunInput{
-		Stage: "lint",
-		Name:  "lint-test",
-	}
+func TestAProgramThatNamesNoVersionIsRefused(t *testing.T) {
+	t.Setenv(versionVariable, "")
+	programInPath(t, "golangci-lint", "echo hello")
 
-	if input.Stage != "lint" {
-		t.Errorf("Expected Stage to be 'lint', got %s", input.Stage)
-	}
-	if input.Name != "lint-test" {
-		t.Errorf("Expected Name to be 'lint-test', got %s", input.Name)
-	}
+	_, err := linter()
+	assert.ErrorContains(t, err, "names no version")
 }
 
-// Tests for local TestReport type and versionInfo removed - now using forge.TestReport and cli.Bootstrap
-
-// TestGolangciLintCommandArgs tests that the correct command arguments are constructed
 func TestGolangciLintCommandArgs(t *testing.T) {
-	version := "v2.6.0"
-	golangciPkg := "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@" + version
+	for script, want := range map[string]struct {
+		status string
+		total  int
+	}{
+		`case "$1" in --version) echo 'has version 2.13.1' ;; run) [ "$2" = --fix ] ;; esac`:           {"passed", 0},
+		`case "$1" in --version) echo 'has version 2.13.1' ;; run) [ "$2" = --fix ] && exit 1 ;; esac`: {"failed", 1},
+	} {
+		t.Setenv(versionVariable, "")
+		programInPath(t, "golangci-lint", script)
 
-	// Simulate args construction from runLint
-	args := []string{"run", golangciPkg, "run", "--fix"}
-
-	expectedArgs := []string{"run", "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.0", "run", "--fix"}
-
-	if len(args) != len(expectedArgs) {
-		t.Fatalf("Expected %d args, got %d", len(expectedArgs), len(args))
-	}
-
-	for i, arg := range args {
-		if arg != expectedArgs[i] {
-			t.Errorf("Arg %d: expected %s, got %s", i, expectedArgs[i], arg)
-		}
-	}
-
-	// Verify --fix flag is included
-	hasFixFlag := false
-	for _, arg := range args {
-		if arg == "--fix" {
-			hasFixFlag = true
-			break
-		}
-	}
-	if !hasFixFlag {
-		t.Error("Expected --fix flag to be included in args")
+		report, err := Run(t.Context(), mcptypes.RunInput{ID: "a", Stage: "lint"}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, want.status, report.Status)
+		assert.Equal(t, want.total, report.TestStats.Total)
+		assert.Equal(t, "a", report.ID)
 	}
 }

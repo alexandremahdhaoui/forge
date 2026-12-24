@@ -412,7 +412,7 @@ Execute the linter using the test command:
 forge test lint run
 
 # The linter will:
-# - Install golangci-lint v2.6.0 if needed
+# - Download golangci-lint v2.13.1 if needed
 # - Run all configured linters
 # - Apply automatic fixes with --fix flag
 # - Report issues
@@ -434,7 +434,7 @@ Failed: 0
 #### Golangci-lint Configuration
 
 Golangci-lint uses:
-- **Version:** v2.6.0 (from `github.com/golangci/golangci-lint/v2`)
+- **Version:** v2.13.1 from `github.com/golangci/golangci-lint/v2`. A golangci-lint in `PATH` with another version is refused, see [Which version of golangci-lint runs?](../../cmd/go-lint/docs/usage.md#which-version-of-golangci-lint-runs)
 - **Flags:** `--fix` (automatically fixes issues when possible)
 - **Config:** Reads `.golangci.yml` or `.golangci.yaml` in your project root
 
@@ -461,7 +461,7 @@ linters-settings:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `GOLANGCI_LINT_VERSION` | golangci-lint version | `v2.6.0` |
+| `GOLANGCI_LINT_VERSION` | golangci-lint version | `v2.13.1` |
 
 **Custom version:**
 ```bash
@@ -472,7 +472,7 @@ GOLANGCI_LINT_VERSION=v2.7.0 forge test lint run
 
 ```makefile
 # Makefile
-GOLANGCI_LINT_VERSION := v2.6.0
+GOLANGCI_LINT_VERSION := v2.13.1
 GOFUMPT_VERSION := v0.6.0
 
 export GOLANGCI_LINT_VERSION
@@ -1084,7 +1084,7 @@ Forge respects several environment variables:
 | Variable | Description | Default | Example |
 |----------|-------------|---------|---------|
 | `GOFUMPT_VERSION` | gofumpt version for formatting | `v0.6.0` | `v0.7.0` |
-| `GOLANGCI_LINT_VERSION` | golangci-lint version for linting | `v2.6.0` | `v2.7.0` |
+| `GOLANGCI_LINT_VERSION` | golangci-lint version for linting | `v2.13.1` | `v2.7.0` |
 
 ### Test-Related
 

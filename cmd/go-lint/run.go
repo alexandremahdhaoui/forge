@@ -15,52 +15,86 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
+	"regexp"
 	"time"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// Run implements the TestRunnerFunc for running Go linter.
-// It implements the TestRunnerFunc signature defined in zz_generated.mcp.go.
+const (
+	defaultVersion  = "v2.13.1"
+	versionVariable = "GOLANGCI_LINT_VERSION"
+	module          = "github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
+)
+
+var writtenVersion = regexp.MustCompile(`has version v?(\S+)`)
+
+func linter() ([]string, error) {
+	wanted := os.Getenv(versionVariable)
+	download := []string{"go", "run", module + "@" + cmp.Or(wanted, defaultVersion)}
+
+	path, err := exec.LookPath("golangci-lint")
+	if err != nil {
+		return download, nil
+	}
+
+	found, err := versionOf(path)
+	if err != nil {
+		return nil, err
+	}
+
+	switch {
+	case found == cmp.Or(wanted, defaultVersion):
+		return []string{path}, nil
+	case wanted != "":
+		return download, nil
+	default:
+		return nil, fmt.Errorf("golangci-lint %s stands at %s and go-lint runs %s, install %s with \"go install %s@%s\", or set %s=%s to keep your version",
+			found, path, defaultVersion, defaultVersion, module, defaultVersion, versionVariable, found)
+	}
+}
+
+func versionOf(path string) (string, error) {
+	answer, err := exec.Command(path, "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("asking %s for its version: %w", path, err)
+	}
+
+	version := writtenVersion.FindSubmatch(answer)
+	if version == nil {
+		return "", fmt.Errorf("asking %s for its version: the answer %q names no version", path, answer)
+	}
+
+	return "v" + string(version[1]), nil
+}
+
+func lint() error {
+	command, err := linter()
+	if err != nil {
+		return err
+	}
+
+	cmd := exec.Command(command[0], append(command[1:], "run", "--fix")...)
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+
+	return cmd.Run()
+}
+
 func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestReport, error) {
 	log.Printf("Running linter: stage=%s, name=%s", input.Stage, input.Name)
 
 	startTime := time.Now()
-
-	// A provisioned binary wins when no explicit version is demanded: the
-	// workspace's .forge/bin sits first on PATH carrying the pinned build
-	// the factory's toolchain section resolved. Naming a version through
-	// the environment still forces the go run form - an explicit demand
-	// outranks whatever is installed.
-	golangciVersion := os.Getenv("GOLANGCI_LINT_VERSION")
-
-	var cmd *exec.Cmd
-
-	if path, err := exec.LookPath("golangci-lint"); err == nil && golangciVersion == "" {
-		cmd = exec.Command(path, "run", "--fix")
-	} else {
-		if golangciVersion == "" {
-			golangciVersion = "v2.6.0"
-		}
-
-		golangciPkg := fmt.Sprintf("github.com/golangci/golangci-lint/v2/cmd/golangci-lint@%s", golangciVersion)
-		cmd = exec.Command("go", "run", golangciPkg, "run", "--fix")
-	}
-
-	cmd.Stdout = os.Stderr
-	cmd.Stderr = os.Stderr
-
-	// Execute the command
-	err := cmd.Run()
+	err := lint()
 	duration := time.Since(startTime)
 
-	// CRITICAL: Return report even if linting failed (Status="failed")
 	status := "passed"
 	errorMessage := ""
 	total := 0
@@ -72,7 +106,7 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 		failed = 1
 		passed = 0
 		if exitErr, ok := err.(*exec.ExitError); ok {
-			total = 1 // At least one issue found
+			total = 1
 			errorMessage = fmt.Sprintf("linting failed with exit code %d", exitErr.ExitCode())
 		} else {
 			errorMessage = fmt.Sprintf("failed to execute linter: %v", err)
@@ -92,7 +126,7 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 			Failed: failed,
 		},
 		Coverage: forge.Coverage{
-			Percentage: 0.0, // Linting doesn't provide coverage
+			Percentage: 0.0,
 		},
 	}, nil
 }

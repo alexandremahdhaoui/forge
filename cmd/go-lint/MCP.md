@@ -83,8 +83,9 @@ forge test-all
 
 ## Implementation Details
 
-- Runs `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{version} run --fix`
-- Version controlled via `GOLANGCI_LINT_VERSION` environment variable (default: v2.6.0)
+- Runs `golangci-lint run --fix` with the program in `PATH` when its version is the wanted one
+- Refuses a program in `PATH` with another version, and names both versions in the message
+- Runs `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{version} run --fix` when `PATH` has no golangci-lint, or when `GOLANGCI_LINT_VERSION` names another version
 - Automatically applies fixes where possible (`--fix` flag)
 - Returns structured test report for artifact store integration
 - Lint output written to stderr
@@ -92,7 +93,7 @@ forge test-all
 
 ## Environment Variables
 
-- **GOLANGCI_LINT_VERSION**: Version of golangci-lint to use (default: `v2.6.0`)
+- **GOLANGCI_LINT_VERSION**: Version of golangci-lint to use (default: `v2.13.1`)
 
 ## Exit Behavior
 
