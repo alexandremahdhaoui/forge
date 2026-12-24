@@ -17,7 +17,6 @@ package documentcontroller
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 
 	"gopkg.in/yaml.v3"
 
@@ -79,14 +78,7 @@ func plainScalar(scalar documenttypes.Scalar) any {
 	case documenttypes.Integer:
 		return json.Number(decimal(scalar.Text))
 	case documenttypes.Number:
-		number, ok := numberOf(scalar.Text)
-		if !ok {
-			return math.NaN()
-		}
-
-		float, _ := number.Float64()
-
-		return float
+		return nearestFloat(scalar.Text)
 	default:
 		return scalar.Text
 	}

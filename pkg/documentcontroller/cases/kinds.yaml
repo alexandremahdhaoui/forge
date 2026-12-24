@@ -19,89 +19,289 @@ documents:
     components:
       schemas:
         Resource:
-          oneOf: [{ $ref: "#/components/schemas/Profile" }, { $ref: "#/components/schemas/ScriptSet" }]
-          discriminator: { propertyName: kind }
+          oneOf:
+            - $ref: "#/components/schemas/Profile"
+            - $ref: "#/components/schemas/ScriptSet"
+          discriminator:
+            propertyName: kind
         Head:
           type: object
-          required: [kind, metadata]
+          required:
+            - kind
+            - metadata
           properties:
-            kind: { type: string }
-            metadata: { type: object, required: [name], properties: { name: { type: string } } }
+            kind:
+              type: string
+            metadata:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
         Profile:
           allOf:
-            - { $ref: "#/components/schemas/Head" }
-            - { type: object, required: [refs], properties: { refs: { type: array, items: { type: string } } } }
+            - $ref: "#/components/schemas/Head"
+            - type: object
+              required:
+                - refs
+              properties:
+                refs:
+                  type: array
+                  items:
+                    type: string
         ScriptSet:
           allOf:
-            - { $ref: "#/components/schemas/Head" }
-            - { type: object, required: [scripts], properties: { scripts: { type: object, additionalProperties: { type: string } } } }
+            - $ref: "#/components/schemas/Head"
+            - type: object
+              required:
+                - scripts
+              properties:
+                scripts:
+                  type: object
+                  additionalProperties:
+                    type: string
         Step:
-          oneOf: [{ $ref: "#/components/schemas/Open" }, { $ref: "#/components/schemas/Save" }]
+          oneOf:
+            - $ref: "#/components/schemas/Open"
+            - $ref: "#/components/schemas/Save"
           discriminator:
             propertyName: do
-            mapping: { open: "#/components/schemas/Open", save: "#/components/schemas/Save" }
-        Open: { type: object, properties: { do: { type: string }, path: { type: string } } }
-        Save: { type: object, properties: { do: { type: string } } }
+            mapping:
+              open: "#/components/schemas/Open"
+              save: "#/components/schemas/Save"
+        Open:
+          type: object
+          properties:
+            do:
+              type: string
+            path:
+              type: string
+        Save:
+          type: object
+          properties:
+            do:
+              type: string
         Width:
           type: object
           properties:
-            width: { oneOf: [{ type: integer }, { type: array, items: { type: integer } }, { type: object, required: [min], properties: { min: { type: integer }, max: { type: integer } } }] }
+            width:
+              oneOf:
+                - type: integer
+                - type: array
+                  items:
+                    type: integer
+                - type: object
+                  required:
+                    - min
+                  properties:
+                    min:
+                      type: integer
+                    max:
+                      type: integer
         Both:
           allOf:
-            - { type: object, required: [size], properties: { size: { type: integer, minimum: 1 }, name: { type: string } } }
-            - { type: object, properties: { size: { type: integer, maximum: 5 }, name: { type: string, enum: [a, b] } } }
+            - type: object
+              required:
+                - size
+              properties:
+                size:
+                  type: integer
+                  minimum: 1
+                name:
+                  type: string
+            - type: object
+              properties:
+                size:
+                  type: integer
+                  maximum: 5
+                name:
+                  type: string
+                  enum:
+                    - a
+                    - b
           properties:
-            color: { type: string }
+            color:
+              type: string
         Beside:
           properties:
-            kind: { type: string }
-            note: { type: string }
-          oneOf: [{ $ref: "#/components/schemas/Small" }, { $ref: "#/components/schemas/Large" }]
-          discriminator: { propertyName: kind }
-        Small: { type: object, properties: { cups: { type: integer } } }
-        Large: { type: object, properties: { pots: { type: integer } } }
+            kind:
+              type: string
+            note:
+              type: string
+          oneOf:
+            - $ref: "#/components/schemas/Small"
+            - $ref: "#/components/schemas/Large"
+          discriminator:
+            propertyName: kind
+        Small:
+          type: object
+          properties:
+            cups:
+              type: integer
+        Large:
+          type: object
+          properties:
+            pots:
+              type: integer
         Strict:
           type: object
           properties:
-            word: { $ref: "#/components/schemas/Word", maxLength: 3 }
-        Word: { type: string, pattern: "^[a-z]+$" }
+            word:
+              $ref: "#/components/schemas/Word"
+              maxLength: 3
+        Word:
+          type: string
+          pattern: "^[a-z]+$"
 cases:
   - name: the_kind_chooses_the_allowed_keys
     files:
-      - { path: profile.yaml, document: resource, schema: Resource, text: "kind: Profile\nmetadata: { name: a }\nrefs: [b]\n" }
-      - { path: scripts.yaml, document: resource, schema: Resource, text: "metadata: { name: a }\nrefs: [b]\nkind: ScriptSet\n" }
+      - path: profile.yaml
+        document: resource
+        schema: Resource
+        text: |
+          kind: Profile
+          metadata:
+            name: a
+          refs:
+            - b
+      - path: scripts.yaml
+        document: resource
+        schema: Resource
+        text: |
+          metadata:
+            name: a
+          refs:
+            - b
+          kind: ScriptSet
   - name: a_wrong_kind_names_the_kinds_and_stops
     files:
-      - { path: profile.yaml, document: resource, schema: Resource, text: "kind: Profil\nmetadta: { name: a }\n" }
+      - path: profile.yaml
+        document: resource
+        schema: Resource
+        text: |
+          kind: Profil
+          metadta:
+            name: a
   - name: a_missing_kind_is_a_missing_key
     files:
-      - { path: profile.yaml, document: resource, schema: Resource, text: "metadata: { name: a }\n" }
+      - path: profile.yaml
+        document: resource
+        schema: Resource
+        text: |
+          metadata:
+            name: a
   - name: a_kind_that_is_no_text
     files:
-      - { path: profile.yaml, document: resource, schema: Resource, text: "kind: [Profile]\n" }
-      - { path: list.yaml, document: resource, schema: Resource, text: "- kind: Profile\n" }
+      - path: profile.yaml
+        document: resource
+        schema: Resource
+        text: |
+          kind:
+            - Profile
+      - path: list.yaml
+        document: resource
+        schema: Resource
+        text: |
+          - kind: Profile
   - name: a_mapping_replaces_the_names_of_the_schemas
     files:
-      - { path: open.yaml, document: resource, schema: Step, text: "do: open\npath: a\n" }
-      - { path: save.yaml, document: resource, schema: Step, text: "do: save\npath: a\n" }
-      - { path: wrong.yaml, document: resource, schema: Step, text: "do: Open\n" }
+      - path: open.yaml
+        document: resource
+        schema: Step
+        text: |
+          do: open
+          path: a
+      - path: save.yaml
+        document: resource
+        schema: Step
+        text: |
+          do: save
+          path: a
+      - path: wrong.yaml
+        document: resource
+        schema: Step
+        text: |
+          do: Open
   - name: a_choice_without_a_kind_takes_the_schema_with_the_fewest_findings
     files:
-      - { path: a.yaml, document: resource, schema: Width, text: "width: 5\n" }
-      - { path: b.yaml, document: resource, schema: Width, text: "width: [1, 2]\n" }
-      - { path: c.yaml, document: resource, schema: Width, text: "width: { min: 1, max: many }\n" }
-      - { path: d.yaml, document: resource, schema: Width, text: "width: wide\n" }
+      - path: a.yaml
+        document: resource
+        schema: Width
+        text: |
+          width: 5
+      - path: b.yaml
+        document: resource
+        schema: Width
+        text: |
+          width:
+            - 1
+            - 2
+      - path: c.yaml
+        document: resource
+        schema: Width
+        text: |
+          width:
+            min: 1
+            max: many
+      - path: d.yaml
+        document: resource
+        schema: Width
+        text: |
+          width: wide
   - name: a_key_in_two_parts_must_fit_both_parts
     files:
-      - { path: large.yaml, document: resource, schema: Both, text: "size: 9\nname: c\ncolor: red\n" }
-      - { path: small.yaml, document: resource, schema: Both, text: "size: 0\nname: a\ncolour: red\n" }
-      - { path: type.yaml, document: resource, schema: Both, text: "size: many\nname: 1\n" }
-      - { path: missing.yaml, document: resource, schema: Both, text: "name: a\n" }
+      - path: large.yaml
+        document: resource
+        schema: Both
+        text: |
+          size: 9
+          name: c
+          color: red
+      - path: small.yaml
+        document: resource
+        schema: Both
+        text: |
+          size: 0
+          name: a
+          colour: red
+      - path: type.yaml
+        document: resource
+        schema: Both
+        text: |
+          size: many
+          name: 1
+      - path: missing.yaml
+        document: resource
+        schema: Both
+        text: |
+          name: a
   - name: keys_beside_a_choice_join_each_choice
     files:
-      - { path: small.yaml, document: resource, schema: Beside, text: "kind: Small\nnote: a\ncups: 1\npots: 1\n" }
-      - { path: large.yaml, document: resource, schema: Beside, text: "kind: Large\nnote: a\npots: 1\n" }
+      - path: small.yaml
+        document: resource
+        schema: Beside
+        text: |
+          kind: Small
+          note: a
+          cups: 1
+          pots: 1
+      - path: large.yaml
+        document: resource
+        schema: Beside
+        text: |
+          kind: Large
+          note: a
+          pots: 1
   - name: words_beside_a_reference_count
     files:
-      - { path: a.yaml, document: resource, schema: Strict, text: "word: abcd\n" }
-      - { path: b.yaml, document: resource, schema: Strict, text: "word: A\n" }
+      - path: a.yaml
+        document: resource
+        schema: Strict
+        text: |
+          word: abcd
+      - path: b.yaml
+        document: resource
+        schema: Strict
+        text: |
+          word: A

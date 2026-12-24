@@ -1,0 +1,112 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+- name: no version
+  text: |
+    components:
+      schemas: {}
+  want:
+    - 'api.yaml:1:1-11 document openapi: the key "openapi" is missing, add openapi'
+
+- name: a word with the wrong type
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          type: object
+          required: a
+  want:
+    - 'api.yaml:6:17-18 document components.schemas.A.required: the value a is no array, write a list, each entry starts with a dash'
+
+- name: a list in place of a text
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          type: string
+          pattern:
+            - a
+  want:
+    - 'api.yaml:6:7-14 document components.schemas.A.pattern: the value is no string, write a text, in quotes when it looks like a number'
+
+- name: a circle through allOf
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          allOf:
+            - $ref: '#/components/schemas/A'
+  want:
+    - 'api.yaml:6:17-41 document components.schemas.A.allOf[0].$ref: the schema "A" refers only to itself, write its type'
+
+- name: a circle through a mapping
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          type: object
+          oneOf:
+            - $ref: '#/components/schemas/B'
+          discriminator:
+            propertyName: kind
+            mapping:
+              a: A
+        B:
+          type: object
+  want:
+    - 'api.yaml:11:14-15 document components.schemas.A.discriminator.mapping.a: the schema "A" refers only to itself, write its type'
+
+- name: an unknown word below a discriminator
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          discriminator:
+            propertyName: kind
+            maping: {}
+  want:
+    - 'api.yaml:7:9-15 document components.schemas.A.discriminator.maping: the key "maping" is unknown, the keys are mapping, propertyName, write mapping'
+
+- name: an address outside of the document
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          $ref: 'b.yaml#/B'
+  want:
+    - 'api.yaml:5:13-24 document components.schemas.A.$ref: the schema "b.yaml#/B" is unknown, the schemas are A'
+
+- name: a kind that points nowhere
+  text: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        A:
+          oneOf:
+            - $ref: '#/components/schemas/B'
+          discriminator:
+            propertyName: k
+            mapping:
+              b: C
+        B:
+          type: object
+  want:
+    - 'api.yaml:10:14-15 document components.schemas.A.discriminator.mapping.b: the schema "C" is unknown, the schemas are A, B'
