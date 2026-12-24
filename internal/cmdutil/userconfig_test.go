@@ -30,7 +30,6 @@ func TestLoadUserConfig_ValidFile(t *testing.T) {
 	configFile := filepath.Join(tmpDir, "config.yaml")
 
 	content := `tools:
-  cu: /usr/local/bin/forge-cu
   ws: /usr/local/bin/forge-ws
   ui: /usr/local/bin/forge-ui
 `
@@ -38,7 +37,6 @@ func TestLoadUserConfig_ValidFile(t *testing.T) {
 
 	cfg, err := loadUserConfigFromPath(configFile)
 	require.NoError(t, err)
-	assert.Equal(t, "/usr/local/bin/forge-cu", cfg.Tools.CU)
 	assert.Equal(t, "/usr/local/bin/forge-ws", cfg.Tools.WS)
 	assert.Equal(t, "/usr/local/bin/forge-ui", cfg.Tools.UI)
 }
@@ -54,7 +52,7 @@ func TestLoadUserConfig_InvalidYAML(t *testing.T) {
 	configFile := filepath.Join(tmpDir, "config.yaml")
 
 	content := `tools:
-  cu: [invalid yaml
+  ui: [invalid yaml
   ws: "unclosed
 `
 	require.NoError(t, os.WriteFile(configFile, []byte(content), 0o644))

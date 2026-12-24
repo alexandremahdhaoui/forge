@@ -54,9 +54,6 @@ type Spec struct {
 	// Engines holds custom engine configurations with aliases
 	Engines []EngineConfig `json:"engines,omitempty"`
 
-	// CU holds continuous-update configuration for forge-cu.
-	CU *CUConfig `json:"cu,omitempty"`
-
 	// Frozen says a build reads the recorded dependency locks and never
 	// repairs them: a stale lock fails the build instead of self-healing
 	// into bytes nobody can reproduce. Absent means true - a build is a

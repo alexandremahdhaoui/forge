@@ -24,6 +24,7 @@ type removedKey struct {
 }
 
 var removedKeys = []removedKey{
+	{key: "cu", repair: "delete it, forge has no command cu any more"},
 	{list: "run", key: "engine", repair: "delete this line, forge starts spec.command itself"},
 }
 
@@ -31,6 +32,10 @@ func refuseRemovedKeys(rawSpec map[string]interface{}) error {
 	var refusals []error
 
 	for _, removed := range removedKeys {
+		if _, present := rawSpec[removed.key]; present && removed.list == "" {
+			refusals = append(refusals, fmt.Errorf("%s: is no longer a key of forge.yaml, %s", removed.key, removed.repair))
+		}
+
 		entries, _ := rawSpec[removed.list].([]interface{})
 
 		for i, entry := range entries {

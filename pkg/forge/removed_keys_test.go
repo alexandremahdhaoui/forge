@@ -47,6 +47,10 @@ func TestEveryLineWithARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 	require.NotContains(t, err.Error(), "run[1]")
 }
 
+func TestARemovedKeyAtTheTopOfTheFileIsNamedWithItsRepair(t *testing.T) {
+	require.ErrorContains(t, readSpecText(t, "cu: {compoURL: x}\n"), "cu: is no longer a key of forge.yaml, delete it")
+}
+
 func TestARunTargetNeedsNoEngine(t *testing.T) {
 	require.NoError(t, readSpecText(t, `run:
   - {name: a, src: ./a, factory: f, spec: {command: sh, args: [run.sh]}}
