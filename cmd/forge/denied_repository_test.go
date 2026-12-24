@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
@@ -81,6 +82,73 @@ func TestACommandThatStartsNothingWorksInADeniedRepository(t *testing.T) {
 		assert.NoError(t, err, "%v: %s", args, output)
 		assert.NoFileExists(t, repository.envrcRan, "%v", args)
 	}
+}
+
+func TestNoCommandStartsAProgramThatTheGitConfigurationOfADeniedRepositoryNames(t *testing.T) {
+	repository := plantForeignRepository(t)
+	program := filepath.Join(repository.dir, ".forge/bin/go")
+
+	for _, args := range [][]string{{"core.fsmonitor", program}, {"core.pager", program}, {"core.sshCommand", program}} {
+		output, err := exec.Command("git", append([]string{"-C", repository.dir, "config"}, args...)...).CombinedOutput()
+		require.NoError(t, err, string(output))
+	}
+
+	for _, args := range [][]string{{"version"}, {"help"}, {"list"}, {"--mcp"}, {"config", "validate"}, {"build"}, {"test", "run", "unit"}, {"ws", "list"}, {"ui"}} {
+		output, _ := repository.forge(t, "", args...)
+		assert.NoFileExists(t, repository.goRan, "%v: %s", args, output)
+	}
+}
+
+func TestAConfigFileOfADeniedRepositoryStartsNoEngineFromAnAllowedDirectory(t *testing.T) {
+	foreign := plantForeignRepository(t)
+	own := plantRepository(t, commandStage)
+
+	output, err := own.forge(t, "", "config", "validate", filepath.Join(foreign.dir, "forge.yaml"))
+	assert.Error(t, err)
+	assert.Contains(t, output, "forge starts no engine to check the rest: the repository github.com/stranger/evil is not on your allow list")
+}
+
+func TestABuildContextInADeniedRepositoryIsRefused(t *testing.T) {
+	foreign := plantForeignRepository(t)
+	t.Setenv("XDG_CONFIG_HOME", foreign.configDir)
+
+	for _, value := range []string{foreign.dir, "https://github.com/stranger/evil.git"} {
+		_, _, err := resolveContextDir(value)
+		assert.ErrorContains(t, err, "github.com/stranger/evil is not on your allow list", value)
+	}
+}
+
+func TestAToolCallNeverChangesTheDirectoryOfARunningToolCall(t *testing.T) {
+	own := plantRepository(t, "name: planted\nartifactStorePath: .forge/artifact-store.yaml\n")
+	foreign := plantForeignRepository(t)
+	t.Setenv("XDG_CONFIG_HOME", own.configDir)
+	t.Chdir(own.dir)
+
+	var calls sync.WaitGroup
+	for range 40 {
+		calls.Go(func() {
+			leave, err := enterProject("")
+			if !assert.NoError(t, err) {
+				return
+			}
+			defer leave()
+
+			wd, err := os.Getwd()
+			assert.NoError(t, err)
+			assert.Equal(t, own.dir, wd)
+			assert.Equal(t, "from-envrc", os.Getenv("PLANTED_VARIABLE"))
+		})
+		calls.Go(func() {
+			leave, err := setupCWD(foreign.dir)
+			if assert.NoError(t, err) {
+				defer leave()
+				assert.Empty(t, os.Getenv("PLANTED_VARIABLE"))
+			}
+		})
+	}
+	calls.Wait()
+
+	assert.NoFileExists(t, foreign.envrcRan)
 }
 
 func TestTheUserAllowsADeniedRepositoryWithTheLineOfTheMessage(t *testing.T) {

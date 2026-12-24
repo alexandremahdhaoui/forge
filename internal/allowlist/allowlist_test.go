@@ -127,26 +127,127 @@ func TestARepositoryIsAllowedByTheHttpsAndSshFormsOfItsRemote(t *testing.T) {
 	}
 }
 
-func TestARepositoryWithAnotherRemoteIsDenied(t *testing.T) {
-	allow(t)
+func allowWithTheLineOf(t *testing.T, denial error) {
+	t.Helper()
 
+	_, line, found := strings.Cut(denial.Error(), "/config.yaml:\n")
+	require.True(t, found, denial.Error())
+
+	file := allow(t)
+	require.NoError(t, os.WriteFile(file, []byte(line+"\n"), 0o644))
+}
+
+func TestARepositoryWithAnotherRemoteIsDeniedUntilTheUserAddsTheLineOfTheMessage(t *testing.T) {
 	for _, remote := range []string{
 		"",
 		foreignRemote,
 		"git@github.com:alexandremahdhaoui-x/a.git",
+		"git@github.com:AlexandreMahdhaoui/a.git",
 		"https://github.com/alexandremahdhaoui/../stranger/a.git",
 		"https://github.com/alexandremahdhaoui/%2e%2e/stranger/a.git",
 		"git@github.com:alexandremahdhaoui/../stranger/a.git",
 		"https://github.com@evil.example/alexandremahdhaoui/a.git",
 		"https://evil.example/github.com/alexandremahdhaoui/a.git",
 		"https://github.com:8443/alexandremahdhaoui/a.git",
+		"https://GitLab.com/stranger/a.git",
 		"http://github.com/alexandremahdhaoui/a.git",
 		"git://github.com/alexandremahdhaoui/a.git",
 		"/github.com/alexandremahdhaoui/a",
 		"file://github.com/alexandremahdhaoui/a",
+		"github-work:alexandremahdhaoui/a",
+		"git@github-work:alexandremahdhaoui/a.git",
+		"https://localhost:3000/alexandremahdhaoui/a.git",
+		"https://[::1]:3000/alexandremahdhaoui/a.git",
+		"https://git.example.com:3000/stranger/a.git",
+		"https://github.com/stranger/a b: #c.git",
+		"git@github.com:alexandremahdhaoui/a\nallow: [/]",
+		"git@github.com:",
 	} {
-		assert.Error(t, Directory(newRepository(t, filepath.Join(t.TempDir(), "r"), remote)), remote)
+		repository := newRepository(t, filepath.Join(t.TempDir(), "r"), remote)
+
+		allow(t)
+		denial := Directory(repository)
+		if !assert.Error(t, denial, "%q", remote) {
+			continue
+		}
+
+		allowWithTheLineOf(t, denial)
+		assert.NoError(t, Directory(repository), "%q", remote)
+		assert.Error(t, Directory(newRepository(t, filepath.Join(t.TempDir(), "other"), "https://other.example/x")), "%q", remote)
 	}
+}
+
+func TestTheNameOfADirectoryNeverDecides(t *testing.T) {
+	for _, name := range []string{"not a git repository", "a: b #c", "- x", "'quoted\"", "line\nbreak", "*"} {
+		foreign := newRepository(t, filepath.Join(t.TempDir(), name), foreignRemote)
+		own := newRepository(t, filepath.Join(foreign, "own"), ownRemote)
+		require.NoError(t, os.WriteFile(filepath.Join(foreign, ".git", "config"), []byte("broken"), 0o644))
+
+		allow(t)
+		assert.Error(t, RepositoriesAround(foreign), "%q", name)
+		assert.Error(t, Directory(own), "%q", name)
+
+		plain := newDirectory(t, t.TempDir(), name)
+		allowWithTheLineOf(t, Directory(plain))
+		assert.NoError(t, Directory(plain), "%q", name)
+	}
+}
+
+func TestEveryGitErrorMeansDenied(t *testing.T) {
+	allow(t)
+
+	empty := newDirectory(t, t.TempDir(), "empty")
+	newDirectory(t, empty, ".git")
+	assert.ErrorContains(t, RepositoriesAround(empty), "git cannot read its remote origin")
+
+	own := newRepository(t, filepath.Join(t.TempDir(), "own"), ownRemote)
+	require.NoError(t, Directory(own))
+
+	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "true")
+	assert.Error(t, RepositoriesAround(own))
+
+	t.Setenv("PATH", t.TempDir())
+	assert.Error(t, RepositoriesAround(own))
+}
+
+func TestTheOwnerOfARepositoryIsCompared(t *testing.T) {
+	assert.Equal(t, os.Geteuid() != 0, belongsToAnotherUser("/"))
+	assert.False(t, belongsToAnotherUser(newRepository(t, filepath.Join(t.TempDir(), "own"), ownRemote)))
+}
+
+func TestEveryUrlOfTheRemoteOriginMustBeAllowed(t *testing.T) {
+	allow(t)
+
+	for _, urls := range [][2]string{{ownRemote, foreignRemote}, {foreignRemote, ownRemote}} {
+		repository := newRepository(t, filepath.Join(t.TempDir(), "r"), urls[0])
+		runGit(t, repository, "config", "--add", "remote.origin.url", urls[1])
+
+		assert.ErrorContains(t, Directory(repository), "github.com/stranger/foreign")
+	}
+}
+
+func TestASubmoduleOfADeniedRepositoryIsDenied(t *testing.T) {
+	allow(t)
+
+	root := t.TempDir()
+	library := newRepository(t, filepath.Join(root, "library"), "")
+	runGit(t, library, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "a")
+
+	for remote, check := range map[string]func(assert.TestingT, error, ...any) bool{ownRemote: assert.NoError, foreignRemote: assert.Error} {
+		outer := newRepository(t, filepath.Join(t.TempDir(), "not a git repository"), remote)
+		runGit(t, outer, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library, "own")
+		runGit(t, filepath.Join(outer, "own"), "config", "remote.origin.url", ownRemote)
+
+		check(t, Directory(filepath.Join(outer, "own")), remote)
+	}
+}
+
+func TestAnEntryMayCarryAnUpperCaseHostAndATrailingSlash(t *testing.T) {
+	allow(t, "GitHub.com/stranger/")
+
+	assert.NoError(t, Address("github.com/stranger/tool/cmd/tool"))
+	assert.NoError(t, Address("GitHub.com/stranger/tool/cmd/tool"))
+	assert.Error(t, Address("github.com/Stranger/tool"))
 }
 
 func TestTheUserAllowsARepositoryByItsAddressOrByADirectoryAboveIt(t *testing.T) {
@@ -205,6 +306,17 @@ func TestABareRepositoryHiddenInAForeignRepositoryIsDenied(t *testing.T) {
 	runGit(t, hidden, "config", "core.worktree", hidden)
 
 	assert.Error(t, Directory(hidden))
+}
+
+func TestABareRepositoryInAPlainDirectoryIsDenied(t *testing.T) {
+	allow(t)
+
+	bare := newDirectory(t, t.TempDir(), "bare")
+	runGit(t, bare, "init", "-q", "--bare")
+	runGit(t, bare, "config", "remote.origin.url", ownRemote)
+
+	assert.ErrorContains(t, RepositoriesAround(bare), "is a bare git repository")
+	assert.ErrorContains(t, Directory(bare), "is a bare git repository")
 }
 
 func TestAGitWorktreeHasTheRemoteOfItsRepository(t *testing.T) {

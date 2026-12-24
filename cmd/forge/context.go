@@ -15,14 +15,16 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 )
 
 // parseGitRepoURL converts a git URL to a Go module-style path.
@@ -121,7 +123,7 @@ func resolveContextDir(contextValue string) (string, func(), error) {
 		if _, err := os.Stat(contextValue); err != nil {
 			return "", noop, fmt.Errorf("context directory does not exist: %w", err)
 		}
-		return contextValue, noop, nil
+		return contextValue, noop, checkContext(contextValue)
 	}
 
 	// Relative path (starts with ./ or ../)
@@ -133,7 +135,7 @@ func resolveContextDir(contextValue string) (string, func(), error) {
 		if _, err := os.Stat(absPath); err != nil {
 			return "", noop, fmt.Errorf("context directory does not exist: %w", err)
 		}
-		return absPath, noop, nil
+		return absPath, noop, checkContext(absPath)
 	}
 
 	// Git URL
@@ -145,14 +147,25 @@ func resolveContextDir(contextValue string) (string, func(), error) {
 
 		// Try to resolve via go.work first
 		if dir, ok := resolveViaGoWork(modulePath); ok {
-			return dir, noop, nil
+			return dir, noop, checkContext(dir)
 		}
 
-		// Fall back to git clone
+		if err := allowlist.Remote(contextValue); err != nil {
+			return "", noop, fmt.Errorf("forge builds nothing from the context %s: %w", contextValue, err)
+		}
+
 		return gitCloneToTemp(contextValue)
 	}
 
 	return "", noop, fmt.Errorf("unsupported context value: %s", contextValue)
+}
+
+func checkContext(dir string) error {
+	if err := allowlist.Directory(dir); err != nil {
+		return fmt.Errorf("forge builds nothing from the context %s: %w", dir, err)
+	}
+
+	return nil
 }
 
 // resolveViaGoWork resolves a Go module path to a local directory using the
@@ -203,7 +216,7 @@ func gitCloneToTemp(gitURL string) (string, func(), error) {
 
 	cleanup := func() { _ = os.RemoveAll(tmpDir) }
 
-	cmd := exec.Command("git", "clone", "--depth=1", gitURL, tmpDir)
+	cmd := gitutil.Command(context.Background(), tmpDir, "clone", "--depth=1", "--", gitURL, tmpDir)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

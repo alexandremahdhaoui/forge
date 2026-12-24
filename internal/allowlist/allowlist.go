@@ -15,15 +15,18 @@
 package allowlist
 
 import (
+	"encoding/json"
 	"fmt"
-	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/adapter/userconfigadapter"
 )
 
 const allowedByDefault = "github.com/alexandremahdhaoui"
+
+var needsNoQuotesInYAML = regexp.MustCompile(`^[A-Za-z0-9/][A-Za-z0-9/._~+-]*(:[0-9]+/[A-Za-z0-9/._~+-]*)?$`)
 
 type list struct {
 	addresses   []string
@@ -37,6 +40,12 @@ func Address(address string) error {
 	}
 
 	bare, _, _ := strings.Cut(address, "@")
+	bare = withLowerCaseHost(bare)
+
+	if !isAddress(bare) {
+		return fmt.Errorf("forge denies %q, because it is no complete address such as github.com/NAME/REPOSITORY", address)
+	}
+
 	if allowed.carriesAddress(bare) {
 		return nil
 	}
@@ -51,7 +60,7 @@ func Remote(remote string) error {
 
 	address, ok := addressOfRemote(remote)
 	if !ok {
-		return fmt.Errorf("%s is neither an address of https or ssh nor an absolute directory", remote)
+		return fmt.Errorf("forge denies %q, because it is neither a complete address of https or ssh nor an absolute directory", remote)
 	}
 
 	return Address(address)
@@ -72,13 +81,13 @@ func Directory(dir string) error {
 		return nil
 	}
 
-	_, inside, err := repositoryAround(resolved)
+	_, inside, err := repositoryRootAbove(resolved)
 	if err != nil {
 		return err
 	}
 
 	if !inside {
-		return denied("the directory "+resolved+" is in no git repository and", resolved)
+		return denied(fmt.Sprintf("the directory %q is in no git repository and", resolved), resolved)
 	}
 
 	return allowed.checkRepositoriesAround(resolved)
@@ -101,12 +110,12 @@ func RepositoriesAround(dir string) error {
 func resolve(dir string) (string, error) {
 	absolute, err := filepath.Abs(dir)
 	if err != nil {
-		return "", fmt.Errorf("resolving the directory %s: %w", dir, err)
+		return "", fmt.Errorf("resolving the directory %q: %w", dir, err)
 	}
 
 	resolved, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
-		return "", fmt.Errorf("resolving the directory %s: %w", dir, err)
+		return "", fmt.Errorf("resolving the directory %q: %w", dir, err)
 	}
 
 	return resolved, nil
@@ -118,7 +127,7 @@ func (l list) checkRepositoriesAround(dir string) error {
 			return nil
 		}
 
-		found, inside, err := repositoryAround(dir)
+		root, inside, err := repositoryRootAbove(dir)
 		if err != nil {
 			return err
 		}
@@ -127,14 +136,12 @@ func (l list) checkRepositoriesAround(dir string) error {
 			return nil
 		}
 
-		if !l.carriesDirectory(found.root) {
-			if err := l.checkOrigin(found); err != nil {
-				return err
-			}
+		if err := l.checkOrigins(root); err != nil {
+			return err
 		}
 
-		parent := filepath.Dir(found.root)
-		if parent == found.root {
+		parent := filepath.Dir(root)
+		if parent == root {
 			return nil
 		}
 
@@ -142,26 +149,31 @@ func (l list) checkRepositoriesAround(dir string) error {
 	}
 }
 
-func (l list) checkOrigin(found repository) error {
-	address, ok := addressOfRemote(found.origin)
-
-	switch {
-	case ok && l.carriesAddress(address):
-		return nil
-	case ok:
-		return denied("the repository "+address, address)
-	case found.origin == "":
-		return denied("the repository "+found.root+" has no remote origin and", found.root)
-	default:
-		return denied("the repository "+found.root+" has a remote origin that is no address of https or ssh and", found.root)
+func (l list) checkOrigins(root string) error {
+	origins, err := originsOf(root)
+	if err != nil {
+		return err
 	}
+
+	if len(origins) == 0 {
+		return denied(fmt.Sprintf("the repository %q has no remote origin and", root), root)
+	}
+
+	for _, origin := range origins {
+		address, ok := addressOfRemote(origin)
+		if !ok {
+			return denied(fmt.Sprintf("the remote origin of the repository %q is no complete address of https or ssh, for example because it uses a short name of your ssh configuration. Forge cannot judge it. The directory", root), root)
+		}
+
+		if !l.carriesAddress(address) {
+			return denied("the repository "+address, address)
+		}
+	}
+
+	return nil
 }
 
 func (l list) carriesAddress(address string) bool {
-	if path.Clean(address) != address {
-		return false
-	}
-
 	for _, entry := range l.addresses {
 		if address == entry || strings.HasPrefix(address, entry+"/") {
 			return true
@@ -190,13 +202,13 @@ func read() (list, error) {
 	allowed := list{addresses: []string{allowedByDefault}}
 
 	for _, entry := range config.Allow {
-		host, _, _ := strings.Cut(entry, "/")
+		address := withLowerCaseHost(strings.TrimSuffix(entry, "/"))
 
 		switch {
 		case filepath.IsAbs(entry):
 			allowed.directories = append(allowed.directories, resolvedOrClean(entry))
-		case strings.Contains(host, ".") && host != "." && host != "..":
-			allowed.addresses = append(allowed.addresses, path.Clean(entry))
+		case isAddress(address):
+			allowed.addresses = append(allowed.addresses, address)
 		default:
 			return list{}, fmt.Errorf("reading the allow list in %s: %q is neither an address such as github.com/NAME/REPOSITORY nor an absolute directory", location(), entry)
 		}
@@ -213,8 +225,18 @@ func resolvedOrClean(dir string) string {
 	return filepath.Clean(dir)
 }
 
-func denied(subject, line string) error {
-	return fmt.Errorf("%s is not on your allow list. When you trust it, add this line to the list `allow` in %s:\nallow:\n  - %s", subject, location(), line)
+func denied(subject, entry string) error {
+	if !needsNoQuotesInYAML.MatchString(entry) {
+		quoted, err := json.Marshal(entry)
+		if err != nil {
+			return fmt.Errorf("%s is not on your allow list, and writing the line for %q failed: %w", subject, entry, err)
+		}
+
+		entry = string(quoted)
+	}
+
+	return fmt.Errorf("%s is not on your allow list. When you trust it, add this line to the list `allow` in %s:\nallow:\n  - %s",
+		subject, location(), entry)
 }
 
 func location() string {

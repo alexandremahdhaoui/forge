@@ -22,12 +22,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 )
 
 const (
@@ -475,7 +476,7 @@ func listFiles(ctx context.Context, root string) ([]string, error) {
 func gitOutput(ctx context.Context, root string, args ...string) (string, error) {
 	var stdout, stderr bytes.Buffer
 
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+	cmd := gitutil.Command(ctx, root, args...)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 

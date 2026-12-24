@@ -29,10 +29,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// cwdMu serializes handlers that use setupCWD with a non-empty cwd.
-// os.Chdir and configPath are process-wide global state, so concurrent handlers that
-// change the working directory must be serialized.
-var cwdMu sync.Mutex
+var oneToolCallAtATime sync.Mutex
 
 // originalCWD captures the process working directory at startup, before any handler
 // changes it. Relative cwd values are resolved against this path.
@@ -46,48 +43,36 @@ func init() {
 	}
 }
 
-// setupCWD changes the working directory to cwd and resets configPath
-// so that loadConfig reads forge.yaml from the new directory. It returns a cleanup
-// function that restores the previous CWD and configPath and unlocks the mutex.
-//
-// If cwd is empty, it returns a no-op cleanup function without acquiring the mutex.
 func setupCWD(cwd string) (func(), error) {
-	if cwd == "" {
-		return func() {}, nil
+	oneToolCallAtATime.Lock()
+
+	savedCWD, err := os.Getwd()
+	if err != nil {
+		oneToolCallAtATime.Unlock()
+		return nil, fmt.Errorf("reading the working directory: %w", err)
 	}
 
-	// Resolve relative paths against the original CWD
+	savedConfigPath := configPath
+	cleanup := func() {
+		_ = os.Chdir(savedCWD)
+		configPath = savedConfigPath
+		oneToolCallAtATime.Unlock()
+	}
+
+	if cwd == "" {
+		return cleanup, nil
+	}
+
 	if !filepath.IsAbs(cwd) {
 		cwd = filepath.Join(originalCWD, cwd)
 	}
 
-	// Validate directory exists
-	if _, err := os.Stat(cwd); err != nil {
-		return nil, fmt.Errorf("cwd does not exist: %s", cwd)
-	}
-
-	cwdMu.Lock()
-
-	savedCWD, err := os.Getwd()
-	if err != nil {
-		cwdMu.Unlock()
-		return nil, fmt.Errorf("failed to get current working directory: %v", err)
-	}
-	savedConfigPath := configPath
-
 	if err := os.Chdir(cwd); err != nil {
-		cwdMu.Unlock()
-		return nil, fmt.Errorf("failed to change to project directory %s: %v", cwd, err)
+		cleanup()
+		return nil, fmt.Errorf("changing to the project directory: %w", err)
 	}
 
-	// Reset configPath so loadConfig reads forge.yaml from the new CWD
 	configPath = ""
-
-	cleanup := func() {
-		_ = os.Chdir(savedCWD)
-		configPath = savedConfigPath
-		cwdMu.Unlock()
-	}
 
 	return cleanup, nil
 }

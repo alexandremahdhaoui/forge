@@ -15,29 +15,43 @@
 package gitutil
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
-// GetCurrentCommitSHA returns the current Git commit SHA (full 40-character hash).
-//
-// Returns an error if:
-//   - Git command fails to execute
-//   - Not in a Git repository
-//   - The returned SHA is empty
-//
-// Example usage:
-//
-//	sha, err := gitutil.GetCurrentCommitSHA()
-//	if err != nil {
-//	    return fmt.Errorf("failed to get git version: %w", err)
-//	}
+var settingsThatStartNoProgramOfTheRepository = []string{
+	"-c", "core.fsmonitor=false",
+	"-c", "core.hooksPath=/dev/null",
+	"-c", "safe.bareRepository=explicit",
+}
+
+var variablesThatChooseAnotherRepository = []string{
+	"GIT_DIR",
+	"GIT_WORK_TREE",
+	"GIT_COMMON_DIR",
+	"GIT_CEILING_DIRECTORIES",
+	"GIT_DISCOVERY_ACROSS_FILESYSTEM",
+}
+
+func Command(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	argv := append([]string{"-C", dir, "--no-pager"}, settingsThatStartNoProgramOfTheRepository...)
+	cmd := exec.CommandContext(ctx, "git", append(argv, args...)...)
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return slices.Contains(variablesThatChooseAnotherRepository, name)
+	})
+
+	return cmd
+}
+
 func GetCurrentCommitSHA() (string, error) {
-	cmd := exec.Command("git", "rev-parse", "HEAD")
-	output, err := cmd.Output()
+	output, err := Command(context.Background(), ".", "rev-parse", "HEAD").Output()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("reading the current commit: %w", err)
 	}
 
 	sha := strings.TrimSpace(string(output))
