@@ -21,7 +21,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/orchestrate"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/google/uuid"
 )
@@ -115,27 +114,19 @@ func findTestSpec(specs []forge.TestSpec, name string) *forge.TestSpec {
 	return nil
 }
 
-// IsTestReportStage returns true if the stage uses test-report (default testenv).
-// This means the stage stores test reports only and does not create persistent environments.
 func IsTestReportStage(testSpec *forge.TestSpec) bool {
-	return testSpec.Testenv == "forge://test-report"
+	return testSpec.Testenv == ""
 }
 
 // testCreateEnv creates a test environment via the engine.
 func testCreateEnv(testSpec *forge.TestSpec) error {
-	// Check if this is a test-report stage
 	if IsTestReportStage(testSpec) {
 		return fmt.Errorf(
-			"stage '%s' uses test-report for test result storage only.\n"+
+			"stage '%s' declares no testenv and stores test reports only.\n"+
 				"No environment creation is needed or supported.\n"+
 				"To run tests: forge test run %s\n"+
 				"To list test reports: forge test list %s",
 			testSpec.Name, testSpec.Name, testSpec.Name)
-	}
-
-	// Handle "noop" engine (no environment management)
-	if testSpec.Testenv == "" || testSpec.Testenv == "noop" {
-		return fmt.Errorf("test stage %s has no engine configured (engine is 'noop')", testSpec.Name)
 	}
 
 	// Load config and resolve engine path
@@ -196,7 +187,6 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 		format = outputFormatYAML
 	}
 
-	// Check if this is test-report with "default" ID
 	if IsTestReportStage(testSpec) && envID == "default" {
 		// Return synthetic environment description
 		syntheticEnv := map[string]interface{}{
@@ -205,7 +195,7 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 			"type":    "test-report",
 			"runtime": "none",
 			"description": fmt.Sprintf(
-				"This stage uses test-report for test result storage only.\n"+
+				"This stage declares no testenv and stores test reports only.\n"+
 					"No persistent test environment is created.\n"+
 					"Test reports are stored in the artifact store and can be listed with:\n"+
 					"  forge test list %s", testSpec.Name),
@@ -223,7 +213,6 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 		return nil
 	}
 
-	// For non-test-report or non-default ID, get actual environment
 	// Read forge configuration to get artifact store path
 	config, err := loadConfig()
 	if err != nil {
@@ -272,35 +261,12 @@ func testDeleteEnv(testSpec *forge.TestSpec, args []string) error {
 	}
 	force := stringSliceContains(args[1:], "--force")
 
-	// Check if this is a test-report stage
 	if IsTestReportStage(testSpec) {
 		return fmt.Errorf(
-			"stage '%s' uses test-report for test result storage only.\n"+
+			"stage '%s' declares no testenv and stores test reports only.\n"+
 				"No environment exists to delete.\n"+
 				"To delete test reports, use: forge test delete %s <TEST-ID>",
 			testSpec.Name, testSpec.Name)
-	}
-
-	// Handle noop engine (just remove from artifact store)
-	if testSpec.Testenv == "" || testSpec.Testenv == "noop" {
-		config, err := loadConfig()
-		if err != nil {
-			return fmt.Errorf("failed to read forge.yaml: %w", err)
-		}
-		artifactStorePath := config.ArtifactStorePath
-
-		reports, err := guardEnvironmentReports(artifactStorePath, envID, force)
-		if err != nil {
-			return err
-		}
-
-		if err := forge.AtomicDeleteTestEnvironment(artifactStorePath, envID); err != nil {
-			return fmt.Errorf("failed to delete test environment: %w", err)
-		}
-
-		fmt.Printf("Deleted test environment: %s\n", envID)
-
-		return removeEnvironmentReports(artifactStorePath, reports)
 	}
 
 	config, err := loadConfig()
@@ -320,15 +286,9 @@ func testDeleteEnv(testSpec *forge.TestSpec, args []string) error {
 		return fmt.Errorf("failed to resolve engine: %w", err)
 	}
 
-	// Determine the parameter name based on engine
-	paramName := "testID"
-	if strings.Contains(testSpec.Testenv, "test-report") {
-		paramName = "reportID"
-	}
-
 	// Call engine delete tool
 	result, err := callMCPEngine(command, args, "delete", map[string]any{
-		paramName: envID,
+		"testID": envID,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to delete: %w", err)
@@ -352,7 +312,6 @@ func testListEnvironments(testSpec *forge.TestSpec, args []string) error {
 	// Parse output format flag
 	format, _ := parseOutputFormat(args)
 
-	// Check if this stage uses test-report
 	if IsTestReportStage(testSpec) {
 		// Return synthetic "default" entry
 		syntheticEnv := map[string]string{
@@ -374,7 +333,6 @@ func testListEnvironments(testSpec *forge.TestSpec, args []string) error {
 		return nil
 	}
 
-	// For non-test-report stages, list actual environments
 	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
@@ -588,8 +546,7 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		}
 
 		// No ENV_ID provided - auto-create if needed (existing behavior)
-		// Skip auto-creation for test-report stages (they don't need environments)
-		if testSpec.Testenv != "" && testSpec.Testenv != "noop" && !IsTestReportStage(testSpec) {
+		if !IsTestReportStage(testSpec) {
 			// Resolve engine URI (handles aliases)
 			command, engineArgs, err := resolveEngine(testSpec.Testenv, config)
 			if err != nil {
@@ -686,71 +643,11 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		if len(env.Env) > 0 {
 			params["testenvEnv"] = env.Env
 		}
-		// Pass EnvPropagation filtering config if present
-		if testSpec.EnvPropagation != nil {
-			params["envPropagation"] = testSpec.EnvPropagation
-		}
 	}
 
-	// Multi-engine test runner orchestration disabled for now (needs updating for command+args)
-	var result interface{}
-	if strings.HasPrefix(runnerCommand, "alias://") {
-		// Check if this is a multi-engine test runner alias
-		aliasName := strings.TrimPrefix(runnerCommand, "alias://")
-		runnerConfig := getEngineConfig(aliasName, config)
-		if runnerConfig == nil {
-			return testID, fmt.Errorf("runner alias not found: %s", aliasName)
-		}
-
-		if runnerConfig.Type != forge.TestRunnerEngineConfigType {
-			return testID, fmt.Errorf("alias %s is not a test-runner type", aliasName)
-		}
-
-		if len(runnerConfig.TestRunner) > 1 {
-			// Multi-engine test runner - use orchestrator
-			fmt.Printf("  Multi-engine test runner detected (%d engines)\n", len(runnerConfig.TestRunner))
-
-			// Create test runner orchestrator
-			orchestrator := orchestrate.NewTestRunnerOrchestrator(
-				callMCPEngine,
-				func(uri string) (string, []string, error) {
-					return resolveEngine(uri, config)
-				},
-			)
-
-			// Execute orchestration
-			report, err := orchestrator.Orchestrate(runnerConfig.TestRunner, params)
-			if err != nil {
-				// Update test environment status to failed if we have a test ID
-				if testID != "" {
-					updateTestStatus(testID, "failed")
-				}
-				return testID, fmt.Errorf("multi-engine test run failed: %w", err)
-			}
-
-			// Convert report back to map[string]any for compatibility with existing code
-			reportJSON, err := json.Marshal(report)
-			if err != nil {
-				return testID, fmt.Errorf("failed to marshal test report: %w", err)
-			}
-			var resultMap map[string]any
-			if err := json.Unmarshal(reportJSON, &resultMap); err != nil {
-				return testID, fmt.Errorf("failed to unmarshal test report: %w", err)
-			}
-			result = resultMap
-		} else {
-			// Single-engine alias - use single-engine logic below
-			result, err = runWithSingleTestRunner(runnerCommand, runnerArgs, params, runnerConfig, testSpec, testID)
-			if err != nil {
-				return testID, err
-			}
-		}
-	} else {
-		// Direct forge:// URI - single engine, pass testSpec so it can inject testSpec.Spec
-		result, err = runWithSingleTestRunner(runnerCommand, runnerArgs, params, nil, testSpec, testID)
-		if err != nil {
-			return testID, err
-		}
+	result, err := callTestRunner(runnerCommand, runnerArgs, params, testSpec, testID)
+	if err != nil {
+		return testID, err
 	}
 
 	// Store test report in artifact store
@@ -797,65 +694,18 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 	return testID, nil
 }
 
-// runWithSingleTestRunner handles running tests with a single test runner engine.
-func runWithSingleTestRunner(
+func callTestRunner(
 	command string,
 	args []string,
 	params map[string]any,
-	runnerConfig *forge.EngineConfig,
 	testSpec *forge.TestSpec,
 	testID string,
 ) (interface{}, error) {
-	// Clone params to avoid mutating the original
-	runnerParams := make(map[string]any)
-	for k, v := range params {
-		runnerParams[k] = v
+	if len(testSpec.Spec) > 0 {
+		params["spec"] = testSpec.Spec
 	}
 
-	// Build nested spec map for engine-specific configuration
-	// Engines expect config in input.Spec, not at top-level fields
-	specMap := make(map[string]any)
-
-	// Inject runner config if present (for alias:// runners)
-	if runnerConfig != nil && runnerConfig.Type == forge.TestRunnerEngineConfigType {
-		// For test-runner aliases, inject spec from engine definition
-		if len(runnerConfig.TestRunner) > 0 {
-			// The spec field in the engine definition contains config for the underlying engine
-			engineSpec := runnerConfig.TestRunner[0].Spec
-			// Inject all fields from the engine spec into nested spec map
-			if engineSpec.Command != "" {
-				specMap["command"] = engineSpec.Command
-			}
-			if len(engineSpec.Args) > 0 {
-				specMap["args"] = engineSpec.Args
-			}
-			if len(engineSpec.Env) > 0 {
-				specMap["env"] = engineSpec.Env
-			}
-			if engineSpec.EnvFile != "" {
-				specMap["envFile"] = engineSpec.EnvFile
-			}
-			if engineSpec.Context != "" {
-				specMap["context"] = engineSpec.Context
-			}
-		}
-	}
-
-	// Also inject testSpec.Spec fields (for both direct forge:// URIs and aliases)
-	// This allows test stage-level spec to override engine-level spec
-	if testSpec != nil && testSpec.Spec != nil {
-		for k, v := range testSpec.Spec {
-			specMap[k] = v
-		}
-	}
-
-	// Set nested spec map if any config was added
-	if len(specMap) > 0 {
-		runnerParams["spec"] = specMap
-	}
-
-	// Call test runner
-	result, err := callMCPEngine(command, args, "run", runnerParams)
+	result, err := callMCPEngine(command, args, "run", params)
 	if err != nil {
 		// Update test environment status to failed if we have a test ID
 		if testID != "" {

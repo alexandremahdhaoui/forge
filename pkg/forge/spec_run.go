@@ -19,8 +19,6 @@ type RunSpec struct {
 
 	Src string `json:"src"`
 
-	Engine string `json:"engine,omitempty"`
-
 	Factory string `json:"factory"`
 
 	FactoryRevision string `json:"factoryRevision,omitempty"`
@@ -41,12 +39,6 @@ func (r *RunSpec) Validate() error {
 
 	if err := ValidateRequired(r.Factory, "factory", "RunSpec"); err != nil {
 		errs.Add(err)
-	}
-
-	if r.Engine != "" {
-		if err := ValidateURI(r.Engine, "RunSpec.engine"); err != nil {
-			errs.Add(err)
-		}
 	}
 
 	return errs.ErrorOrNil()

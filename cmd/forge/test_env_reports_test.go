@@ -100,24 +100,14 @@ func TestAReportWithoutAnEnvironmentFieldIsNeverTouched(t *testing.T) {
 	require.Empty(t, reports)
 }
 
-func TestTestAllStillRemovesTheEnvironmentWhenAReportRanInIt(t *testing.T) {
-	dir := t.TempDir()
-	storePath := filepath.Join(dir, "artifact-store.yaml")
-	store, err := forge.ReadOrCreateArtifactStore(storePath)
-	require.NoError(t, err)
-	forge.AddOrUpdateTestEnvironment(&store, &forge.TestEnvironment{ID: "env-1", Name: "integration"})
-	forge.AddOrUpdateTestReport(&store, &forge.TestReport{ID: "report-in-env", Stage: "integration", Status: "failed", TestenvID: "env-1"})
-	require.NoError(t, forge.WriteArtifactStore(storePath, store))
+func TestTestAllReachesTheTestenvEngineAlthoughAReportRanInTheEnvironment(t *testing.T) {
+	storePath := storeWithThreeReports(t)
+	writeFixtureForgeYaml(t, t.TempDir(), storePath)
 
-	writeFixtureForgeYaml(t, dir, storePath)
+	stage := &forge.TestSpec{Name: "integration", Testenv: "forge://test-report"}
 
-	require.NoError(t, cleanupTestEnvironmentByID(&forge.TestSpec{Name: "integration"}, "env-1"))
-
-	after, err := forge.ReadArtifactStore(storePath)
-	require.NoError(t, err)
-	_, err = forge.GetTestEnvironment(&after, "env-1")
-	require.Error(t, err)
-	require.Empty(t, remainingReportIDs(t, storePath))
+	require.ErrorContains(t, testDeleteEnv(stage, []string{"env-1"}), "rerun with --force")
+	require.ErrorContains(t, cleanupTestEnvironmentByID(stage, "env-1"), "delete the line testenv")
 }
 
 func writeFixtureForgeYaml(t *testing.T, dir, storePath string) {

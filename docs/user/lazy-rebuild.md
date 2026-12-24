@@ -64,8 +64,7 @@ asked for.
 
 ## What is recorded?
 
-- `go-build` asks `go-dependency-detector`, which records `go.mod`,
-  `go.sum` and every file of every local package the entry reaches. The
+- `go-build` records `go.mod`, `go.sum` and every file of every local package the entry reaches. The
   module closure is `go.sum`, so an external module is never recorded on
   its own. The output binary's digest is recorded too.
 - A generator (`forge-dev`, mocks, openapi) records what it read and what

@@ -175,11 +175,6 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
-	case "cu":
-		if err := runCU(cmdArgs); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
-		}
 	case "ws", "workspace":
 		if err := runWS(cmdArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -371,8 +366,6 @@ More:
                                   list-env, get-env, create-env, delete-env
   docs <list|get> [name]          Read this project's documentation
   config validate [path]          Check a forge.yaml without running anything
-  cu <verb>                       Continuous update: status, commit, checkout,
-                                  list-branches, go-get
   ws <verb>                       Remote workspaces: list, create, get, delete,
                                   suspend, resume
   ui                              The terminal dashboard

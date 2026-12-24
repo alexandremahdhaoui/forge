@@ -48,29 +48,9 @@ type RunInput struct {
 	// Testenv environment variables (propagated from testenv chain)
 	TestenvEnv map[string]string `json:"testenvEnv,omitempty" jsonschema:"Environment variables propagated from the testenv chain"`
 
-	// EnvPropagation configuration for filtering testenv environment variables
-	EnvPropagation *forge.EnvPropagation `json:"envPropagation,omitempty" jsonschema:"Configuration for filtering which testenv environment variables to propagate"`
-
 	// Spec contains runner-specific configuration (free-form, alternative to individual fields)
 	// When present, runners should prefer spec fields over individual Args/Env fields
 	// This allows passing configuration from TestSpec.Spec directly through MCP
-	//
-	// Example for parallel-test-runner engine:
-	//   spec: {
-	//     "primaryCoverageRunner": "go-test",
-	//     "runners": [
-	//       {
-	//         "name": "go-test",
-	//         "engine": "forge://go-test",
-	//         "spec": {}
-	//       },
-	//       {
-	//         "name": "go-lint",
-	//         "engine": "forge://go-lint",
-	//         "spec": {}
-	//       }
-	//     ]
-	//   }
 	//
 	// Runners define their own Spec structure. See individual runner MCP documentation for details.
 	Spec map[string]interface{} `json:"spec,omitempty" jsonschema:"Runner-specific configuration from forge.yaml test[].spec"`
@@ -152,18 +132,6 @@ type DetectDependenciesInput struct {
 
 	// Directory parameters (injected by forge)
 	DirectoryParams
-}
-
-// DetectMockDependenciesInput is the input for go-gen-mocks-dep-detector.
-type DetectMockDependenciesInput struct {
-	RootDir string `json:"rootDir"` // Directory to search for .mockery.yaml
-}
-
-// DetectOpenAPIDependenciesInput is the input for go-gen-openapi-dep-detector.
-type DetectOpenAPIDependenciesInput struct {
-	SpecSources []string `json:"specSources"` // Absolute paths to OpenAPI spec files
-	RootDir     string   `json:"rootDir"`     // Project root directory
-	ResolveRefs bool     `json:"resolveRefs"` // Whether to resolve $ref (v1: always false)
 }
 
 // Dependency represents a single dependency detected by a dependency-detector engine.

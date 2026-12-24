@@ -71,7 +71,6 @@ build:
 run:
   - name: interp
     src: ./run.sh
-    engine: forge://generic-runner
     factory: ` + factoryURL + `
     spec:
       command: sh
@@ -113,7 +112,7 @@ func TestPathFormBehavesLikeTheNameForm(t *testing.T) {
 	}
 }
 
-func TestAnInterpretedTargetRunsThroughTheGenericRunner(t *testing.T) {
+func TestAnInterpretedTargetRunsThroughTheCommandOfItsSpec(t *testing.T) {
 	u, _, interp := workspaceWorld(t)
 
 	got := u.run(interp, nil, "forge", "run", "interp", "--", "a", "b")

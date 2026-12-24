@@ -430,13 +430,3 @@ func (p *PropertySchema) GoType() string {
 		return "interface{}"
 	}
 }
-
-// IsRequired returns true if the property is required.
-func (s *SpecSchema) IsRequired(name string) bool {
-	for _, req := range s.Required {
-		if req == name {
-			return true
-		}
-	}
-	return false
-}

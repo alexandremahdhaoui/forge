@@ -58,14 +58,6 @@ engines:
           command: "gofmt"
           args: ["-l", "-w", "."]
 
-  - alias: linter
-    type: test-runner
-    testRunner:
-      - engine: forge://generic-test-runner
-        spec:
-          command: "golangci-lint"
-          args: ["run", "./..."]
-
 build:
   - name: format-code
     src: .
@@ -81,7 +73,10 @@ test:
     runner: forge://go-test
 
   - name: lint
-    runner: alias://linter
+    runner: forge://generic-test-runner
+    spec:
+      command: "golangci-lint"
+      args: ["run", "./..."]
 ```
 
 ## How do I handle environment variables?

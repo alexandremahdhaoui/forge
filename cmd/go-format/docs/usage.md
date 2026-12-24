@@ -45,22 +45,6 @@ build:
     engine: forge://go-format
 ```
 
-## How do I format directories in parallel?
-
-```yaml
-build:
-  - name: format-all
-    engine: forge://parallel-builder
-    spec:
-      builders:
-        - name: cmd
-          engine: forge://go-format
-          spec: { name: cmd, src: ./cmd }
-        - name: internal
-          engine: forge://go-format
-          spec: { name: internal, src: ./internal }
-```
-
 ## What does gofumpt do differently than gofmt?
 
 - No empty lines at start/end of function bodies

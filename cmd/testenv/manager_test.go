@@ -78,9 +78,6 @@ func TestGenerateTestID_Format(t *testing.T) {
 }
 
 func TestCmdCreate_Integration(t *testing.T) {
-	// This test verifies cmdCreate works with a minimal forge.yaml
-	// It will fail if test-report engine isn't available (which is expected behavior)
-
 	// Find the forge repository path
 	forgeRepoPath, err := forgepath.FindForgeRepo()
 	if err != nil {
@@ -95,7 +92,6 @@ func TestCmdCreate_Integration(t *testing.T) {
 	tmpDir := t.TempDir()
 	artifactStorePath := filepath.Join(tmpDir, "artifact-store.yaml")
 
-	// Create minimal forge.yaml (testenv will default to forge://test-report)
 	forgeYAML := `name: test-project
 artifactStorePath: ` + artifactStorePath + `
 test:

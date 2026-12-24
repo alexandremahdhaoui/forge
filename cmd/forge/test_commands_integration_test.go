@@ -45,7 +45,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -175,7 +174,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -226,7 +224,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -272,7 +269,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -300,8 +296,8 @@ test:
 	}
 
 	errMsg := err.Error()
-	if !strings.Contains(errMsg, "test-report") {
-		t.Errorf("Error should mention test-report: %v", errMsg)
+	if !strings.Contains(errMsg, "declares no testenv") {
+		t.Errorf("Error should say that the stage declares no testenv: %v", errMsg)
 	}
 	if !strings.Contains(errMsg, "forge test run") {
 		t.Errorf("Error should suggest 'forge test run': %v", errMsg)
@@ -326,7 +322,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -354,8 +349,8 @@ test:
 	}
 
 	errMsg := err.Error()
-	if !strings.Contains(errMsg, "test-report") {
-		t.Errorf("Error should mention test-report: %v", errMsg)
+	if !strings.Contains(errMsg, "declares no testenv") {
+		t.Errorf("Error should say that the stage declares no testenv: %v", errMsg)
 	}
 	if !strings.Contains(errMsg, "forge test delete") {
 		t.Errorf("Error should suggest 'forge test delete': %v", errMsg)
@@ -380,7 +375,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -459,7 +453,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -510,7 +503,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
@@ -565,7 +557,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
 `
 	if err := os.WriteFile(forgeYaml, []byte(content), 0o644); err != nil {
 		t.Fatalf("Failed to create test forge.yaml: %v", err)

@@ -12,10 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package runnerexec is the execution half of the generic run engine. It is
-// shared by forge itself (which runs it in process, so exit codes and stdio
-// pass through untouched) and by cmd/generic-runner (the standalone engine a
-// forge:// URI resolves to).
 package runnerexec
 
 import (
@@ -26,18 +22,11 @@ import (
 )
 
 type Spec struct {
-	Command  string                 `json:"command,omitempty"`
-	Args     []string               `json:"args,omitempty"`
-	Env      map[string]string      `json:"env,omitempty"`
-	Artifact string                 `json:"artifact"`
-	Extra    []string               `json:"extra,omitempty"`
-	Spec     map[string]interface{} `json:"spec,omitempty"`
+	Artifact string
+	Extra    []string
+	Spec     map[string]interface{}
 }
 
-// Run executes the spec attached to the caller's stdio and returns the exit
-// code. A spec command wraps the artifact - the interpreted-language case -
-// and the artifact path reaches it via the FORGE_ARTIFACT environment
-// variable. No command means the artifact itself is the executable.
 func Run(spec Spec) (int, error) {
 	command, args := commandLine(spec)
 	if command == "" {
@@ -68,12 +57,9 @@ func Run(spec Spec) (int, error) {
 }
 
 func commandLine(spec Spec) (string, []string) {
-	command := spec.Command
-	if c, ok := spec.Spec["command"].(string); ok && c != "" {
-		command = c
-	}
+	command, _ := spec.Spec["command"].(string)
 
-	args := append([]string{}, spec.Args...)
+	var args []string
 
 	if raw, ok := spec.Spec["args"].([]interface{}); ok {
 		for _, a := range raw {
@@ -93,10 +79,6 @@ func commandLine(spec Spec) (string, []string) {
 func environment(spec Spec) []string {
 	env := os.Environ()
 	env = append(env, "FORGE_ARTIFACT="+spec.Artifact)
-
-	for k, v := range spec.Env {
-		env = append(env, k+"="+v)
-	}
 
 	if raw, ok := spec.Spec["env"].(map[string]interface{}); ok {
 		for k, v := range raw {

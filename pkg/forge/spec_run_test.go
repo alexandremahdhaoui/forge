@@ -33,12 +33,6 @@ func TestRunSpecValidate(t *testing.T) {
 		t.Fatalf("a minimal runnable with a factory must validate: %v", err)
 	}
 
-	withEngine := valid
-	withEngine.Engine = "forge://generic-runner"
-	if err := withEngine.Validate(); err != nil {
-		t.Fatalf("an engine URI must validate: %v", err)
-	}
-
 	noFactory := valid
 	noFactory.Factory = ""
 	err := noFactory.Validate()
@@ -47,12 +41,6 @@ func TestRunSpecValidate(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "factory") {
 		t.Fatalf("the error must name the factory key, got: %v", err)
-	}
-
-	badEngine := valid
-	badEngine.Engine = "not-a-uri"
-	if err := badEngine.Validate(); err == nil {
-		t.Fatal("an engine without a scheme must fail validation")
 	}
 }
 

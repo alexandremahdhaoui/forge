@@ -73,8 +73,8 @@ says otherwise, and a stale lock fails it instead of self-healing into bytes
 nobody can reproduce. Regenerating a lock is `forge-factory lock`, never a
 build. Every build engine holds the invariant that a build writes no
 lockfile; the setting reaches only the engines that declare
-`capabilities.frozen` in their `forge-dev.yaml` (go-build, generic-builder,
-parallel-builder), where it decides whether the lock is proved before
+`capabilities.frozen` in their `forge-dev.yaml` (go-build, generic-builder),
+where it decides whether the lock is proved before
 compiling. There is no flag: the repo declares it once.
 
 **Example:**
@@ -136,7 +136,6 @@ An entry that names an engine carries no `type` and no composition list.
 
 **Engine Types:**
 - `builder` - Multi-step build orchestration
-- `test-runner` - Multi-suite test orchestration
 - `testenv` - Test environment setup
 - `dependency-detector` - Dependency detection for lazy rebuild
 
@@ -145,7 +144,7 @@ An entry that names an engine carries no `type` and no composition list.
 Forge supports executing multiple engines sequentially within a single alias. This enables:
 - **Sequential Execution**: Engines run in order, one after another
 - **Fail-Fast**: Stops on first failure
-- **Result Aggregation**: Combines outputs (artifacts for builders, test reports for test-runners)
+- **Result Aggregation**: Combines the artifacts of the builders
 - **Config Injection**: Each engine gets its own `spec` configuration
 
 **Example: Multi-Step Builder**
@@ -166,19 +165,6 @@ engines:
         spec:
           command: "controller-gen"
           args: ["object:headerFile=./hack/boilerplate.go.txt", "paths=./..."]
-```
-
-**Example: Multi-Suite Test Runner**
-```yaml
-engines:
-  - alias: comprehensive-tests
-    type: test-runner
-    testRunner:
-      - engine: "forge://go-test"
-        spec:
-          args: ["-tags=unit"]
-      - engine: "forge://go-lint-tags"
-      - engine: "forge://go-lint"
 ```
 
 **Example: Multi-Step Test Environment**
@@ -237,8 +223,6 @@ build:
     engine: alias://generate-all
 
 test:
-  - name: comprehensive
-    runner: alias://comprehensive-tests
   - name: integration
     testenv: alias://setup-integration
     runner: forge://go-test
@@ -828,7 +812,9 @@ test:
     runner: "forge://go-test"
 
   - name: e2e
-    runner: "forge://forge-e2e"
+    runner: "forge://go-test"
+    spec:
+      packages: [./test/e2e/...]
 
   - name: lint
     runner: "forge://go-lint"
@@ -903,7 +889,6 @@ Test runner engine URI specifying which test runner to use.
 - `"forge://go-lint-tags"` - Verify all test files have build tags
 - `"forge://generic-test-runner"` - Execute arbitrary commands as tests
 - `"forge://go-lint"` - Golangci-lint runner
-- `"forge://forge-e2e"` - Forge end-to-end test runner
 
 **Example:**
 ```yaml
@@ -1075,7 +1060,9 @@ test:
 
   # E2E tests
   - name: e2e
-    runner: "forge://forge-e2e"
+    runner: "forge://go-test"
+    spec:
+      packages: [./test/e2e/...]
 
   # Linting
   - name: lint

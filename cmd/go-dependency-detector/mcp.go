@@ -19,18 +19,17 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/alexandremahdhaoui/forge/internal/godeps"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// init assigns the registerDetectDependenciesTool function.
 func init() {
 	registerDetectDependenciesTool = doRegisterDetectDependenciesTool
 }
 
-// doRegisterDetectDependenciesTool registers the detectDependencies MCP tool.
 func doRegisterDetectDependenciesTool(server *mcpserver.Server) {
 	mcpserver.RegisterTool(server, &mcp.Tool{
 		Name:        "detectDependencies",
@@ -38,7 +37,6 @@ func doRegisterDetectDependenciesTool(server *mcpserver.Server) {
 	}, handleDetectDependencies)
 }
 
-// handleDetectDependencies handles the "detect-dependencies" tool call from MCP clients.
 func handleDetectDependencies(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
@@ -46,7 +44,6 @@ func handleDetectDependencies(
 ) (*mcp.CallToolResult, any, error) {
 	log.Printf("Detecting dependencies: filepath=%s funcName=%s", input.FilePath, input.FuncName)
 
-	// Validate required inputs
 	if result := mcputil.ValidateRequiredWithPrefix("Dependency detection failed", map[string]string{
 		"filePath": input.FilePath,
 		"funcName": input.FuncName,
@@ -54,17 +51,16 @@ func handleDetectDependencies(
 		return result, nil, nil
 	}
 
-	// Call DetectDependencies to do the actual work
-	output, err := DetectDependencies(input)
+	output, err := godeps.DetectDependencies(input)
 	if err != nil {
 		return mcputil.ErrorResult(fmt.Sprintf("Dependency detection failed: %v", err)), nil, nil
 	}
 
-	// Return success with the dependencies
 	result, artifact := mcputil.SuccessResultWithArtifact(
 		fmt.Sprintf("Detected %d dependencies for %s in %s",
 			len(output.Dependencies), input.FuncName, input.FilePath),
 		output,
 	)
+
 	return result, artifact, nil
 }

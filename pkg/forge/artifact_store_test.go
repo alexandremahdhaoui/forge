@@ -203,39 +203,31 @@ func TestListTestEnvironments_NilStore(t *testing.T) {
 	}
 }
 
-func TestDeleteTestEnvironment(t *testing.T) {
-	store := &ArtifactStore{
+func TestDeletingATestEnvironmentRemovesItFromTheStoreOnDiskAndRefusesAnUnknownID(t *testing.T) {
+	storePath := filepath.Join(t.TempDir(), "artifact-store.yaml")
+	if err := WriteArtifactStore(storePath, ArtifactStore{
 		Version: "1.0",
 		TestEnvironments: map[string]*TestEnvironment{
-			"test-123": {
-				ID:     "test-123",
-				Name:   "integration",
-				Status: TestStatusCreated,
-			},
+			"test-123": {ID: "test-123", Name: "integration", Status: TestStatusCreated},
 		},
+	}); err != nil {
+		t.Fatalf("writing the artifact store: %v", err)
 	}
 
-	// Test successful delete
-	err := DeleteTestEnvironment(store, "test-123")
+	if err := AtomicDeleteTestEnvironment(storePath, "test-123"); err != nil {
+		t.Fatalf("deleting a known test environment: %v", err)
+	}
+
+	store, err := ReadArtifactStore(storePath)
 	if err != nil {
-		t.Fatalf("Expected no error, got %v", err)
+		t.Fatalf("reading the artifact store: %v", err)
 	}
-
 	if len(store.TestEnvironments) != 0 {
-		t.Error("Environment should be deleted")
+		t.Errorf("the store still holds %v", store.TestEnvironments)
 	}
 
-	// Test delete nonexistent
-	err = DeleteTestEnvironment(store, "nonexistent")
-	if err == nil {
-		t.Error("Expected error for nonexistent environment")
-	}
-}
-
-func TestDeleteTestEnvironment_NilStore(t *testing.T) {
-	err := DeleteTestEnvironment(nil, "test-123")
-	if err == nil {
-		t.Error("Expected error for nil store")
+	if err := AtomicDeleteTestEnvironment(storePath, "nonexistent"); err == nil {
+		t.Error("deleting an unknown test environment gave no error")
 	}
 }
 

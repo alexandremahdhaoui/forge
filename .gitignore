@@ -29,7 +29,6 @@ tmp/
 .envrc
 /forge
 /go-build
-/forge-e2e
 /build-container
 /container-build
 /go-gen-openapi
@@ -38,8 +37,6 @@ tmp/
 /testenv-helm-install
 /testenv-lcr
 /go-gen-mocks
-/go-gen-mocks-dep-detector
-/go-gen-openapi-dep-detector
 /go-gen-protobuf
 /go-gen-bpf
 /testenv-lcr
@@ -47,12 +44,10 @@ tmp/
 /testenv-stub
 /go-verify-license
 /go-test
-/parallel-*
 /generic-test-runner
 /go-lint
 /go-lint-licenses
 /go-lint-tags
-/test-report
 /forge-dev
 /generic-builder
 /go-format

@@ -150,16 +150,11 @@ func (c *testenvCommands) runTestenvSetup(config forge.Spec, testSpec *forge.Tes
 func (c *testenvCommands) createWithDirectEngine(setupSpec string, env *forge.TestEnvironment) error {
 	fmt.Fprintf(os.Stderr, "Setting up %s...\n", setupSpec)
 
-	params := map[string]any{
-		"stage": env.Name,
-	}
-
-	if setupSpec != "forge://test-report" {
-		params["testID"] = env.ID
-		params["tmpDir"] = env.TmpDir
-	}
-
-	result, err := c.callEngine(setupSpec, "create", params)
+	result, err := c.callEngine(setupSpec, "create", map[string]any{
+		"stage":  env.Name,
+		"testID": env.ID,
+		"tmpDir": env.TmpDir,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create with %s: %w", setupSpec, err)
 	}

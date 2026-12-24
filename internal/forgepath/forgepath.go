@@ -394,6 +394,12 @@ func BuildEngineFromSource(pkgDir, name string) (string, error) {
 
 	bin := filepath.Join(moduleRoot, "build", "local-engines", name)
 
+	unlock, err := lockEngine(bin)
+	if err != nil {
+		return "", fmt.Errorf("building engine %s from %s: %w", name, pkgDir, err)
+	}
+	defer unlock()
+
 	build := exec.Command("go", "build", "-ldflags", SourceDirLDFlag(moduleRoot), "-o", bin, "./"+filepath.ToSlash(rel))
 	build.Dir = moduleRoot
 	build.Env = append(os.Environ(), "GOWORK=off")

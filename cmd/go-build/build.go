@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -26,11 +27,10 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/godeps"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
-	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -86,20 +86,8 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		baseEnv = append(baseEnv, key+"="+value)
 	}
 
-	// A build never writes a lockfile: -mod=readonly is unconditional, so a
-	// go.mod or go.sum that needs repair fails the build instead of being
-	// rewritten under it - regenerating a lock is `forge-factory lock`, never
-	// a build. A frozen build additionally proves the recorded lock: the
-	// module cache is checked against go.sum before anything compiles, so a
-	// stale lock fails rather than self-healing into bytes nobody can
-	// reproduce. Once per call: the lock is the same for every platform.
 	if input.Frozen {
-		verify := exec.Command("go", "mod", "verify")
-		verify.Env = baseEnv
-		verify.Stdout = os.Stderr
-		verify.Stderr = os.Stderr
-
-		if err := verify.Run(); err != nil {
+		if err := verifyModuleCacheOnce(baseEnv, customEnv); err != nil {
 			return nil, fmt.Errorf("frozen build: go mod verify failed: %w", err)
 		}
 	}
@@ -190,6 +178,38 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 	return artifacts, nil
 }
 
+var (
+	verifiedLocksMutex sync.Mutex
+	verifiedLocks      = map[string]bool{}
+)
+
+func verifyModuleCacheOnce(env []string, customEnv map[string]string) error {
+	verifiedLocksMutex.Lock()
+	defer verifiedLocksMutex.Unlock()
+
+	directory, directoryErr := os.Getwd()
+	manifest, manifestErr := os.ReadFile("go.mod")
+	lock, lockErr := os.ReadFile("go.sum")
+	key := fmt.Sprintf("%s\n%v\n%s\n%s", directory, customEnv, manifest, lock)
+
+	if verifiedLocks[key] {
+		return nil
+	}
+
+	verify := exec.Command("go", "mod", "verify")
+	verify.Env = env
+	verify.Stdout = os.Stderr
+	verify.Stderr = os.Stderr
+
+	if err := verify.Run(); err != nil {
+		return err
+	}
+
+	verifiedLocks[key] = errors.Join(directoryErr, manifestErr, lockErr) == nil
+
+	return nil
+}
+
 // knownPlatform asks the toolchain whether it can target a platform, so an
 // impossible pair fails here with the toolchain's own list rather than deep
 // inside the linker. The list is read once per process.
@@ -238,17 +258,9 @@ func distList() (map[string]bool, error) {
 
 // ----------------------------------------------------- DEPENDENCY DETECTION ---------------------------------------- //
 
-// detectDependenciesForArtifact detects dependencies for a built artifact if it's a main package.
-// It updates the artifact in-place with detected dependencies.
-//
-// Error handling strategy:
-//   - Detector not found: returns nil with log warning (graceful degradation)
-//   - Detector found but fails: returns error after 1 retry (fail build)
-//   - Not a main package: returns nil silently
 func detectDependenciesForArtifact(src string, artifact *forge.Artifact) error {
 	log.Printf("[DEBUG] detectDependenciesForArtifact called for: %s (artifact: %s)", src, artifact.Name)
 
-	// Step 1: Check if this is a main package with main() function
 	isMain, mainFile, err := findMainPackageFile(src)
 	if err != nil {
 		log.Printf("[DEBUG] findMainPackageFile returned error: %v", err)
@@ -258,54 +270,26 @@ func detectDependenciesForArtifact(src string, artifact *forge.Artifact) error {
 	log.Printf("[DEBUG] findMainPackageFile result: isMain=%v, mainFile=%s", isMain, mainFile)
 
 	if !isMain {
-		// Not a main package, skip dependency detection silently
 		log.Printf("[DEBUG] Not a main package, skipping dependency detection for %s", artifact.Name)
 		return nil
 	}
 
 	log.Printf("Detected main package in %s, attempting dependency detection", mainFile)
 
-	// Step 2: Resolve detector URI to command and args
-	// Use GetEffectiveVersion to handle both ldflags version and go run @version
-	cmd, args, err := engineframework.ResolveDetector("forge://go-dependency-detector", engineversion.GetEffectiveVersion(Version))
+	output, err := godeps.DetectDependencies(mcptypes.DetectDependenciesInput{FilePath: mainFile, FuncName: "main"})
 	if err != nil {
-		// Resolution failed - graceful degradation
-		log.Printf("WARNING: failed to resolve detector: %v", err)
-		log.Printf("   Dependencies will not be tracked for %s (rebuild on every build)", artifact.Name)
-		return nil
+		return fmt.Errorf("listing the files of %s: %w", mainFile, err)
 	}
 
-	log.Printf("Resolved dependency detector: %s %v", cmd, args)
-
-	// Step 3: Prepare input for detector
-	input := map[string]any{
-		"filePath": mainFile,
-		"funcName": "main",
-		"spec":     map[string]any{},
+	artifact.Dependencies = make([]forge.ArtifactDependency, 0, len(output.Dependencies))
+	for _, file := range output.Dependencies {
+		artifact.Dependencies = append(artifact.Dependencies, forge.ArtifactDependency(file))
 	}
 
-	// Step 4: Call detector with retry logic (using shared helper)
-	ctx := context.Background()
-	dependencies, err := engineframework.CallDetector(ctx, cmd, args, "detectDependencies", input)
-	if err != nil {
-		// First retry
-		log.Printf("WARNING: dependency detection failed (attempt 1/2): %v", err)
-		log.Printf("   Retrying after 100ms...")
-		time.Sleep(100 * time.Millisecond)
-
-		dependencies, err = engineframework.CallDetector(ctx, cmd, args, "detectDependencies", input)
-		if err != nil {
-			// Second failure - fail the build
-			return fmt.Errorf("dependency detection failed after retry: %w", err)
-		}
-	}
-
-	// Step 5: Update artifact with dependencies
-	artifact.Dependencies = dependencies
 	artifact.DependencyDetectorEngine = "forge://go-dependency-detector"
 	artifact.DependencyDetectorSpec = make(map[string]interface{})
 
-	log.Printf("Detected %d dependencies for %s", len(dependencies), artifact.Name)
+	log.Printf("Detected %d dependencies for %s", len(artifact.Dependencies), artifact.Name)
 
 	return nil
 }

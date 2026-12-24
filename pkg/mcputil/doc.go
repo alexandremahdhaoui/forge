@@ -17,6 +17,6 @@
 //
 // This package simplifies the creation of MCP servers by providing reusable patterns for:
 //   - Batch operation handling (HandleBatchBuild)
-//   - Input validation (ValidateRequired)
+//   - Input validation (ValidateRequiredWithPrefix)
 //   - Standardized result creation (ErrorResult, SuccessResult, SuccessResultWithArtifact)
 package mcputil

@@ -454,50 +454,6 @@ func TestAllocate_IPv6(t *testing.T) {
 	}
 }
 
-func TestRelease_Existing(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "state.json")
-
-	a := New(path)
-	if err := a.Open(); err != nil {
-		t.Fatalf("Open failed: %v", err)
-	}
-	defer a.Close()
-
-	_, err := a.Allocate("127.0.0.1", "test-api")
-	if err != nil {
-		t.Fatalf("Allocate failed: %v", err)
-	}
-
-	if len(a.state.Allocations) != 1 {
-		t.Fatalf("expected 1 allocation, got %d", len(a.state.Allocations))
-	}
-
-	if err := a.Release("127.0.0.1", "test-api"); err != nil {
-		t.Fatalf("Release failed: %v", err)
-	}
-
-	if len(a.state.Allocations) != 0 {
-		t.Errorf("expected 0 allocations after release, got %d", len(a.state.Allocations))
-	}
-}
-
-func TestRelease_NonExistent(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "state.json")
-
-	a := New(path)
-	if err := a.Open(); err != nil {
-		t.Fatalf("Open failed: %v", err)
-	}
-	defer a.Close()
-
-	// Releasing a key that doesn't exist should not error (idempotent).
-	if err := a.Release("127.0.0.1", "nonexistent"); err != nil {
-		t.Fatalf("Release on nonexistent key failed: %v", err)
-	}
-}
-
 func TestAllocate_NotOpened(t *testing.T) {
 	a := New("/tmp/not-opened.json")
 

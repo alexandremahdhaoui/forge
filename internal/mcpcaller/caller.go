@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package mcpcaller provides shared MCP calling functionality.
-// It provides reusable MCP calling for parallel-builder and parallel-test-runner,
-// encapsulating process spawning and MCP protocol.
 package mcpcaller
 
 import (
@@ -55,14 +52,6 @@ func toArguments(params interface{}) (map[string]any, error) {
 	return out, nil
 }
 
-// MCPCaller is a function type for calling MCP engines.
-// Matches signature from internal/orchestrate/orchestrate.go:24
-type MCPCaller func(command string, args []string, toolName string, params interface{}) (interface{}, error)
-
-// EngineResolver is a function type for resolving engine URIs to command and args.
-// Matches signature from internal/orchestrate/orchestrate.go:29
-type EngineResolver func(engineURI string) (command string, args []string, err error)
-
 // Caller provides MCP calling and engine resolution functionality.
 type Caller struct {
 	forgeVersion string
@@ -73,7 +62,7 @@ func NewCaller(forgeVersion string) *Caller {
 	return &Caller{forgeVersion: forgeVersion}
 }
 
-// CallMCP implements MCPCaller - spawns MCP server process and calls tool.
+// CallMCP spawns MCP server process and calls tool.
 // This is adapted from cmd/forge/mcp_client.go:callMCPEngine (lines 31-102)
 func (c *Caller) CallMCP(command string, args []string, toolName string, params interface{}) (interface{}, error) {
 	// Create command to spawn MCP server
@@ -138,7 +127,7 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 	return nil, nil
 }
 
-// ResolveEngine implements EngineResolver - parses engine URI to command and args.
+// ResolveEngine parses engine URI to command and args.
 // Note: This only handles forge:// URIs. alias:// URIs are NOT supported here
 // because alias resolution requires forge.yaml spec access.
 func (c *Caller) ResolveEngine(engineURI string) (string, []string, error) {
@@ -148,18 +137,8 @@ func (c *Caller) ResolveEngine(engineURI string) (string, []string, error) {
 	}
 
 	if engineType == engineresolver.EngineTypeAlias {
-		return "", nil, fmt.Errorf("alias:// URIs not supported in parallel engines; use resolved forge:// URIs")
+		return "", nil, fmt.Errorf("alias:// URIs not supported here; use a forge:// URI")
 	}
 
 	return inv.Command, inv.Args, nil
-}
-
-// GetMCPCaller returns a MCPCaller function that can be used with orchestrators.
-func (c *Caller) GetMCPCaller() MCPCaller {
-	return c.CallMCP
-}
-
-// GetEngineResolver returns an EngineResolver function that can be used with orchestrators.
-func (c *Caller) GetEngineResolver() EngineResolver {
-	return c.ResolveEngine
 }

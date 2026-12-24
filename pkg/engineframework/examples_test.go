@@ -30,7 +30,6 @@ import (
 //
 // This example shows:
 //   - Using engineframework for MCP tool registration
-//   - Extracting spec configuration
 //   - Creating artifacts
 func Example_builder() {
 	// runMCPServer sets up the MCP server with builder tools
@@ -42,13 +41,10 @@ func Example_builder() {
 			Name:    "example-builder",
 			Version: "1.0.0",
 			BuildFunc: func(ctx context.Context, input mcptypes.BuildInput) ([]forge.Artifact, error) {
-				// Extract spec configuration
-				outputDir := engineframework.ExtractStringWithDefault(input.Spec, "outputDir", "./build")
-
-				fmt.Printf("Building %s in %s\n", input.Name, outputDir)
+				fmt.Printf("Building %s in %s\n", input.Name, input.Dest)
 
 				// Create versioned artifact (uses git commit SHA)
-				artifact := engineframework.CreateArtifact(input.Name, forge.TypeBinary, outputDir+"/"+input.Name)
+				artifact := engineframework.CreateArtifact(input.Name, forge.TypeBinary, input.Dest+"/"+input.Name)
 
 				return engineframework.One(artifact), nil
 			},
@@ -140,11 +136,8 @@ func Example_testEnvSubengine() {
 			Name:    "example-testenv",
 			Version: "1.0.0",
 			CreateFunc: func(ctx context.Context, input engineframework.CreateInput) (*engineframework.TestEnvArtifact, error) {
-				// Extract spec configuration
-				version := engineframework.ExtractStringWithDefault(input.Spec, "version", "latest")
-
 				resourceName := fmt.Sprintf("example-%s", input.TestID)
-				fmt.Printf("Creating resource %s (version: %s)\n", resourceName, version)
+				fmt.Printf("Creating resource %s\n", resourceName)
 
 				// Return artifact with files, metadata, and managed resources
 				return &engineframework.TestEnvArtifact{
@@ -154,7 +147,6 @@ func Example_testEnvSubengine() {
 					},
 					Metadata: map[string]string{
 						"example.resourceName": resourceName,
-						"example.version":      version,
 					},
 					ManagedResources: []string{input.TmpDir + "/config.yaml"},
 				}, nil
@@ -183,55 +175,6 @@ func Example_testEnvSubengine() {
 
 	// Output:
 	// TestEnv subengine tools registered successfully
-}
-
-// Example_specExtraction demonstrates using spec extraction utilities.
-//
-// This example shows:
-//   - Extracting typed values from map[string]any
-//   - Using defaults for missing values
-//   - Handling JSON unmarshal edge cases
-func Example_specExtraction() {
-	// Example spec from MCP input
-	spec := map[string]any{
-		"outputDir": "/tmp/build",
-		"timeout":   30,
-		"enabled":   true,
-		"tags":      []any{"test", "integration"},  // JSON unmarshal gives []any
-		"labels":    map[string]any{"env": "prod"}, // JSON unmarshal gives map[string]any
-	}
-
-	// Extract string
-	outputDir := engineframework.ExtractStringWithDefault(spec, "outputDir", "./build")
-	fmt.Printf("outputDir: %s\n", outputDir)
-
-	// Extract int
-	timeout := engineframework.ExtractIntWithDefault(spec, "timeout", 60)
-	fmt.Printf("timeout: %d\n", timeout)
-
-	// Extract bool
-	enabled, _ := engineframework.ExtractBool(spec, "enabled")
-	fmt.Printf("enabled: %t\n", enabled)
-
-	// Extract string slice (handles JSON unmarshal edge case)
-	tags, _ := engineframework.ExtractStringSlice(spec, "tags")
-	fmt.Printf("tags: %v\n", tags)
-
-	// Extract string map (handles JSON unmarshal edge case)
-	labels, _ := engineframework.ExtractStringMap(spec, "labels")
-	fmt.Printf("labels: %v\n", labels)
-
-	// Extract with default when key is missing
-	buildDir := engineframework.ExtractStringWithDefault(spec, "buildDir", "./dist")
-	fmt.Printf("buildDir (using default): %s\n", buildDir)
-
-	// Output:
-	// outputDir: /tmp/build
-	// timeout: 30
-	// enabled: true
-	// tags: [test integration]
-	// labels: map[env:prod]
-	// buildDir (using default): ./dist
 }
 
 // Example_versionUtilities demonstrates using git versioning utilities.
@@ -265,72 +208,6 @@ func Example_versionUtilities() {
 	// Output:
 	// Generated artifact version: ""
 	// Container artifact version: v1.2.3
-}
-
-// Example_builderWithSpecExtraction demonstrates a realistic builder implementation.
-//
-// This example shows:
-//   - Complete builder setup
-//   - Spec extraction for configuration
-//   - Creating artifacts
-func Example_builderWithSpecExtraction() {
-	buildFunc := func(ctx context.Context, input mcptypes.BuildInput) ([]forge.Artifact, error) {
-		// Extract configuration from spec
-		outputDir := engineframework.ExtractStringWithDefault(input.Spec, "outputDir", "./build")
-		stripDebug := engineframework.ExtractBoolWithDefault(input.Spec, "stripDebug", false)
-		buildTags, _ := engineframework.ExtractStringSlice(input.Spec, "buildTags")
-
-		fmt.Printf("Building %s:\n", input.Name)
-		fmt.Printf("  Output: %s\n", outputDir)
-		fmt.Printf("  Strip debug: %t\n", stripDebug)
-		fmt.Printf("  Build tags: %v\n", buildTags)
-
-		// Simulate build
-		artifactPath := outputDir + "/" + input.Name
-
-		// Create artifact (without version for this example)
-		return engineframework.One(engineframework.CreateArtifact(input.Name, forge.TypeBinary, artifactPath)), nil
-	}
-
-	runMCPServer := func() error {
-		server := mcpserver.New("advanced-builder", "1.0.0")
-
-		config := engineframework.BuilderConfig{
-			Name:      "advanced-builder",
-			Version:   "1.0.0",
-			BuildFunc: buildFunc,
-		}
-
-		if err := engineframework.RegisterBuilderTools(server, config); err != nil {
-			return err
-		}
-
-		return nil
-	}
-
-	// Simulate calling buildFunc directly
-	spec := map[string]any{
-		"outputDir":  "/tmp/output",
-		"stripDebug": true,
-		"buildTags":  []any{"integration", "postgres"},
-	}
-
-	_, _ = buildFunc(context.Background(), mcptypes.BuildInput{
-		Name:   "my-app",
-		Engine: "forge://advanced-builder",
-		Spec:   spec,
-	})
-
-	if err := runMCPServer(); err != nil {
-		fmt.Printf("Error: %v\n", err)
-		return
-	}
-
-	// Output:
-	// Building my-app:
-	//   Output: /tmp/output
-	//   Strip debug: true
-	//   Build tags: [integration postgres]
 }
 
 // Example_testRunnerWithFailures demonstrates handling test failures correctly.

@@ -30,10 +30,6 @@ import (
 // Rust source files. It never rewrites a file that already has a license
 // header, so an existing copyright year is never touched. Safe to run
 // repeatedly: a file with a header is always left untouched.
-//
-// The actual scan/detect/write logic lives in internal/licenseheader,
-// shared with go-license-header and go-lint-licenses. This file is just the
-// Rust-specific wiring: the .rs extension and this engine's Spec.
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
 	rootDir := spec.RootDir
 	if rootDir == "" {

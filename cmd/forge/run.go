@@ -15,7 +15,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -24,7 +23,6 @@ import (
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
-	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/runnerexec"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
@@ -136,18 +134,28 @@ func runLocalTarget(target string, extra []string) error {
 
 	location, err := artifactLocation(spec, buildSpec.Name)
 	if err != nil {
-		if runSpec == nil || runSpec.Engine == "" {
+		if runSpec == nil || runSpec.Spec["command"] == nil {
 			return err
 		}
 
 		location = buildSpec.Src
 	}
 
-	if runSpec == nil || runSpec.Engine == "" {
-		return execAttached(location, extra, nil)
+	execSpec := runnerexec.Spec{Artifact: location, Extra: extra}
+	if runSpec != nil {
+		execSpec.Spec = runSpec.Spec
 	}
 
-	return execThroughRunner(*runSpec, location, extra)
+	code, err := runnerexec.Run(execSpec)
+	if err != nil {
+		return err
+	}
+
+	if code != 0 {
+		os.Exit(code)
+	}
+
+	return nil
 }
 
 func resolveTarget(spec forge.Spec, target string) (*forge.RunSpec, *forge.BuildSpec, error) {
@@ -242,41 +250,6 @@ func artifactLocation(spec forge.Spec, name string) (string, error) {
 	}
 
 	return strings.TrimPrefix(artifact.Location, "file://"), nil
-}
-
-// execThroughRunner runs the target through its run engine. The built-in
-// generic-runner runs in process: go run swallows exit codes and prints its
-// own noise, and a runner's whole contract is passing both through untouched.
-func execThroughRunner(runSpec forge.RunSpec, location string, extra []string) error {
-	execSpec := runnerexec.Spec{Artifact: location, Extra: extra, Spec: runSpec.Spec}
-
-	if runSpec.Engine == "forge://generic-runner" {
-		code, err := runnerexec.Run(execSpec)
-		if err != nil {
-			return err
-		}
-
-		os.Exit(code)
-	}
-
-	engineType, inv, err := engineresolver.ParseEngineURI(runSpec.Engine, getVersion())
-	if err != nil {
-		return err
-	}
-	command, engineArgs := inv.Command, inv.Args
-
-	if engineType != engineresolver.EngineTypeMCP {
-		return fmt.Errorf("run target %s: engine %s must be a forge:// URI", runSpec.Name, runSpec.Engine)
-	}
-
-	payload, err := json.Marshal(execSpec)
-	if err != nil {
-		return fmt.Errorf("encoding the runner spec: %w", err)
-	}
-
-	args := append(append([]string{}, engineArgs...), "exec", string(payload))
-
-	return execAttached(command, args, nil)
 }
 
 func execAttached(command string, args []string, env []string) error {

@@ -34,8 +34,6 @@ type BuildSpec struct {
 	// - "./build/bin/<NAME>"
 	// - can be left empty for container images
 	Dest string `json:"dest,omitempty"`
-	// Context is the build context directory or git URL. Empty defaults to "."
-	Context string `json:"context,omitempty"`
 	// Engine that will build this artifact, e.g.:
 	// - forge://container-build (forge://github.com/alexandremahdhaoui/forge/cmd/container-build)
 	// - forge://go-build        (forge://github.com/alexandremahdhaoui/forge/cmd/go-build)

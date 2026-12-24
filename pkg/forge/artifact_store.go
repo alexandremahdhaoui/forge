@@ -618,33 +618,6 @@ func GetLatestArtifact(store ArtifactStore, name, platform string) (Artifact, er
 	return latest, nil
 }
 
-// GetArtifactsByType returns all artifacts of a specific type.
-func GetArtifactsByType(store ArtifactStore, artifactType ArtifactType) []Artifact {
-	var results []Artifact
-
-	for _, artifact := range store.Artifacts {
-		if artifact.Type == artifactType {
-			results = append(results, artifact)
-		}
-	}
-
-	return results
-}
-
-// GetArtifactByNameAndVersion finds an artifact with the given name and version.
-func GetArtifactByNameAndVersion(store ArtifactStore, name, version string) (Artifact, error) {
-	for _, artifact := range store.Artifacts {
-		if artifact.Name == name && artifact.Version == version {
-			return artifact, nil
-		}
-	}
-
-	return Artifact{}, flaterrors.Join(
-		errors.New("no artifact found with name: "+name+" and version: "+version),
-		errArtifactNotFound,
-	)
-}
-
 // AddOrUpdateTestEnvironment adds or updates a test environment in the store.
 func AddOrUpdateTestEnvironment(store *ArtifactStore, env *TestEnvironment) {
 	if store == nil || env == nil {
@@ -704,31 +677,8 @@ func ListTestEnvironments(store *ArtifactStore, stageName string) []*TestEnviron
 	return results
 }
 
-// DeleteTestEnvironment removes a test environment from the store.
-// DEPRECATED: Use AtomicDeleteTestEnvironment instead for proper atomic operations.
-func DeleteTestEnvironment(store *ArtifactStore, id string) error {
-	if store == nil || store.TestEnvironments == nil {
-		return flaterrors.Join(
-			errors.New("test environment not found: "+id),
-			errTestEnvironmentNotFound,
-		)
-	}
-
-	if _, exists := store.TestEnvironments[id]; !exists {
-		return flaterrors.Join(
-			errors.New("test environment not found: "+id),
-			errTestEnvironmentNotFound,
-		)
-	}
-
-	delete(store.TestEnvironments, id)
-	store.LastUpdated = time.Now().UTC()
-	return nil
-}
-
 // AtomicDeleteTestEnvironment atomically deletes a test environment from the artifact store.
 // This function handles file locking internally and reads/writes the store atomically.
-// Use this function instead of DeleteTestEnvironment + WriteArtifactStore to avoid race conditions.
 func AtomicDeleteTestEnvironment(path string, id string) error {
 	// Acquire exclusive lock
 	lockFile, err := lockArtifactStore(path)
@@ -836,33 +786,8 @@ func ListTestReports(store *ArtifactStore, stageName string) []*TestReport {
 	return results
 }
 
-// DeleteTestReport removes a test report from the store.
-// DEPRECATED: Use AtomicDeleteTestReport instead for proper atomic operations.
-// Note: This does not delete the actual artifact files. Callers should handle
-// file cleanup separately using the report.ArtifactFiles list.
-func DeleteTestReport(store *ArtifactStore, id string) error {
-	if store == nil || store.TestReports == nil {
-		return flaterrors.Join(
-			errors.New("test report not found: "+id),
-			errTestReportNotFound,
-		)
-	}
-
-	if _, exists := store.TestReports[id]; !exists {
-		return flaterrors.Join(
-			errors.New("test report not found: "+id),
-			errTestReportNotFound,
-		)
-	}
-
-	delete(store.TestReports, id)
-	store.LastUpdated = time.Now().UTC()
-	return nil
-}
-
 // AtomicDeleteTestReport atomically deletes a test report from the artifact store.
 // This function handles file locking internally and reads/writes the store atomically.
-// Use this function instead of DeleteTestReport + WriteArtifactStore to avoid race conditions.
 // Note: This does not delete the actual artifact files. Callers should handle
 // file cleanup separately using the report.ArtifactFiles list.
 func AtomicDeleteTestReport(path string, id string) error {

@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -128,16 +127,6 @@ func New(puller Puller) *Assembler {
 type File struct {
 	Path string
 	Name string
-}
-
-// Named is the files of these paths, each under its basename.
-func Named(paths ...string) []File {
-	out := make([]File, 0, len(paths))
-	for _, p := range paths {
-		out = append(out, File{Path: p, Name: filepath.Base(p)})
-	}
-
-	return out
 }
 
 // Layer packs every path into one tar layer under binDir. One layer rather

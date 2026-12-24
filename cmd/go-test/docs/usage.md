@@ -29,9 +29,6 @@ forge test run unit
 |--------|-------------|
 | `stage` | Test stage (unit, integration, e2e) - maps to Go build tag |
 | `testenvEnv` | Environment variables from test environment |
-| `envPropagation.disabled` | Disable all testenv environment propagation |
-| `envPropagation.whitelist` | Only propagate these variables from testenv |
-| `envPropagation.blacklist` | Propagate all except these variables from testenv |
 
 ## How do build tags work?
 

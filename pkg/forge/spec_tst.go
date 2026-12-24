@@ -25,8 +25,6 @@ type TestSpec struct {
 
 	Spec map[string]interface{} `json:"spec,omitempty"`
 
-	EnvPropagation *EnvPropagation `json:"envPropagation,omitempty"`
-
 	Manual bool `json:"manual,omitempty"`
 
 	Needs []string `json:"needs,omitempty"`
@@ -49,7 +47,7 @@ func (ts *TestSpec) Validate() error {
 		errs.Add(err)
 	}
 
-	if ts.Testenv != "" && ts.Testenv != "noop" {
+	if ts.Testenv != "" {
 		if err := ValidateURI(ts.Testenv, "TestSpec.testenv"); err != nil {
 			errs.Add(err)
 		}

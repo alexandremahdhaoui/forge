@@ -54,9 +54,6 @@ type Spec struct {
 	// Engines holds custom engine configurations with aliases
 	Engines []EngineConfig `json:"engines,omitempty"`
 
-	// CU holds continuous-update configuration for forge-cu.
-	CU *CUConfig `json:"cu,omitempty"`
-
 	// Frozen says a build reads the recorded dependency locks and never
 	// repairs them: a stale lock fails the build instead of self-healing
 	// into bytes nobody can reproduce. Absent means true - a build is a
@@ -196,17 +193,14 @@ func ReadSpecFromPath(path string) (Spec, error) {
 		}
 	}
 
+	if err := refuseRemovedKeys(rawSpec); err != nil {
+		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
+	}
+
 	out := Spec{} //nolint:exhaustruct // unmarshal
 
 	if err := yaml.Unmarshal(b, &out); err != nil {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
-	}
-
-	// Apply defaults to test specs
-	for i := range out.Test {
-		if out.Test[i].Testenv == "" {
-			out.Test[i].Testenv = "forge://test-report"
-		}
 	}
 
 	// Apply default to EnvFile

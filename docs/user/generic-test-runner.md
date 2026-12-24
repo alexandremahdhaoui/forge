@@ -10,21 +10,15 @@ You have validation tools (linters, security scanners, compliance checks) that e
 
 ## How do I configure generic-test-runner?
 
-Define a test-runner alias in forge.yaml, then reference it in your test specs:
+Name the engine as the runner of a test stage and write the command into its spec:
 
 ```yaml
-engines:
-  - alias: golangci
-    type: test-runner
-    testRunner:
-      - engine: forge://generic-test-runner
-        spec:
-          command: "golangci-lint"
-          args: ["run", "./..."]
-
 test:
   - name: lint
-    runner: alias://golangci
+    runner: forge://generic-test-runner
+    spec:
+      command: "golangci-lint"
+      args: ["run", "./..."]
 ```
 
 Run with: `forge test lint run`
@@ -56,51 +50,33 @@ Use generic-test-runner when no built-in exists for your tool.
 
 **Security scanner:**
 ```yaml
-engines:
-  - alias: gosec
-    type: test-runner
-    testRunner:
-      - engine: forge://generic-test-runner
-        spec:
-          command: "gosec"
-          args: ["-quiet", "./..."]
-
 test:
   - name: security
-    runner: alias://gosec
+    runner: forge://generic-test-runner
+    spec:
+      command: "gosec"
+      args: ["-quiet", "./..."]
 ```
 
 **Shell script linter:**
 ```yaml
-engines:
-  - alias: shellcheck
-    type: test-runner
-    testRunner:
-      - engine: forge://generic-test-runner
-        spec:
-          command: "shellcheck"
-          args: ["scripts/*.sh"]
-
 test:
   - name: shell-lint
-    runner: alias://shellcheck
+    runner: forge://generic-test-runner
+    spec:
+      command: "shellcheck"
+      args: ["scripts/*.sh"]
 ```
 
 **Python tests:**
 ```yaml
-engines:
-  - alias: pytest
-    type: test-runner
-    testRunner:
-      - engine: forge://generic-test-runner
-        spec:
-          command: "pytest"
-          args: ["--verbose", "tests/"]
-          context: "./python-service"
-
 test:
   - name: python-tests
-    runner: alias://pytest
+    runner: forge://generic-test-runner
+    spec:
+      command: "pytest"
+      args: ["--verbose", "tests/"]
+      context: "./python-service"
 ```
 
 ## How is this different from generic-builder?

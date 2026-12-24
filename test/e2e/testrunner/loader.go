@@ -17,10 +17,13 @@
 package testrunner
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -61,8 +64,8 @@ func LoadTestFiles(dir string) ([]TestFile, []string, error) {
 			return nil, nil, fmt.Errorf("reading %q: %w", path, err)
 		}
 
-		var tf TestFile
-		if err := yaml.Unmarshal(data, &tf); err != nil {
+		tf, err := parseTestFile(data)
+		if err != nil {
 			return nil, nil, fmt.Errorf("parsing %q: %w", path, err)
 		}
 
@@ -71,4 +74,49 @@ func LoadTestFiles(dir string) ([]TestFile, []string, error) {
 	}
 
 	return testFiles, filePaths, nil
+}
+
+func parseTestFile(data []byte) (TestFile, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+
+	var tf TestFile
+	if err := decoder.Decode(&tf); err != nil {
+		return TestFile{}, err
+	}
+
+	if len(tf.TestCases) == 0 {
+		return TestFile{}, errors.New("the file holds no case")
+	}
+
+	for i, tc := range tf.TestCases {
+		if tc.Name == "" {
+			return TestFile{}, fmt.Errorf("case %d has no name", i+1)
+		}
+
+		if len(tc.Steps) == 0 {
+			return TestFile{}, fmt.Errorf("case %q has no steps", tc.Name)
+		}
+
+		for j, step := range tc.Steps {
+			if err := refuseUnknownChecks(step.Expected); err != nil {
+				return TestFile{}, fmt.Errorf("case %q, step %d: %w", tc.Name, j+1, err)
+			}
+		}
+	}
+
+	return tf, nil
+}
+
+func refuseUnknownChecks(expected map[string]interface{}) error {
+	for _, output := range []string{"stdout", "stderr", "text", "content"} {
+		checks, _ := expected[output].(map[string]interface{})
+		for check := range checks {
+			if !slices.Contains(knownChecks, check) {
+				return fmt.Errorf("%s holds the unknown check %q, the checks are %s", output, check, strings.Join(knownChecks, ", "))
+			}
+		}
+	}
+
+	return nil
 }

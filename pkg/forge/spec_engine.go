@@ -26,9 +26,6 @@ const (
 	// BuilderEngineConfigType indicates this engine is for building artifacts
 	BuilderEngineConfigType EngineConfigType = "builder"
 
-	// TestRunnerEngineConfigType indicates this engine is for running tests
-	TestRunnerEngineConfigType EngineConfigType = "test-runner"
-
 	// TestenvEngineConfigType indicates this engine is for managing test environments
 	TestenvEngineConfigType EngineConfigType = "testenv"
 
@@ -51,17 +48,13 @@ type EngineConfig struct {
 	// carries no type and no composition list: it names, it does not compose.
 	Engine string `json:"engine,omitempty"`
 
-	// Type specifies the engine type: "builder", "test-runner", or "testenv"
+	// Type specifies the engine type: "builder" or "testenv"
 	// This field is required and must match one of the EngineConfigType constants
 	Type EngineConfigType `json:"type"`
 
 	// Builder specification (only used when Type="builder")
 	// List of builders to compose
 	Builder []BuilderEngineSpec `json:"builder,omitempty"`
-
-	// TestRunner specification (only used when Type="test-runner")
-	// List of test-runners to compose
-	TestRunner []TestRunnerSpec `json:"testRunner,omitempty"`
 
 	// Testenv specification (only used when Type="testenv")
 	// List of testenv-subengines to compose
@@ -96,15 +89,6 @@ type EngineSpec struct {
 // BuilderEngineSpec defines specification for builder-type engines
 type BuilderEngineSpec struct {
 	// Engine is the builder engine URI (e.g., "forge://generic-builder")
-	Engine string `json:"engine"`
-
-	// Spec contains the engine-specific configuration
-	Spec EngineSpec `json:"spec,omitempty"`
-}
-
-// TestRunnerSpec defines specification for test-runner-type engines
-type TestRunnerSpec struct {
-	// Engine is the test runner engine URI (e.g., "forge://generic-test-runner")
 	Engine string `json:"engine"`
 
 	// Spec contains the engine-specific configuration
@@ -157,7 +141,7 @@ func (ec *EngineConfig) Validate() error {
 	}
 
 	if ec.IsRegistryEntry() {
-		if ec.Type != "" || len(ec.Builder) > 0 || len(ec.TestRunner) > 0 || len(ec.Testenv) > 0 || len(ec.DependencyDetector) > 0 {
+		if ec.Type != "" || len(ec.Builder) > 0 || len(ec.Testenv) > 0 || len(ec.DependencyDetector) > 0 {
 			errs.AddErrorf("EngineConfig %q: an entry with engine names an engine and carries no type or composition; drop one or the other", ec.Alias)
 		}
 
@@ -172,7 +156,7 @@ func (ec *EngineConfig) Validate() error {
 	if ec.Type == "" {
 		errs.AddErrorf("EngineConfig %q: type is required", ec.Alias)
 	} else {
-		validTypes := []EngineConfigType{BuilderEngineConfigType, TestRunnerEngineConfigType, TestenvEngineConfigType, DependencyDetectorEngineConfigType}
+		validTypes := []EngineConfigType{BuilderEngineConfigType, TestenvEngineConfigType, DependencyDetectorEngineConfigType}
 		valid := false
 		for _, vt := range validTypes {
 			if ec.Type == vt {
@@ -181,21 +165,20 @@ func (ec *EngineConfig) Validate() error {
 			}
 		}
 		if !valid {
-			errs.AddErrorf("EngineConfig %q: invalid type %q, must be one of: %q, %q, %q, %q",
-				ec.Alias, ec.Type, BuilderEngineConfigType, TestRunnerEngineConfigType, TestenvEngineConfigType, DependencyDetectorEngineConfigType)
+			errs.AddErrorf("EngineConfig %q: invalid type %q, must be one of: %q, %q, %q",
+				ec.Alias, ec.Type, BuilderEngineConfigType, TestenvEngineConfigType, DependencyDetectorEngineConfigType)
 		}
 	}
 
 	// Validate that the correct nested config is used based on type
 	builderCount := len(ec.Builder)
-	testRunnerCount := len(ec.TestRunner)
 	testenvCount := len(ec.Testenv)
 	dependencyDetectorCount := len(ec.DependencyDetector)
 
 	switch ec.Type {
 	case BuilderEngineConfigType:
-		if testRunnerCount > 0 || testenvCount > 0 || dependencyDetectorCount > 0 {
-			errs.AddErrorf("EngineConfig %q: type=builder but contains testRunner, testenv, or dependencyDetector configuration", ec.Alias)
+		if testenvCount > 0 || dependencyDetectorCount > 0 {
+			errs.AddErrorf("EngineConfig %q: type=builder but contains testenv or dependencyDetector configuration", ec.Alias)
 		}
 		if builderCount == 0 {
 			errs.AddErrorf("EngineConfig %q: type=builder requires at least one builder specification", ec.Alias)
@@ -207,23 +190,9 @@ func (ec *EngineConfig) Validate() error {
 			}
 		}
 
-	case TestRunnerEngineConfigType:
-		if builderCount > 0 || testenvCount > 0 || dependencyDetectorCount > 0 {
-			errs.AddErrorf("EngineConfig %q: type=test-runner but contains builder, testenv, or dependencyDetector configuration", ec.Alias)
-		}
-		if testRunnerCount == 0 {
-			errs.AddErrorf("EngineConfig %q: type=test-runner requires at least one testRunner specification", ec.Alias)
-		}
-		// Validate each test runner spec
-		for i, tr := range ec.TestRunner {
-			if err := tr.Validate(ec.Alias, i); err != nil {
-				errs.Add(err)
-			}
-		}
-
 	case TestenvEngineConfigType:
-		if builderCount > 0 || testRunnerCount > 0 || dependencyDetectorCount > 0 {
-			errs.AddErrorf("EngineConfig %q: type=testenv but contains builder, testRunner, or dependencyDetector configuration", ec.Alias)
+		if builderCount > 0 || dependencyDetectorCount > 0 {
+			errs.AddErrorf("EngineConfig %q: type=testenv but contains builder or dependencyDetector configuration", ec.Alias)
 		}
 		if testenvCount == 0 {
 			errs.AddErrorf("EngineConfig %q: type=testenv requires at least one testenv specification", ec.Alias)
@@ -236,8 +205,8 @@ func (ec *EngineConfig) Validate() error {
 		}
 
 	case DependencyDetectorEngineConfigType:
-		if builderCount > 0 || testRunnerCount > 0 || testenvCount > 0 {
-			errs.AddErrorf("EngineConfig %q: type=dependency-detector but contains builder, testRunner, or testenv configuration", ec.Alias)
+		if builderCount > 0 || testenvCount > 0 {
+			errs.AddErrorf("EngineConfig %q: type=dependency-detector but contains builder or testenv configuration", ec.Alias)
 		}
 		if dependencyDetectorCount == 0 {
 			errs.AddErrorf("EngineConfig %q: type=dependency-detector requires at least one dependencyDetector specification", ec.Alias)
@@ -259,18 +228,6 @@ func (bes *BuilderEngineSpec) Validate(alias string, index int) error {
 
 	context := fmt.Sprintf("EngineConfig %q builder[%d]", alias, index)
 	if err := ValidateURI(bes.Engine, context); err != nil {
-		errs.Add(err)
-	}
-
-	return errs.ErrorOrNil()
-}
-
-// Validate validates the TestRunnerSpec
-func (trs *TestRunnerSpec) Validate(alias string, index int) error {
-	errs := NewValidationErrors()
-
-	context := fmt.Sprintf("EngineConfig %q testRunner[%d]", alias, index)
-	if err := ValidateURI(trs.Engine, context); err != nil {
 		errs.Add(err)
 	}
 

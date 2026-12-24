@@ -17,8 +17,6 @@ baseURL: "https://raw.githubusercontent.com/alexandremahdhaoui/forge/refs/heads/
 engines:
   - name: container-build
     path: cmd/container-build
-  - name: forge-e2e
-    path: cmd/forge-e2e
   - name: generic-builder
     path: cmd/generic-builder
   - name: generic-test-runner
@@ -33,12 +31,8 @@ engines:
     path: cmd/go-gen-bpf
   - name: go-gen-mocks
     path: cmd/go-gen-mocks
-  - name: go-gen-mocks-dep-detector
-    path: cmd/go-gen-mocks-dep-detector
   - name: go-gen-openapi
     path: cmd/go-gen-openapi
-  - name: go-gen-openapi-dep-detector
-    path: cmd/go-gen-openapi-dep-detector
   - name: go-gen-protobuf
     path: cmd/go-gen-protobuf
   - name: go-lint
@@ -53,12 +47,6 @@ engines:
     path: cmd/license-header
   - name: license-lint
     path: cmd/license-lint
-  - name: parallel-builder
-    path: cmd/parallel-builder
-  - name: parallel-test-runner
-    path: cmd/parallel-test-runner
-  - name: test-report
-    path: cmd/test-report
   - name: testenv
     path: cmd/testenv
   - name: testenv-helm-install

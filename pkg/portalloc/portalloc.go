@@ -261,19 +261,3 @@ func (a *PortAllocator) AllocateInRange(addr, id string, minPort, maxPort int) (
 
 	return "", fmt.Errorf("no available port in range [%d, %d] on %s", minPort, maxPort, addr)
 }
-
-// Release removes the allocation for the given address and identifier.
-// Release is idempotent: no error is returned if the key does not exist.
-func (a *PortAllocator) Release(addr, id string) error {
-	if a.state == nil {
-		return fmt.Errorf("allocator not opened")
-	}
-
-	key := addr + "/" + id
-	if _, ok := a.state.Allocations[key]; ok {
-		delete(a.state.Allocations, key)
-		a.dirty = true
-	}
-
-	return nil
-}

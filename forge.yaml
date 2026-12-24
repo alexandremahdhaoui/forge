@@ -21,59 +21,7 @@ envFile: .envrc
 artifactStorePath: .forge/artifact-store.yaml
 
 # -- engines defines custom engine configurations with aliases
-#
-# Parallel Engines Documentation:
-#
-# forge://parallel-builder - Runs multiple builders in parallel
-# Example usage in build section:
-#   - name: all-binaries
-#     engine: forge://parallel-builder
-#     spec:
-#       builders:
-#         - name: forge-cli
-#           engine: forge://go-build
-#           spec:
-#             src: ./cmd/forge
-#             dest: ./build/bin
-#         - name: go-test-runner
-#           engine: forge://go-build
-#           spec:
-#             src: ./cmd/go-test
-#             dest: ./build/bin
-#
-# forge://parallel-test-runner - Runs multiple test runners in parallel
-# Example usage in test section:
-#   - name: unit-and-lint
-#     runner: forge://parallel-test-runner
-#     spec:
-#       primaryCoverageRunner: go-test  # Coverage is taken from this runner only
-#       runners:
-#         - name: go-test
-#           engine: forge://go-test
-#           spec:
-#             packages: ./pkg/...
-#         - name: go-lint-tags
-#           engine: forge://go-lint-tags
-#           spec: {}
-#
-# Key notes:
-# - All sub-engines must use forge:// URIs (not alias://)
-# - Coverage is NOT averaged - it comes from primaryCoverageRunner only
-# - TestStats are summed from all runners
-# - If any runner fails, the overall status is "failed"
-# - All results are collected (no fail-fast behavior)
-#
 engines:
-  # Example: custom test runner alias
-  # - alias: verify-tags-runner
-  #   type: test-runner
-  #   testRunner:
-  #     - engine: forge://generic-test-runner
-  #       spec:
-  #         command: "go"
-  #         args: ["run", "./cmd/go-lint-tags", "."]
-
-  # Fast stub testenv for e2e testing (no real resources created)
   # The registry: every engine this repo's own stages name, run from this
   # checkout. forge://<name> consults these entries before falling through
   # to forge's own module, so a build here always runs the engine beside
@@ -83,8 +31,6 @@ engines:
     engine: ./cmd/container-build
   - alias: forge-dev
     engine: ./cmd/forge-dev
-  - alias: forge-e2e
-    engine: ./cmd/forge-e2e
   - alias: generic-test-runner
     engine: ./cmd/generic-test-runner
   - alias: go-build
@@ -103,12 +49,6 @@ engines:
     engine: ./cmd/go-lint-tags
   - alias: go-test
     engine: ./cmd/go-test
-  - alias: parallel-builder
-    engine: ./cmd/parallel-builder
-  - alias: parallel-test-runner
-    engine: ./cmd/parallel-test-runner
-  - alias: test-report
-    engine: ./cmd/test-report
   - alias: testenv-helm-install
     engine: ./cmd/testenv-helm-install
   - alias: testenv-kind
@@ -121,10 +61,6 @@ engines:
     engine: ./cmd/testenv
   - alias: go-dependency-detector
     engine: ./cmd/go-dependency-detector
-  - alias: go-gen-mocks-dep-detector
-    engine: ./cmd/go-gen-mocks-dep-detector
-  - alias: go-gen-openapi-dep-detector
-    engine: ./cmd/go-gen-openapi-dep-detector
   - alias: generic-builder
     engine: ./cmd/generic-builder
   - alias: go-gen-bpf
@@ -133,19 +69,12 @@ engines:
     engine: ./cmd/go-gen-protobuf
   - alias: container-build-simple
     engine: ./cmd/container-build-simple
-  - alias: go-license-header
-    engine: ./cmd/go-license-header
   - alias: rust-license-header
     engine: ./cmd/rust-license-header
   - alias: license-header
     engine: ./cmd/license-header
   - alias: license-lint
     engine: ./cmd/license-lint
-
-  - alias: setup-e2e-stub
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-stub"
 
   - alias: setup-integration
     type: testenv
@@ -226,7 +155,6 @@ test:
   # -- lint-tags - verify all test files have build tags
   - name: lint-tags
     runner: "forge://go-lint-tags"
-    # -- default value for setup is "forge://test-report"
 
   - name: lint-license
     runner: "forge://license-lint"
@@ -259,43 +187,13 @@ test:
     # `forge build` leaves it alone (it wants a daemon), this stage builds it
     # before creating its environment, and nothing filters anything.
     needs: [for-testing-purposes]
-    # spec:
-    #   # -- Example: Test runner environment filtering (optional)
-    #   # Control which environment variables from testenv are passed to tests
-    #   # envPropagation:
-    #     # whitelist:                # Only propagate these variables
-    #     #   - KUBECONFIG
-    #     #   - TESTENV_LCR_FQDN
-    #     # blacklist:                # Propagate all except these (mutually exclusive with whitelist)
-    #     #   - REGISTRY_PASSWORD
-    #     #   - SECRET_TOKEN
-    #     # disabled: false           # Set to true to disable all environment propagation to tests
 
-  # -- e2e tests - comprehensive forge integration tests (no environment needed)
   - name: e2e
-    runner: "forge://forge-e2e"
-
-  # -- e2e-decl - declarative YAML-based e2e tests (test/e2e/testdata/)
-  - name: e2e-decl
     runner: "forge://go-test"
     spec:
-      tags:
-        - e2e
       packages:
         - ./test/e2e/...
-      timeout: "20m"
-      args:
-        - "-run"
-        - "TestE2EDeclarative"
 
-  # -- e2e-stub - lightweight testenv for fast e2e testing of create/list/get/delete workflow
-  - name: e2e-stub
-    runner: "forge://go-test"
-    testenv: "alias://setup-e2e-stub"
-
-  # -- e2e-run - the run system end to end: real git repos, a real factory,
-  # a real register with provenance, real binaries. Needs the forge-factory
-  # sibling checkout and no cluster.
   - name: e2e-run
     runner: "forge://go-test"
     spec:
@@ -410,11 +308,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: go-license-header
-    src: ./cmd/go-license-header
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: go-lint
     src: ./cmd/go-lint
     dest: ./build/bin
@@ -440,11 +333,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: forge-e2e
-    src: ./cmd/forge-e2e
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: generic-builder
     src: ./cmd/generic-builder
     dest: ./build/bin
@@ -455,33 +343,8 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: parallel-builder
-    src: ./cmd/parallel-builder
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
-  - name: parallel-test-runner
-    src: ./cmd/parallel-test-runner
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
-  - name: test-report
-    src: ./cmd/test-report
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: go-dependency-detector
     src: ./cmd/go-dependency-detector
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
-  - name: go-gen-mocks-dep-detector
-    src: ./cmd/go-gen-mocks-dep-detector
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
-  - name: go-gen-openapi-dep-detector
-    src: ./cmd/go-gen-openapi-dep-detector
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
@@ -503,9 +366,6 @@ build:
     engine: forge://forge-dev
   - name: gen-container-build-simple
     src: ./cmd/container-build-simple
-    engine: forge://forge-dev
-  - name: gen-forge-e2e
-    src: ./cmd/forge-e2e
     engine: forge://forge-dev
   - name: gen-generic-builder
     src: ./cmd/generic-builder
@@ -531,23 +391,14 @@ build:
   - name: gen-rust-license-header
     src: ./cmd/rust-license-header
     engine: forge://forge-dev
-  - name: gen-go-license-header
-    src: ./cmd/go-license-header
-    engine: forge://forge-dev
   - name: gen-go-gen-bpf
     src: ./cmd/go-gen-bpf
     engine: forge://forge-dev
   - name: gen-go-gen-mocks
     src: ./cmd/go-gen-mocks
     engine: forge://forge-dev
-  - name: gen-go-gen-mocks-dep-detector
-    src: ./cmd/go-gen-mocks-dep-detector
-    engine: forge://forge-dev
   - name: gen-go-gen-openapi
     src: ./cmd/go-gen-openapi
-    engine: forge://forge-dev
-  - name: gen-go-gen-openapi-dep-detector
-    src: ./cmd/go-gen-openapi-dep-detector
     engine: forge://forge-dev
   - name: gen-go-gen-protobuf
     src: ./cmd/go-gen-protobuf
@@ -563,12 +414,6 @@ build:
     engine: forge://forge-dev
   - name: gen-go-test
     src: ./cmd/go-test
-    engine: forge://forge-dev
-  - name: gen-parallel-builder
-    src: ./cmd/parallel-builder
-    engine: forge://forge-dev
-  - name: gen-parallel-test-runner
-    src: ./cmd/parallel-test-runner
     engine: forge://forge-dev
   - name: gen-testenv-helm-install
     src: ./cmd/testenv-helm-install

@@ -58,11 +58,11 @@ forge test-all    # Build + run all test stages (fail-fast)
 | go-build | | go-test    | | testenv     |
 | container| | go-lint    | |  +--kind    |
 | generic  | | generic    | |  +--lcr     |
-| parallel | | parallel   | |  +--helm    |
+|          | |            | |  +--helm    |
 +----------+ +------------+ +-------------+
 ```
 
-Forge starts each engine as a child process communicating over stdio. The `parallel-builder` and `parallel-test-runner` engines wrap multiple sub-engines for concurrent execution. Engine URIs (`forge://engine-name`, `alias://custom-name`) resolve to MCP servers at runtime. See [DESIGN.md](./DESIGN.md) for the full architecture.
+Forge starts each engine as a child process communicating over stdio. Engine URIs (`forge://engine-name`, `alias://custom-name`) resolve to MCP servers at runtime. See [DESIGN.md](./DESIGN.md) for the full architecture.
 
 ## Table of Contents
 
@@ -87,7 +87,6 @@ build:
 
   - name: ws-controller-image
     src: ./containers/ws-controller/Containerfile
-    context: git@github.com:user/other-repo.git  # Build from sibling repo
     engine: forge://container-build
 
 test:
@@ -148,16 +147,15 @@ See [forge-cli.md](./docs/user/forge-cli.md) for the full command reference.
 
 ## What tools are included?
 
-Forge ships 30 CLI tools, all implemented as MCP servers.
+Every tool of Forge is an MCP server.
 
 | Category | Count | Tools | Description |
 |---|---|---|---|
-| Orchestration | 3 | forge, forge-dev, forge-e2e | CLI orchestrator, engine scaffolding, e2e testing |
-| Build Engines | 4 | go-build, container-build, generic-builder, parallel-builder | Go binaries, container images, arbitrary commands, parallel builds |
-| Dependency Detection | 3 | go-dependency-detector, go-gen-mocks-dep-detector, go-gen-openapi-dep-detector | Track file and package dependencies for lazy rebuild |
+| Orchestration | 2 | forge, forge-dev | CLI orchestrator, engine scaffolding |
+| Build Engines | 3 | go-build, container-build, generic-builder | Go binaries, container images, arbitrary commands |
+| Dependency Detection | 1 | go-dependency-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
-| Test Runners | 4 | go-test, go-lint-tags, generic-test-runner, parallel-test-runner | Go tests, build tag verification, arbitrary commands, parallel runs |
-| Test Management | 1 | test-report | Aggregate and query test reports |
+| Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
 | Code Quality | 5 | go-format, go-lint, go-lint-licenses, license-header, license-lint | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |
 
@@ -181,21 +179,10 @@ No. `generic-builder` wraps any shell command as a build step. `generic-test-run
 `go-dependency-detector` scans Go AST to record file paths, modification timestamps, and `go.mod` package versions. On subsequent builds, Forge compares current state against stored dependencies and skips unchanged artifacts. See [lazy-rebuild.md](./docs/user/lazy-rebuild.md).
 
 **Can AI agents use Forge directly?**
-Yes. Run `forge --mcp` to start Forge as an MCP server. All 30 engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.
+Yes. Run `forge --mcp` to start Forge as an MCP server. All engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.
 
 **How do test environments work?**
 Testenv sub-engines compose into sequential chains. Each sub-engine (Kind cluster, TLS registry, Helm charts) propagates environment variables to the next via `envPropagation` config. Template expansion (`{{.Env.KUBECONFIG}}`) enables dynamic configuration. See [testing.md](./docs/user/testing.md).
-
-**How do I build from a different repository?**
-Set the `context` field in `forge.yaml` to a git URL. Forge parses the module path, checks `go.work` for a local match, and resolves to the local directory if found. Otherwise, it clones to a temp directory. The `src` path resolves relative to the context directory.
-
-```yaml
-build:
-  - name: controller-image
-    src: ./containers/controller/Containerfile
-    context: git@github.com:user/other-repo.git
-    engine: forge://container-build
-```
 
 **How do I run Forge from a Go workspace?**
 Forge auto-detects Go workspaces. When the `go.work` above CWD lists the forge module, every builtin engine resolves to `go run github.com/alexandremahdhaoui/forge/cmd/<name>` with no version, from the caller's directory, so the workspace checkout runs. When it does not, the engine runs at the pinned forge version. No environment variable is needed. `FORGE_RUN_LOCAL_ENABLED=true` remains a forced override that builds engines from the checkout named by `FORGE_RUN_LOCAL_BASEDIR`. If CWD is the workspace root or not inside a `use` directive member, forge changes to the forge repo member directory. Use `--skip-workspace-resolution` to disable auto-detection. See [workspace-development.md](./docs/user/workspace-development.md).
@@ -204,7 +191,7 @@ Forge auto-detects Go workspaces. When the `go.work` above CWD lists the forge m
 All 12 MCP tool inputs accept a `cwd` field (JSON key `"cwd"`) that overrides the server's working directory for the request. This replaces the previous `projectDir` field.
 
 **What is the test stage execution order?**
-`forge test-all` runs stages in the order defined in `forge.yaml` with fail-fast behavior: lint-tags, lint-license, lint, unit, integration, e2e, e2e-stub. Each stage creates and tears down its own test environment if one is configured.
+`forge test-all` runs stages in the order defined in `forge.yaml` with fail-fast behavior: lint-tags, lint-license, lint, unit, unit-nonroot, integration, e2e, e2e-run, generated. Each stage creates and tears down its own test environment if one is configured.
 
 ## Documentation
 

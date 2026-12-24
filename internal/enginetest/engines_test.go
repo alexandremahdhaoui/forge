@@ -79,10 +79,6 @@ func TestEnginesList(t *testing.T) {
 	repoRoot := getRepoRoot(t)
 	engines := enginetest.AllEngines(repoRoot)
 
-	if len(engines) != 27 {
-		t.Errorf("Expected 27 engines, got %d", len(engines))
-	}
-
 	expectedEngines := map[string]bool{
 		"forge":                  true,
 		"go-build":               true,
@@ -96,18 +92,14 @@ func TestEnginesList(t *testing.T) {
 		"go-lint-licenses":       true,
 		"go-lint-tags":           true,
 		"generic-test-runner":    true,
-		"test-report":            true,
 		"go-format":              true,
 		"go-lint":                true,
 		"go-gen-mocks":           true,
 		"go-gen-openapi":         true,
-		"forge-e2e":              true,
 		"forge-dev":              true,
 		"container-build-simple": true,
-		"parallel-builder":       true,
 		"go-gen-bpf":             true,
 		"go-gen-protobuf":        true,
-		"go-license-header":      true,
 		"rust-license-header":    true,
 		"license-header":         true,
 		"license-lint":           true,
@@ -145,18 +137,14 @@ func TestMCPEnginesConfiguration(t *testing.T) {
 		"go-lint-licenses":       true,
 		"go-lint-tags":           true,
 		"generic-test-runner":    true,
-		"test-report":            true,
 		"go-format":              true,
 		"go-lint":                true,
 		"go-gen-mocks":           true,
 		"go-gen-openapi":         true,
-		"forge-e2e":              true,
 		"forge-dev":              true,
 		"container-build-simple": true,
-		"parallel-builder":       true,
 		"go-gen-bpf":             true,
 		"go-gen-protobuf":        true,
-		"go-license-header":      true,
 		"rust-license-header":    true,
 		"license-header":         true,
 		"license-lint":           true,
@@ -211,12 +199,12 @@ func TestEveryBuildEngineHoldsThePlatformContract(t *testing.T) {
 
 	// What each builder declares in its forge-dev.yaml.
 	declaresAny := map[string]bool{
-		"go-build": true, "generic-builder": true, "container-build-simple": true, "parallel-builder": true,
+		"go-build": true, "generic-builder": true, "container-build-simple": true,
 	}
 	buildEngines := map[string]bool{
 		"container-build": true, "forge-dev": true, "go-format": true, "go-gen-bpf": true,
 		"go-gen-mocks": true, "go-gen-openapi": true, "go-gen-protobuf": true,
-		"go-license-header": true, "rust-license-header": true, "license-header": true,
+		"rust-license-header": true, "license-header": true,
 	}
 	for name := range declaresAny {
 		buildEngines[name] = true
@@ -238,18 +226,8 @@ func TestEveryBuildEngineHoldsThePlatformContract(t *testing.T) {
 // and may fail; the invariant holds either way.
 var lockfileSpecs = map[string]map[string]any{
 	"generic-builder": {"command": "go", "args": []string{"build", "-o", "{{ .Dest }}/probe", "."}},
-	// A child's spec is the child's whole build input: the parent hands on
-	// platforms, force, frozen (to a child that declares it) and the
-	// directories, never the name, engine, src or dest.
-	"parallel-builder": {"builders": []any{
-		map[string]any{"name": "compile", "engine": "forge://go-build", "spec": map[string]any{
-			"name": "probe", "engine": "forge://go-build", "src": ".", "dest": "bin", "spec": map[string]any{},
-		}},
-	}},
 }
 
-// runLocalEnv lets an engine that resolves other engines (parallel-builder)
-// find them in this checkout rather than on a module proxy.
 func runLocalEnv(repoRoot string) []string {
 	return []string{"FORGE_RUN_LOCAL_ENABLED=true", "FORGE_RUN_LOCAL_BASEDIR=" + repoRoot}
 }
@@ -261,10 +239,10 @@ func TestEveryBuildEngineNeverWritesALockfile(t *testing.T) {
 	repoRoot := getRepoRoot(t)
 
 	buildEngines := map[string]bool{
-		"go-build": true, "generic-builder": true, "container-build-simple": true, "parallel-builder": true,
+		"go-build": true, "generic-builder": true, "container-build-simple": true,
 		"container-build": true, "forge-dev": true, "go-format": true, "go-gen-bpf": true,
 		"go-gen-mocks": true, "go-gen-openapi": true, "go-gen-protobuf": true,
-		"go-license-header": true, "rust-license-header": true, "license-header": true,
+		"rust-license-header": true, "license-header": true,
 	}
 
 	for _, engine := range enginetest.AllEngines(repoRoot) {
@@ -278,9 +256,7 @@ func TestEveryBuildEngineNeverWritesALockfile(t *testing.T) {
 				spec = map[string]any{}
 			}
 
-			// The three that compile Go must succeed; the rest may refuse a
-			// plain module and are held only to leaving its lock alone.
-			mustBuild := map[string]bool{"go-build": true, "generic-builder": true, "parallel-builder": true}[engine.Name]
+			mustBuild := map[string]bool{"go-build": true, "generic-builder": true}[engine.Name]
 
 			enginetest.TestABuildNeverWritesALockfile(t, engine, spec, runLocalEnv(repoRoot), mustBuild)
 		})
@@ -293,7 +269,7 @@ func TestEveryBuildEngineNeverWritesALockfile(t *testing.T) {
 func TestAStaleLockfileFailsAFrozenBuild(t *testing.T) {
 	repoRoot := getRepoRoot(t)
 
-	declaresFrozen := map[string]bool{"go-build": true, "generic-builder": true, "parallel-builder": true}
+	declaresFrozen := map[string]bool{"go-build": true, "generic-builder": true}
 
 	for _, engine := range enginetest.AllEngines(repoRoot) {
 		if !declaresFrozen[engine.Name] {
@@ -317,7 +293,7 @@ func TestAStaleLockfileFailsAFrozenBuild(t *testing.T) {
 func TestBuildersAnswerTheirFrozenDeclaration(t *testing.T) {
 	repoRoot := getRepoRoot(t)
 
-	want := map[string]bool{"go-build": true, "generic-builder": true, "parallel-builder": true, "go-format": false, "go-gen-mocks": false}
+	want := map[string]bool{"go-build": true, "generic-builder": true, "go-format": false, "go-gen-mocks": false}
 
 	for _, engine := range enginetest.AllEngines(repoRoot) {
 		wantFrozen, listed := want[engine.Name]

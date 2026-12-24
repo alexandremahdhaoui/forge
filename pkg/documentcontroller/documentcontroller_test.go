@@ -251,6 +251,7 @@ func TestReadDocumentRefusesWhatNoReaderChecks(t *testing.T) {
 	}{
 		{"no version", "components: { schemas: {} }\n", []string{`api.yaml:1:1-11 document openapi: the key "openapi" is missing, add openapi`}},
 		{"a word with the wrong type", "openapi: 3.0.3\ncomponents: { schemas: { A: { type: object, required: a } } }\n", []string{`api.yaml:2:55-56 document components.schemas.A.required: the value a is no array, write a list, each entry starts with a dash`}},
+		{"a list in place of a text", "openapi: 3.0.3\ncomponents: { schemas: { A: { type: string, pattern: [a] } } }\n", []string{`api.yaml:2:45-52 document components.schemas.A.pattern: the value is no string, write a text, in quotes when it looks like a number`}},
 		{"a circle through allOf", "openapi: 3.0.3\ncomponents: { schemas: { A: { allOf: [{ $ref: '#/components/schemas/A' }] } } }\n", []string{`api.yaml:2:47-71 document components.schemas.A.allOf[0].$ref: the schema "A" refers only to itself, write its type`}},
 		{"an address outside of the document", "openapi: 3.0.3\ncomponents: { schemas: { A: { $ref: 'b.yaml#/B' } } }\n", []string{`api.yaml:2:37-48 document components.schemas.A.$ref: the schema "b.yaml#/B" is unknown, the schemas are A`}},
 		{"a kind that points nowhere", "openapi: 3.0.3\ncomponents: { schemas: { A: { oneOf: [{ $ref: '#/components/schemas/B' }], discriminator: { propertyName: k, mapping: { b: C } } }, B: { type: object } } }\n", []string{`api.yaml:2:124-125 document components.schemas.A.discriminator.mapping.b: the schema "C" is unknown, the schemas are A, B`}},

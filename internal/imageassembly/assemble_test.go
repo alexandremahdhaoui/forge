@@ -65,6 +65,15 @@ func (f *fakeBase) Pull(ref string, platform imageassembly.Platform) (v1.Image, 
 	return mutate.ConfigFile(empty.Image, cf)
 }
 
+func filesNamedAfterTheirPath(paths ...string) []imageassembly.File {
+	files := make([]imageassembly.File, 0, len(paths))
+	for _, path := range paths {
+		files = append(files, imageassembly.File{Path: path, Name: filepath.Base(path)})
+	}
+
+	return files
+}
+
 func binaries(t *testing.T, names ...string) []string {
 	t.Helper()
 
@@ -116,7 +125,7 @@ func TestTheBinariesLandUnderBinDirAndAreExecutable(t *testing.T) {
 	images, err := imageassembly.New(&fakeBase{}).Assemble(imageassembly.Request{
 		Base:   "debian:stable-slim",
 		BinDir: "/usr/local/bin",
-		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: imageassembly.Named(paths...)},
+		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: filesNamedAfterTheirPath(paths...)},
 	})
 	require.NoError(t, err)
 	require.Len(t, images, 1)
@@ -185,11 +194,11 @@ func TestTheSameInputsAssembleToTheSameDigest(t *testing.T) {
 
 	paths := binaries(t, "forge", "forge-ci")
 
-	first, err := imageassembly.Layer("/usr/local/bin", imageassembly.Named(paths...))
+	first, err := imageassembly.Layer("/usr/local/bin", filesNamedAfterTheirPath(paths...))
 	require.NoError(t, err)
 
 	// Reversed, because what is in the layer is a set and not an order.
-	second, err := imageassembly.Layer("/usr/local/bin", imageassembly.Named(paths[1], paths[0]))
+	second, err := imageassembly.Layer("/usr/local/bin", filesNamedAfterTheirPath(paths[1], paths[0]))
 	require.NoError(t, err)
 
 	fd, err := first.Digest()
@@ -207,7 +216,7 @@ func TestBinDirGoesToTheFrontOfPathExactlyOnce(t *testing.T) {
 	images, err := imageassembly.New(&fakeBase{}).Assemble(imageassembly.Request{
 		Base:   "debian:stable-slim",
 		BinDir: "/usr/bin",
-		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: imageassembly.Named(binaries(t, "forge")...)},
+		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: filesNamedAfterTheirPath(binaries(t, "forge")...)},
 		Env:    map[string]string{"FORGE_HOME": "/opt/forge"},
 	})
 	require.NoError(t, err)
@@ -237,7 +246,7 @@ func TestNoEntrypointIsDeclared(t *testing.T) {
 	images, err := imageassembly.New(&fakeBase{}).Assemble(imageassembly.Request{
 		Base:   "scratch",
 		BinDir: "/usr/local/bin",
-		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: imageassembly.Named(binaries(t, "forge")...)},
+		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: filesNamedAfterTheirPath(binaries(t, "forge")...)},
 	})
 	require.NoError(t, err)
 
@@ -258,8 +267,8 @@ func TestTheBaseIsPulledForEachArchitecture(t *testing.T) {
 		Base:   "debian:stable-slim",
 		BinDir: "/usr/local/bin",
 		Files: map[imageassembly.Platform][]imageassembly.File{
-			amd64: imageassembly.Named(binaries(t, "forge")...),
-			arm64: imageassembly.Named(binaries(t, "forge")...),
+			amd64: filesNamedAfterTheirPath(binaries(t, "forge")...),
+			arm64: filesNamedAfterTheirPath(binaries(t, "forge")...),
 		},
 	})
 	require.NoError(t, err)
@@ -277,7 +286,7 @@ func TestScratchPullsNothing(t *testing.T) {
 	_, err := imageassembly.New(fake).Assemble(imageassembly.Request{
 		Base:   "scratch",
 		BinDir: "/usr/local/bin",
-		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: imageassembly.Named(binaries(t, "forge")...)},
+		Files:  map[imageassembly.Platform][]imageassembly.File{amd64: filesNamedAfterTheirPath(binaries(t, "forge")...)},
 	})
 	require.NoError(t, err)
 	assert.Empty(t, fake.pulled, "a static binary needs no base, and an empty base is not a pull")
@@ -311,8 +320,8 @@ func TestTheIndexRoundTripsThroughARealRegistry(t *testing.T) {
 		Base:   "scratch",
 		BinDir: "/usr/local/bin",
 		Files: map[imageassembly.Platform][]imageassembly.File{
-			amd64: imageassembly.Named(binaries(t, "forge", "forge-ci")...),
-			arm64: imageassembly.Named(binaries(t, "forge", "forge-ci")...),
+			amd64: filesNamedAfterTheirPath(binaries(t, "forge", "forge-ci")...),
+			arm64: filesNamedAfterTheirPath(binaries(t, "forge", "forge-ci")...),
 		},
 		Labels: map[string]string{"org.opencontainers.image.source": "https://example.com/forge"},
 	})

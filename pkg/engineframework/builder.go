@@ -29,7 +29,7 @@ import (
 // BuilderFunc is the signature for build operations.
 //
 // Implementations must:
-//   - Validate input fields (required fields should be checked, use RequireString etc. from spec.go)
+//   - Validate input fields. FromMap in the generated zz_generated.spec.go reads the spec into a typed value
 //   - Execute the build operation (compile code, generate files, etc.)
 //   - Return Artifact on success (with Name, Type, Location, Version if applicable, Timestamp)
 //   - Return error on failure (business logic errors, not MCP errors)
@@ -43,14 +43,13 @@ import (
 // Example:
 //
 //	func myBuildFunc(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
-//	    // Extract and validate spec fields
-//	    sourceFile, err := RequireString(input.Spec, "sourceFile")
+//	    spec, err := FromMap(input.Spec)
 //	    if err != nil {
-//	        return nil, err
+//	        return nil, fmt.Errorf("reading the spec of %q: %w", input.Name, err)
 //	    }
 //
 //	    // Execute build logic
-//	    if err := compileSources(sourceFile); err != nil {
+//	    if err := compileSources(spec.SourceFile); err != nil {
 //	        return nil, fmt.Errorf("compilation failed: %w", err)
 //	    }
 //

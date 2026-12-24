@@ -25,8 +25,7 @@ Forge solves this with an MCP-first architecture. Every component speaks JSON-RP
 4. Run all test stages sequentially with fail-fast behavior.
 5. Track build artifacts with git SHAs and timestamps.
 6. Allow AI agents to invoke all operations via MCP protocol.
-7. Support parallel builds and parallel test execution.
-8. Support custom build engines and test runners via generic wrappers.
+7. Support custom build engines and test runners via generic wrappers.
 
 ## Out of Scope
 
@@ -81,62 +80,9 @@ Forge solves this with an MCP-first architecture. Every component speaks JSON-RP
                   +--------+  +---------+
 ```
 
-### Build Context Resolution
+### Working Directory
 
-Forge uses two distinct directory concepts:
-
-- **CWD (process-level).** Set by `--cwd` flag (CLI) or `cwd` field (MCP). Applied once at startup. Affects config discovery and all relative paths.
-- **Context (per-target).** Set by `build[].context` in `forge.yaml` or `EngineSpec.Context`. Resolved per build target via `resolveContextDir()`. Engines receive an absolute path.
-
-The `context` field in `BuildSpec` specifies where source files live. Forge resolves context before dispatching to engines:
-
-```
-forge.yaml                           go.work
-  |                                    |
-  | build[].context                    | use directives
-  | (git URL, path, or empty)         | (./forge, ./forge-station, ...)
-  |                                    |
-  v                                    v
-+------------------------------------------------------------------+
-|                     forge CLI (cmd/forge/build.go)                |
-|                                                                   |
-|  resolveContextDir(context) -> (absDir, cleanup, err)            |
-|                                                                   |
-|  1. Empty or "." -> CWD                                          |
-|  2. Absolute path -> use as-is                                   |
-|  3. Relative path -> filepath.Abs                                |
-|  4. Git URL -> parse module path -> check go.work -> local dir   |
-|                                     or clone to temp dir         |
-|                                                                   |
-|  Then: resolve src relative to context dir                       |
-|  Then: pass absolute paths to engine via MCP                     |
-+------------------------------------------------------------------+
-        |
-        | params["context"] = "/abs/path/to/resolved/dir"
-        | params["src"]     = "/abs/path/to/resolved/dir/file"
-        v
-   MCP Engine (receives absolute paths, no URL parsing)
-```
-
-**Git URL formats supported:**
-
-| Format | Example | Module Path |
-|--------|---------|-------------|
-| SSH | `git@github.com:user/repo.git` | `github.com/user/repo` |
-| HTTPS | `https://github.com/user/repo` | `github.com/user/repo` |
-| SSH protocol | `ssh://git@github.com/user/repo.git` | `github.com/user/repo` |
-
-**Workspace-first resolution:** When context is a git URL, Forge parses the module path, then checks `go.work` use directives. If a workspace member's `go.mod` module path matches, Forge resolves to the local directory. This avoids cloning repos that already exist locally in the workspace. If no match, Forge clones to a temp directory and cleans up after the build.
-
-**forge.yaml example:**
-
-```yaml
-build:
-  - name: forge-ws-controller-image
-    src: ./containers/forge-ws-controller/Containerfile
-    context: git@github.com:alexandremahdhaoui/forge-station.git
-    engine: forge://container-build
-```
+The `--cwd` flag of the CLI and the `cwd` field of an MCP request set the working directory once, before forge looks for `forge.yaml`. Every relative path of a build entry starts there. Each engine receives the same directory as an absolute path in the parameter `context`.
 
 ### Workspace Resolution
 
@@ -201,9 +147,8 @@ marked by `FORGE_RUN_MATERIALIZED=1`.
 run:
   - name: my-tool
     src: ./cmd/my-tool
-    engine: forge://generic-runner   # omitted: the built artifact execs
     factory: git@github.com:x/some-factory.git
-    spec: { command: sh, args: [run.sh] }
+    spec: { command: sh, args: [run.sh] }   # omitted: the built artifact execs
 ```
 
 `name` and `src` and `factory` are required. The factory is the trust
@@ -235,8 +180,8 @@ resolve-factory, trust gate, resolve-version (the register's internal
 track), pin (the provenance revision record beats tags), checkout, sync
 `--only`, inputs, build, exec. A warm cache enters at inputs. A dev `@rev`
 skips resolve-version and is marked UNPROVEN on stderr. Exit codes and
-stdio pass through untouched; the built-in `forge://generic-runner` runs
-in process because `go run` swallows exit codes.
+stdio pass through untouched, because forge starts `spec.command` itself.
+The command reads the path of the artifact from `FORGE_ARTIFACT`.
 
 ### Testenv Chain Composition
 
@@ -280,8 +225,8 @@ shouldRebuild(artifact, platform)?
   +-- None of the above?                         --> SKIP
 
 After build:
-  the engine's dependency detector records every file it read
-  (go-dependency-detector: go.mod, go.sum and every file of every
+  the engine records every file it read
+  (go-build: go.mod, go.sum and every file of every
   local package the entry reaches; a generator: what it read and what
   it wrote) as {path, sha256}; the engine records the output's sha256
   when it has one. Stored in artifact-store.yaml.
@@ -292,14 +237,6 @@ nothing; a one-byte edit changes everything; a hand-edited generated file
 is stale by the same rule as an edited source; a fresh clone that dates
 every file today is exactly as fresh as its content says. There is no
 force flag: deleting an output is how a rebuild is asked for by hand.
-
-### Parallel Execution
-
-- **parallel-builder**: Wraps N build engines, runs concurrently, collects results.
-- **parallel-test-runner**: Wraps N test runners, runs concurrently, merges TestReports.
-  - `primaryCoverageRunner` selects which runner provides coverage data.
-  - `TestStats` are summed across all runners.
-  - Any failure produces overall failure.
 
 ## Technical Design
 
@@ -313,18 +250,16 @@ type BuildSpec struct {
     Name    string                 `json:"name"`
     Src     string                 `json:"src"`
     Dest    string                 `json:"dest,omitempty"`
-    Context string                 `json:"context,omitempty"`
     Engine  string                 `json:"engine"`
     Spec    map[string]interface{} `json:"spec,omitempty"`
 }
 
 // TestSpec defines a test stage configuration
 type TestSpec struct {
-    Name           string                 `json:"name"`
-    Testenv        string                 `json:"testenv,omitempty"`
-    Runner         string                 `json:"runner"`
-    Spec           map[string]interface{} `json:"spec,omitempty"`
-    EnvPropagation *EnvPropagation        `json:"envPropagation,omitempty"`
+    Name    string                 `json:"name"`
+    Testenv string                 `json:"testenv,omitempty"`
+    Runner  string                 `json:"runner"`
+    Spec    map[string]interface{} `json:"spec,omitempty"`
 }
 
 // TestReport represents a test execution report
@@ -393,11 +328,6 @@ Key types from `pkg/mcptypes/`:
 ```go
 // BuildInput and RunInput use CWD (process-level) set by forge before dispatch.
 // They do not carry a WorkDir field. Engines inherit the process CWD.
-//
-// DetectMockDependenciesInput uses RootDir for project root discovery.
-type DetectMockDependenciesInput struct {
-    RootDir string `json:"rootDir"` // Project root for .mockery.yaml discovery
-}
 ```
 
 ### MCP Protocol
@@ -451,24 +381,19 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | Test runners | `run` |
 | Testenv managers | `create`, `get`, `list`, `delete` |
 | Dependency detectors | `detectDependencies` |
-| Test report management | `get`, `list`, `delete` |
 
 ### Component Catalog
 
-30 CLI tools in `cmd/`, built with Go 1.25.0:
+The tools in `cmd/`, built with Go 1.25.0:
 
 | Name | Location | Category | MCP Tools |
 |------|----------|----------|-----------|
 | forge | `cmd/forge` | Orchestration | `build`, `test-all`, `test-create`, `test-run`, `test-get`, `test-list`, `test-delete`, `config-validate` |
 | forge-dev | `cmd/forge-dev` | Orchestration | `build` |
-| forge-e2e | `cmd/forge-e2e` | Orchestration | `run` |
 | go-build | `cmd/go-build` | Build Engine | `build` |
 | container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
-| parallel-builder | `cmd/parallel-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
-| go-gen-mocks-dep-detector | `cmd/go-gen-mocks-dep-detector` | Dependency Detection | `detectDependencies` |
-| go-gen-openapi-dep-detector | `cmd/go-gen-openapi-dep-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-kind | `cmd/testenv-kind` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-lcr | `cmd/testenv-lcr` | Test Environment | `create`, `get`, `list`, `delete` |
@@ -477,8 +402,6 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | go-test | `cmd/go-test` | Test Runner | `run` |
 | go-lint-tags | `cmd/go-lint-tags` | Test Runner | `run` |
 | generic-test-runner | `cmd/generic-test-runner` | Test Runner | `run` |
-| parallel-test-runner | `cmd/parallel-test-runner` | Test Runner | `run` |
-| test-report | `cmd/test-report` | Test Management | `get`, `list`, `delete` |
 | go-format | `cmd/go-format` | Code Quality | `build` |
 | go-lint | `cmd/go-lint` | Code Quality | `run` |
 | go-lint-licenses | `cmd/go-lint-licenses` | Code Quality | `run` |
@@ -569,11 +492,11 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | lint | go-lint | golangci-lint |
 | unit | go-test | Fast Go tests, no external dependencies |
 | integration | go-test + testenv | Kind cluster + TLS registry + Helm charts |
-| e2e | forge-e2e | Full system validation |
-| e2e-decl | go-test | Declarative YAML-based e2e tests for CLI and MCP tools |
-| e2e-stub | go-test + testenv-stub | Lightweight testenv create/list/get/delete workflow |
+| e2e | go-test | Declared cases for the command line and the MCP server, each in its own small project |
+| e2e-run | go-test | `forge run` with real git repositories, a real factory and a real register |
+| generated | generic-test-runner | A complete build changes no committed file |
 
-The e2e-decl stage runs declarative tests defined as YAML files in `test/e2e/testdata/`. The `test/e2e/testrunner` package provides CLI, MCP, and harness executors with an assertion engine and template system for cross-step data flow. Adding a test means adding a YAML file — no Go code changes required.
+The stage `e2e` reads its cases from the YAML files in `test/e2e/testdata/`. A new test is a new case in a YAML file and needs no Go code. Each case writes a small project into a temporary directory, runs forge there, and declares the expected answer. All cases run in parallel. A command must end with exit code 0 and an MCP tool must accept its call, unless the case declares another answer. An unknown key in a case is an error.
 
 ## FAQ
 
@@ -596,11 +519,6 @@ envFile: .envrc
 artifactStorePath: .forge/artifact-store.yaml
 
 engines:
-  - alias: setup-e2e-stub
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-stub"
-
   - alias: setup-integration
     type: testenv
     testenv:
@@ -637,21 +555,10 @@ test:
     runner: "forge://go-test"
     testenv: "alias://setup-integration"
   - name: e2e
-    runner: "forge://forge-e2e"
-  - name: e2e-decl
     runner: "forge://go-test"
     spec:
-      tags:
-        - e2e
       packages:
         - ./test/e2e/...
-      timeout: "20m"
-      args:
-        - "-run"
-        - "TestE2EDeclarative"
-  - name: e2e-stub
-    runner: "forge://go-test"
-    testenv: "alias://setup-e2e-stub"
 
 build:
   - name: forge
@@ -676,10 +583,5 @@ build:
     engine: forge://go-build
     spec:
       ldflags: "-X main.Version={{.GitVersion}}"
-  # Cross-repo container build with context
-  - name: forge-ws-controller-image
-    src: ./containers/forge-ws-controller/Containerfile
-    context: git@github.com:alexandremahdhaoui/forge-station.git
-    engine: forge://container-build
   # ... 23 more build targets
 ```

@@ -20,8 +20,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
 // ExtractTestID extracts testID from command output.
@@ -59,49 +57,6 @@ func VerifyClusterExists(testID string) error {
 
 	if !strings.Contains(string(output), expectedClusterName) {
 		return fmt.Errorf("cluster %s not found in kind clusters", expectedClusterName)
-	}
-
-	return nil
-}
-
-// VerifyArtifactStoreHasTestEnv checks if artifact store contains a test environment.
-func VerifyArtifactStoreHasTestEnv(testID string) error {
-	storePath, err := forge.GetArtifactStorePath(".forge/artifacts.json")
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
-	data, err := os.ReadFile(storePath)
-	if err != nil {
-		return fmt.Errorf("failed to read artifact store: %w", err)
-	}
-
-	content := string(data)
-	if !strings.Contains(content, testID) {
-		return fmt.Errorf("testID %s not found in artifact store", testID)
-	}
-
-	// Should contain test environment structure
-	if !strings.Contains(content, "testEnvironments") && !strings.Contains(content, "\"id\"") {
-		return fmt.Errorf("artifact store missing test environment structure")
-	}
-
-	return nil
-}
-
-// VerifyArtifactStoreMissingTestEnv checks that artifact store doesn't contain a test environment.
-func VerifyArtifactStoreMissingTestEnv(testID string) error {
-	storePath, err := forge.GetArtifactStorePath(".forge/artifacts.json")
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
-	data, err := os.ReadFile(storePath)
-	if err != nil {
-		return fmt.Errorf("failed to read artifact store: %w", err)
-	}
-
-	content := string(data)
-	if strings.Contains(content, testID) {
-		return fmt.Errorf("testID %s still found in artifact store after deletion", testID)
 	}
 
 	return nil
@@ -172,73 +127,6 @@ func cleanupTestEnvViaForge(testID, stage string) {
 	cmd := exec.Command("./build/bin/forge", "test", "delete-env", stage, testID)
 	cmd.Env = os.Environ()
 	_ = cmd.Run() // Ignore errors during cleanup
-}
-
-// ForceCleanupLeftovers cleans up leftover resources tracked in the local artifact store.
-// This ensures we only delete clusters that belong to THIS forge instance,
-// preventing accidental deletion of clusters from other forge instances running in parallel.
-func ForceCleanupLeftovers() error {
-	var errors []error
-
-	// Build a set of tracked cluster names from the local artifact store
-	trackedClusters := make(map[string]bool)
-	artifactStorePath, err := forge.GetArtifactStorePath(".forge/artifacts.json")
-	if err == nil {
-		store, err := forge.ReadArtifactStore(artifactStorePath)
-		if err == nil {
-			for _, env := range store.TestEnvironments {
-				if clusterName, ok := env.Metadata["testenv-kind.clusterName"]; ok && clusterName != "" {
-					trackedClusters[clusterName] = true
-				}
-			}
-		}
-	}
-
-	// Cleanup KIND clusters - ONLY those tracked in the local artifact store
-	kindBinary := os.Getenv("KIND_BINARY")
-	if kindBinary == "" {
-		kindBinary = "kind"
-	}
-
-	cmd := exec.Command(kindBinary, "get", "clusters")
-	output, err := cmd.CombinedOutput()
-	if err == nil {
-		clusters := strings.Split(strings.TrimSpace(string(output)), "\n")
-		for _, cluster := range clusters {
-			cluster = strings.TrimSpace(cluster)
-			// Only delete clusters that are tracked in our local artifact store
-			// This prevents deleting clusters from other forge instances
-			if cluster != "" && trackedClusters[cluster] {
-				fmt.Fprintf(os.Stderr, "Cleaning up leftover cluster: %s\n", cluster)
-				deleteCmd := exec.Command(kindBinary, "delete", "cluster", "--name", cluster)
-				if err := deleteCmd.Run(); err != nil {
-					errors = append(errors, fmt.Errorf("failed to delete cluster %s: %w", cluster, err))
-				}
-			}
-		}
-	}
-
-	// Cleanup tmp directories
-	rootDir, err := os.Getwd()
-	if err == nil {
-		tmpBase := filepath.Join(rootDir, "tmp")
-		entries, err := os.ReadDir(tmpBase)
-		if err == nil {
-			for _, entry := range entries {
-				if strings.HasPrefix(entry.Name(), "test-integration-") || strings.HasPrefix(entry.Name(), "tmp-") {
-					dirPath := filepath.Join(tmpBase, entry.Name())
-					if err := os.RemoveAll(dirPath); err != nil {
-						errors = append(errors, fmt.Errorf("failed to remove %s: %w", dirPath, err))
-					}
-				}
-			}
-		}
-	}
-
-	if len(errors) > 0 {
-		return fmt.Errorf("cleanup errors: %v", errors)
-	}
-	return nil
 }
 
 // FindForgeBinary locates the forge binary for testing.

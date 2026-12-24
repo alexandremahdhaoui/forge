@@ -68,19 +68,6 @@ func resolveEngineAlias(alias string, spec *forge.Spec) (string, error) {
 		return config.Builder[0].Engine, nil
 	}
 
-	// For test-runner type, check if there's exactly one test runner engine
-	if config.Type == forge.TestRunnerEngineConfigType {
-		if len(config.TestRunner) == 0 {
-			return "", fmt.Errorf("test-runner alias %s has no test runner engines configured", alias)
-		}
-		if len(config.TestRunner) > 1 {
-			// Multi-engine test-runner: signal to caller that orchestration is needed
-			// Return the alias URI so caller can detect and use orchestrator
-			return "alias://" + alias, nil
-		}
-		return config.TestRunner[0].Engine, nil
-	}
-
 	return "", fmt.Errorf("unknown engine type for alias %s", alias)
 }
 

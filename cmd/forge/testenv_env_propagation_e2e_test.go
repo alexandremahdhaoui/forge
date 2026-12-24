@@ -227,54 +227,6 @@ func TestScenario2_PriorityResolution(t *testing.T) {
 	// 4. TestEnvironment.Env["ENV_VAR"] should equal "value_B"
 }
 
-// TestScenario3_WhitelistFiltering verifies that whitelist filtering works at the test runner level.
-// Configure test runner with whitelist: ["KUBECONFIG"]
-// Verify only KUBECONFIG is passed to tests, other env vars are excluded.
-//
-// NOTE: This scenario requires a custom test configuration with envPropagation whitelist.
-// The whitelist filtering mechanism is tested via unit tests in pkg/testenvutil/env_merge_test.go
-// where we can precisely control the filtering behavior.
-//
-// This e2e test documents the expected behavior but skips actual execution
-// because it would require dynamic forge.yaml generation with custom test runner configuration.
-func TestScenario3_WhitelistFiltering(t *testing.T) {
-	if os.Getenv("SKIP_E2E_TESTS") != "" {
-		t.Skip("Skipping E2E test (SKIP_E2E_TESTS is set)")
-	}
-
-	t.Skip("Whitelist filtering mechanism is verified via unit tests in pkg/testenvutil/env_merge_test.go")
-
-	// Expected behavior (documented for reference):
-	// 1. TestEnvironment.Env contains: {KUBECONFIG: "/path", OTHER_VAR: "value"}
-	// 2. Test runner configured with envPropagation.whitelist: ["KUBECONFIG"]
-	// 3. Test process receives only: {KUBECONFIG: "/path"}
-	// 4. OTHER_VAR is filtered out and not available to tests
-}
-
-// TestScenario4_BlacklistFiltering verifies that blacklist filtering works at the test runner level.
-// Configure test runner with blacklist: ["SECRET_TOKEN"]
-// Verify SECRET_TOKEN is excluded from tests, other env vars pass through.
-//
-// NOTE: This scenario requires a custom test configuration with envPropagation blacklist.
-// The blacklist filtering mechanism is tested via unit tests in pkg/testenvutil/env_merge_test.go
-// where we can precisely control the filtering behavior.
-//
-// This e2e test documents the expected behavior but skips actual execution
-// because it would require dynamic forge.yaml generation with custom test runner configuration.
-func TestScenario4_BlacklistFiltering(t *testing.T) {
-	if os.Getenv("SKIP_E2E_TESTS") != "" {
-		t.Skip("Skipping E2E test (SKIP_E2E_TESTS is set)")
-	}
-
-	t.Skip("Blacklist filtering mechanism is verified via unit tests in pkg/testenvutil/env_merge_test.go")
-
-	// Expected behavior (documented for reference):
-	// 1. TestEnvironment.Env contains: {KUBECONFIG: "/path", SECRET_TOKEN: "sensitive"}
-	// 2. Test runner configured with envPropagation.blacklist: ["SECRET_TOKEN"]
-	// 3. Test process receives: {KUBECONFIG: "/path"}
-	// 4. SECRET_TOKEN is filtered out and not available to tests for security
-}
-
 // TestScenario5_TemplateExpansion verifies that template expansion works in testenv sub-engine specs.
 // Configure testenv-helm-install spec with {{.Env.KUBECONFIG}}
 // Verify template is expanded correctly and Helm uses the expanded value.

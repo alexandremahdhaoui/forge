@@ -112,18 +112,6 @@ func Bootstrap(cfg Config) {
 	os.Exit(0)
 }
 
-// BootstrapSimple is a convenience wrapper for commands that don't support MCP mode.
-func BootstrapSimple(name, version, commitSHA, buildTimestamp string, runCLI func() error) {
-	Bootstrap(Config{
-		Name:           name,
-		Version:        version,
-		CommitSHA:      commitSHA,
-		BuildTimestamp: buildTimestamp,
-		RunCLI:         runCLI,
-		RunMCP:         nil,
-	})
-}
-
 // handleDocsCommand processes the docs subcommand and returns the exit code.
 // It supports list, get <name>, and validate subcommands.
 func handleDocsCommand(cfg *enginedocs.Config, args []string) int {

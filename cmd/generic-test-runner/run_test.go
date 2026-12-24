@@ -20,20 +20,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/stretchr/testify/require"
 )
 
 func TestTheCommandSeesTheTestenvVariablesTheForgeMetadataAndTheSpecEnv(t *testing.T) {
 	input := mcptypes.RunInput{
-		Stage: "integration",
-		Name:  "integration",
-		TestenvEnv: map[string]string{
-			"KUBECONFIG":   "/tmp/kubeconfig",
-			"SECRET_TOKEN": "secret",
-		},
-		EnvPropagation:  &forge.EnvPropagation{Blacklist: []string{"SECRET_TOKEN"}},
+		Stage:           "integration",
+		Name:            "integration",
+		TestenvEnv:      map[string]string{"KUBECONFIG": "/tmp/kubeconfig"},
 		TestenvTmpDir:   "/tmp/testenv-123",
 		ArtifactFiles:   map[string]string{"kind.kubeconfig": "kubeconfig"},
 		TestenvMetadata: map[string]string{"cluster-name": "kind-test"},
@@ -43,7 +38,6 @@ func TestTheCommandSeesTheTestenvVariablesTheForgeMetadataAndTheSpecEnv(t *testi
 		Command: "sh",
 		Args: []string{"-c", `
 test "$KUBECONFIG" = /tmp/kubeconfig &&
-test -z "$SECRET_TOKEN" &&
 test "$FORGE_TESTENV_TMPDIR" = /tmp/testenv-123 &&
 test "$FORGE_ARTIFACT_KIND_KUBECONFIG" = /tmp/testenv-123/kubeconfig &&
 test "$FORGE_METADATA_CLUSTER_NAME" = kind-test &&
