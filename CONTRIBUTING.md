@@ -77,6 +77,8 @@ go run ./cmd/forge test run e2e-run          # Run the tests of forge run
 go run ./cmd/forge test run generated        # Verify that a build changes no committed file
 ```
 
+The stage `unit-nonroot` exists for machines where the tests run as root. Root can create a directory below `/`, so a test with a wrong absolute path passes for root and fails for every other user. The stage runs the unit tests as a user who cannot write to `/`.
+
 Integration tests create real Kind clusters with TLS registries and Helm charts. They take longer and require Docker. Unit and lint stages have no external dependencies.
 
 **Test environment management:**
