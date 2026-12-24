@@ -7,7 +7,7 @@
 ```bash
 git clone https://github.com/alexandremahdhaoui/forge.git
 cd forge
-go run ./cmd/forge build          # Build all 28 engines
+go run ./cmd/forge build          # Build all 30 engines
 go run ./cmd/forge test-all       # Build + run all 7 test stages
 ```
 
@@ -67,7 +67,7 @@ go run ./cmd/forge test-all --force          # Force rebuild all artifacts, then
 
 # Individual stages
 go run ./cmd/forge test lint-tags run        # Verify build tags on test files
-go run ./cmd/forge test lint-license run     # Verify Apache 2.0 license headers
+go run ./cmd/forge test lint-license run     # Verify LICENSE and the license headers
 go run ./cmd/forge test lint run             # Run golangci-lint (41 linters)
 go run ./cmd/forge test unit run             # Run unit tests
 go run ./cmd/forge test integration run      # Run integration tests (creates Kind cluster)
@@ -90,7 +90,7 @@ go run ./cmd/forge test integration delete <id>   # Teardown environment
 
 ```
 forge/
-├── cmd/                  # 28 CLI tools, each an MCP server
+├── cmd/                  # 30 CLI tools, each an MCP server
 │   ├── forge/            # Main orchestrator
 │   ├── forge-dev/        # Engine scaffolding generator
 │   ├── forge-e2e/        # End-to-end test runner
@@ -107,7 +107,7 @@ forge/
 
 ## What does each CLI tool do?
 
-All 28 tools are MCP servers speaking JSON-RPC 2.0 over stdio.
+All 30 tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 
 **Orchestration (4):**
 
@@ -151,13 +151,15 @@ All 28 tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 |---|---|
 | `test-report` | Aggregates and queries test reports. |
 
-**Code Quality (3):**
+**Code Quality (5):**
 
 | Tool | Purpose |
 |---|---|
 | `go-format` | Formats Go code with gofmt and goimports. |
 | `go-lint` | Runs golangci-lint. |
 | `go-lint-licenses` | Verifies Apache 2.0 license headers on all Go files. |
+| `license-header` | Adds the Apache 2.0 header to source files of every language and writes LICENSE. |
+| `license-lint` | Verifies LICENSE and the license header of source files of every language. |
 
 **Code Generation (4):**
 
@@ -248,7 +250,7 @@ See [Engine Development](./docs/dev/getting-started.md) and [forge-dev](./docs/d
 
 Valid tags: `unit`, `integration`, `functional`, `e2e`. The `lint-tags` stage enforces this.
 
-**License headers on all Go files.** Every `.go` file starts with:
+**License headers on all source files.** Every `.go` file starts with the header below. A YAML file and a shell script carry the same text behind `#`:
 
 ```go
 // Copyright 2024 Alexandre Mahdhaoui
@@ -257,7 +259,7 @@ Valid tags: `unit`, `integration`, `functional`, `e2e`. The `lint-tags` stage en
 // ...
 ```
 
-The `lint-license` stage enforces this. Test files place the build tag before the license header.
+`forge build license-headers` adds a missing header. The `lint-license` stage fails for a file without a header. Test files place the build tag before the license header.
 
 **Generated files.** Files produced by `forge-dev` (in `cmd/*/`) are regenerated on build. Do not edit generated code manually -- modify the OpenAPI spec and regenerate.
 

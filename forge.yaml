@@ -1,3 +1,17 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 name: forge
 
 # -- envFile is the path to a global environment file to source before any operations
@@ -123,6 +137,10 @@ engines:
     engine: ./cmd/go-license-header
   - alias: rust-license-header
     engine: ./cmd/rust-license-header
+  - alias: license-header
+    engine: ./cmd/license-header
+  - alias: license-lint
+    engine: ./cmd/license-lint
 
   - alias: setup-e2e-stub
     type: testenv
@@ -210,9 +228,8 @@ test:
     runner: "forge://go-lint-tags"
     # -- default value for setup is "forge://test-report"
 
-  # -- lint-license - verify all Go files have license headers
   - name: lint-license
-    runner: "forge://go-lint-licenses"
+    runner: "forge://license-lint"
 
   # -- lint - linting as a test stage (no environment needed)
   - name: lint
@@ -297,6 +314,12 @@ test:
       command: sh
       args: ["hack/generated-check.sh"]
 build:
+  - name: license-headers
+    src: .
+    engine: forge://license-header
+    spec:
+      holder: Alexandre Mahdhaoui
+
   # Format code before building
   - name: format-code
     src: .
@@ -365,6 +388,16 @@ build:
     platforms: [linux/amd64, linux/arm64]
   - name: go-format
     src: ./cmd/go-format
+    dest: ./build/bin
+    engine: forge://go-build
+    platforms: [linux/amd64, linux/arm64]
+  - name: license-header
+    src: ./cmd/license-header
+    dest: ./build/bin
+    engine: forge://go-build
+    platforms: [linux/amd64, linux/arm64]
+  - name: license-lint
+    src: ./cmd/license-lint
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
@@ -484,6 +517,12 @@ build:
     engine: forge://forge-dev
   - name: gen-go-format
     src: ./cmd/go-format
+    engine: forge://forge-dev
+  - name: gen-license-header
+    src: ./cmd/license-header
+    engine: forge://forge-dev
+  - name: gen-license-lint
+    src: ./cmd/license-lint
     engine: forge://forge-dev
   - name: gen-rust-license-header
     src: ./cmd/rust-license-header

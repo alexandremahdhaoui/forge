@@ -1,0 +1,436 @@
+//go:build unit
+
+// Copyright 2026 Alexandre Mahdhaoui
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package licenseheader
+
+import (
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const mitLicense = "MIT License\n\nCopyright (c) 2020 Someone\n\nPermission is hereby granted.\n"
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+
+	cmd := exec.Command("git", append([]string{
+		"-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+	}, args...)...)
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(output))
+}
+
+func newRepository(t *testing.T, files map[string]string) string {
+	t.Helper()
+
+	root := t.TempDir()
+	git(t, root, "init", "-q")
+	for path, content := range files {
+		writeFile(t, root, path, content)
+	}
+
+	return root
+}
+
+func readTree(t *testing.T, root string) map[string]string {
+	t.Helper()
+
+	tree := make(map[string]string)
+	require.NoError(t, filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		require.NoError(t, err)
+		if entry.IsDir() && entry.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if entry.Type().IsRegular() {
+			content, err := os.ReadFile(path)
+			require.NoError(t, err)
+			name, err := filepath.Rel(root, path)
+			require.NoError(t, err)
+			tree[name] = string(content)
+		}
+		return nil
+	}))
+
+	return tree
+}
+
+func add(t *testing.T, root string, exclude ...string) (AddResult, error) {
+	t.Helper()
+	return AddToRepository(t.Context(), root, testHolder, exclude, testYear)
+}
+
+func lint(t *testing.T, root string, exclude ...string) LintResult {
+	t.Helper()
+
+	result, err := LintRepository(t.Context(), root, exclude)
+	require.NoError(t, err)
+
+	return result
+}
+
+func apacheWith(notice string) string {
+	return strings.Replace(apacheLicense, "[yyyy] [name of copyright owner]", notice, 1)
+}
+
+func TestALintFailureIsRepairedByOneRunAndASecondRunChangesNothing(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"a.go":        "package a\n",
+		"b/run.sh":    "#!/bin/sh\r\nset -eu\r\n",
+		"licensed.rs": "// Copyright 2023 Someone\nfn main() {}\n",
+	})
+
+	assert.Equal(t, []string{
+		"LICENSE is missing. Run: forge build license-headers",
+		"a.go has no license header. Run: forge build license-headers",
+		"b/run.sh has no license header. Run: forge build license-headers",
+	}, lint(t, root).Problems)
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, AddResult{Licensed: 1, Added: []string{"a.go", "b/run.sh"}, License: "written", LeftOut: LeftOut{}}, result)
+
+	first := readTree(t, root)
+	assert.Equal(t, apacheWith("2026 Alexandre Mahdhaoui"), first["LICENSE"])
+	assert.Contains(t, first["LICENSE"], "   Copyright 2026 Alexandre Mahdhaoui\n")
+	assert.Equal(t, "// Copyright 2023 Someone\nfn main() {}\n", first["licensed.rs"])
+	assert.Equal(t, LintResult{Checked: 4, LeftOut: LeftOut{}}, lint(t, root))
+
+	result, err = AddToRepository(t.Context(), root, "Another Holder", nil, testYear+1)
+	require.NoError(t, err)
+	assert.Equal(t, AddResult{Licensed: 3, License: "kept", LeftOut: LeftOut{}}, result)
+	assert.Equal(t, first, readTree(t, root))
+}
+
+func TestTheFileModeStaysTheSame(t *testing.T) {
+	root := newRepository(t, map[string]string{"run.sh": "#!/bin/sh\n", "a.go": "package a\n"})
+	require.NoError(t, os.Chmod(filepath.Join(root, "run.sh"), 0o755))
+	require.NoError(t, os.Chmod(filepath.Join(root, "a.go"), 0o600))
+
+	_, err := add(t, root)
+	require.NoError(t, err)
+
+	for path, mode := range map[string]fs.FileMode{"run.sh": 0o755, "a.go": 0o600} {
+		info, err := os.Stat(filepath.Join(root, path))
+		require.NoError(t, err)
+		assert.Equal(t, mode, info.Mode().Perm(), path)
+	}
+}
+
+func TestThePlaceholderOfTheApacheTextGetsYearAndHolder(t *testing.T) {
+	for _, placeholder := range []string{"[yyyy] [name of copyright owner]", "{yyyy} {name of copyright owner}"} {
+		root := newRepository(t, map[string]string{"LICENSE": apacheWith(placeholder)})
+		assert.Equal(t,
+			[]string{"LICENSE still holds the placeholder of the copyright holder. Run: forge build license-headers"},
+			lint(t, root).Problems,
+		)
+
+		result, err := add(t, root)
+		require.NoError(t, err)
+		assert.Equal(t, "written", result.License)
+		assert.Equal(t, apacheWith("2026 Alexandre Mahdhaoui"), readTree(t, root)["LICENSE"])
+		assert.Empty(t, lint(t, root).Problems)
+	}
+}
+
+func TestACompleteApacheLicenseStaysUntouched(t *testing.T) {
+	text := apacheWith("2023 Someone")
+	root := newRepository(t, map[string]string{"LICENSE": text, "a.go": "package a\n"})
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, "kept", result.License)
+	assert.Equal(t, text, readTree(t, root)["LICENSE"])
+}
+
+func TestALicenseWithoutAHolderFailsTheLint(t *testing.T) {
+	withoutAppendix, _, _ := strings.Cut(apacheLicense, "APPENDIX")
+
+	tests := map[string]string{
+		withoutAppendix: "LICENSE names no copyright holder. Delete the file, then run: forge build license-headers",
+		"MIT License\n\nCopyright (c) [year] [fullname]\n": "LICENSE names no copyright holder. Write the line by hand: Copyright YEAR HOLDER",
+		"": "LICENSE names no copyright holder. Write the line by hand: Copyright YEAR HOLDER",
+	}
+
+	for text, problem := range tests {
+		root := newRepository(t, map[string]string{"LICENSE": text})
+		assert.Equal(t, []string{problem}, lint(t, root).Problems)
+	}
+}
+
+func TestALicenseWithAHolderPassesTheLint(t *testing.T) {
+	for _, notice := range []string{
+		"Copyright (c) 2020 Someone",
+		"Copyright © 2026 Alexandre Mahdhaoui. All rights reserved.",
+		"Copyright 2019-2024 The Authors",
+		"Copyright The Kubernetes Authors.",
+	} {
+		root := newRepository(t, map[string]string{"LICENSE": "Some License\n\n" + notice + "\n"})
+		assert.Empty(t, lint(t, root).Problems, notice)
+	}
+}
+
+func TestARepositoryWithAnotherLicenseGetsNoApacheHeader(t *testing.T) {
+	root := newRepository(t, map[string]string{"LICENSE": mitLicense, "a.go": "package a\n"})
+	before := readTree(t, root)
+
+	_, err := add(t, root)
+	require.ErrorContains(t, err, "LICENSE is not the Apache License 2.0")
+	assert.Equal(t, before, readTree(t, root))
+	assert.Equal(t, []string{
+		"a.go has no license header. Write the header of your LICENSE by hand, because forge build license-headers writes Apache headers only",
+	}, lint(t, root).Problems)
+}
+
+func TestALicenseUnderAnotherNameIsRefusedByName(t *testing.T) {
+	root := newRepository(t, map[string]string{"LICENSE.md": mitLicense, "a.go": "package a\n"})
+	before := readTree(t, root)
+
+	_, err := add(t, root)
+	require.ErrorContains(t, err, "git mv LICENSE.md LICENSE")
+	assert.Equal(t, before, readTree(t, root))
+	assert.Contains(t, lint(t, root).Problems[0], "git mv LICENSE.md LICENSE")
+}
+
+func TestAnAddendumBesideTheLicenseIsNotAnotherLicense(t *testing.T) {
+	root := newRepository(t, map[string]string{"LICENSE-ADDENDUM.md": "# Addendum\n"})
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, "written", result.License)
+}
+
+func TestALicenseThatGitIgnoresIsRefusedByName(t *testing.T) {
+	root := newRepository(t, map[string]string{"LICENSE": mitLicense, ".gitignore": "LICENSE\n"})
+
+	_, err := add(t, root)
+	require.ErrorContains(t, err, "git ignores LICENSE")
+	_, err = LintRepository(t.Context(), root, nil)
+	require.ErrorContains(t, err, "git ignores LICENSE")
+}
+
+func TestALicenseThatIsALinkIsRefusedByName(t *testing.T) {
+	root := newRepository(t, nil)
+	require.NoError(t, os.Symlink("/nowhere", filepath.Join(root, "LICENSE")))
+
+	_, err := add(t, root)
+	require.ErrorContains(t, err, "LICENSE is not a regular file")
+}
+
+func TestAHolderThatCannotStandInACommentIsRefused(t *testing.T) {
+	root := newRepository(t, map[string]string{"a.go": "package a\n"})
+
+	for _, holder := range []string{"", "  ", "a\nb", "a */ b", "a -- b", "a }} b"} {
+		_, err := AddToRepository(t.Context(), root, holder, nil, testYear)
+		require.ErrorContains(t, err, "cannot stand in a comment", holder)
+	}
+}
+
+func TestADirectoryOutsideAGitRepositoryIsRefused(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(root))
+
+	_, err := add(t, root)
+	require.ErrorContains(t, err, "not a git repository")
+	_, err = LintRepository(t.Context(), root, nil)
+	require.ErrorContains(t, err, "not a git repository")
+}
+
+func TestADirectoryBelowTheRootOfTheRepositoryIsRefused(t *testing.T) {
+	root := newRepository(t, map[string]string{"sub/a.go": "package a\n"})
+
+	_, err := add(t, filepath.Join(root, "sub"))
+	require.ErrorContains(t, err, "name the root of the repository")
+}
+
+func TestAFileInUTF16IsRefusedBeforeAnythingIsWritten(t *testing.T) {
+	root := newRepository(t, map[string]string{"a.go": "package a\n", "b.sql": "\xff\xfeS\x00"})
+	before := readTree(t, root)
+
+	_, err := add(t, root)
+	require.ErrorContains(t, err, "b.sql is UTF-16 text")
+	assert.Equal(t, before, readTree(t, root))
+	assert.Contains(t, lint(t, root).Problems[2], "b.sql is UTF-16 text")
+}
+
+func TestOnlyFilesThatGitTracksOrWouldTrackCount(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		".gitignore": "out/\n", "out/a.go": "package a\n", "deleted.go": "package a\n",
+		"tracked.go": "package a\n", "untracked.go": "package a\n",
+	})
+	git(t, root, "add", "tracked.go", "deleted.go")
+	require.NoError(t, os.Remove(filepath.Join(root, "deleted.go")))
+	require.NoError(t, os.Symlink("out/a.go", filepath.Join(root, "link.go")))
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tracked.go", "untracked.go"}, result.Added)
+	assert.Equal(t, "package a\n", readTree(t, root)["out/a.go"])
+}
+
+func TestAnEmptyFileAndABinaryFileAreLeftOut(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"empty/__init__.py": "", "blank.py": " \n\n", "mark.py": byteOrderMark, "video.ts": "G\x00\x01",
+	})
+	before := readTree(t, root)
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, LeftOut{asEmptyOrBinary: 4}, result.LeftOut)
+
+	delete(before, "LICENSE")
+	after := readTree(t, root)
+	delete(after, "LICENSE")
+	assert.Equal(t, before, after)
+}
+
+func TestFilesWithoutACommentSyntaxStayAsTheyAre(t *testing.T) {
+	files := map[string]string{
+		"SKILL.md": "---\nname: x\n---\n# X\n", "a.json": "{}\n", "a.ndjson": "{}\n", "a.tsv": "a\tb\n",
+		"a.csv": "a,b\n", "a.ipynb": "{}\n", "main.go.tmpl": "package {{ .Name }}\n", "pnpm-lock.yaml": "a: 1\n",
+	}
+	root := newRepository(t, files)
+
+	_, err := add(t, root)
+	require.NoError(t, err)
+
+	after := readTree(t, root)
+	delete(after, "LICENSE")
+	assert.Equal(t, files, after)
+}
+
+func TestTheDefaultSkipsAreCountedByName(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"vendor/x/a.go": "package x\n", "web/node_modules/a.js": "x\n", "target/a.rs": "x\n",
+		"testdata/a.yaml": "a: 1\n", "cmd/testdata/b.yaml": "a: 1\n", "testdata/a.json": "{}\n",
+		"gen/templates/main.rs": "fn main() {}\n", "zz_generated.go": "package a\n",
+	})
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+
+	linted := lint(t, root)
+	assert.Equal(t, 1, linted.Checked)
+	assert.Equal(t, result.LeftOut, linted.LeftOut)
+	assert.Equal(t,
+		"left out: generated files 1, node_modules 1, target 1, templates 1, testdata 2, vendor 1",
+		linted.LeftOut.String(),
+	)
+	assert.Equal(t, "left out: nothing", LeftOut{}.String())
+}
+
+func TestTheHeaderOfAChartTemplateNeverReachesTheRenderedOutput(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"chart/Chart.yaml": "name: x\n", "chart/templates/sub/a.yaml": "kind: ConfigMap\n",
+	})
+
+	_, err := add(t, root)
+	require.NoError(t, err)
+
+	tree := readTree(t, root)
+	assert.Equal(t, templateNotice+"\nkind: ConfigMap\n", tree["chart/templates/sub/a.yaml"])
+	assert.Equal(t, hashNotice+"\nname: x\n", tree["chart/Chart.yaml"])
+	assert.Empty(t, lint(t, root).Problems)
+}
+
+func TestTheExcludeListMeansTheSameInBothEngines(t *testing.T) {
+	files := map[string]string{
+		"proto/google/api/http.proto": "x\n", "proto/openfga/a.proto": "x\n", "proto/mine.proto": "x\n",
+		"src/menu/input.rs": "x\n", "src/menu/mine.rs": "x\n",
+		"tests/upstream_a.rs": "x\n", "tests/deep/upstream_b.rs": "x\n", "tests/mine.rs": "x\n",
+	}
+
+	tests := []struct {
+		name    string
+		exclude []string
+		leaves  []string
+	}{
+		{"a file", []string{"src/menu/input.rs"}, []string{"src/menu/input.rs"}},
+		{"a directory", []string{"proto/google"}, []string{"proto/google/api/http.proto"}},
+		{"a directory with a slash", []string{"./proto/google/"}, []string{"proto/google/api/http.proto"}},
+		{"everything below a directory", []string{"proto/google/**"}, []string{"proto/google/api/http.proto"}},
+		{"a wildcard in one directory", []string{"tests/upstream_*.rs"}, []string{"tests/upstream_a.rs"}},
+		{"a wildcard in every directory", []string{"tests/**/upstream_?.rs"}, []string{"tests/deep/upstream_b.rs", "tests/upstream_a.rs"}},
+		{"several entries", []string{"src/menu/input.rs", "proto/*/**"}, []string{
+			"proto/google/api/http.proto", "proto/openfga/a.proto", "src/menu/input.rs",
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := newRepository(t, files)
+
+			result, err := add(t, root, tt.exclude...)
+			require.NoError(t, err)
+			assert.Equal(t, LeftOut{byExcludeList: len(tt.leaves)}, result.LeftOut)
+
+			var untouched []string
+			for path, content := range readTree(t, root) {
+				if content == "x\n" {
+					untouched = append(untouched, path)
+				}
+			}
+			assert.ElementsMatch(t, tt.leaves, untouched)
+
+			linted := lint(t, root, tt.exclude...)
+			assert.Empty(t, linted.Problems)
+			assert.Equal(t, result.LeftOut, linted.LeftOut)
+			assert.Len(t, lint(t, root).Problems, len(tt.leaves))
+		})
+	}
+}
+
+func TestAnExcludeEntryThatMatchesNoFileIsRefusedByName(t *testing.T) {
+	root := newRepository(t, map[string]string{"a.go": "package a\n"})
+	before := readTree(t, root)
+
+	for _, entry := range []string{"gone/**", "a", "", "/a.go", "../a.go"} {
+		_, err := add(t, root, "a.go", entry)
+		require.ErrorContains(t, err, "matches no file of the repository", entry)
+		_, err = LintRepository(t.Context(), root, []string{entry})
+		require.ErrorContains(t, err, "matches no file of the repository", entry)
+	}
+	assert.Equal(t, before, readTree(t, root))
+}
+
+func TestANestedGitRepositoryIsNeverEntered(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"reference/foreign/a.go": "package a\n", "empty/b.go": "package b\n", "both/deep/c.go": "package c\n",
+	})
+	git(t, filepath.Join(root, "reference/foreign"), "init", "-q")
+	git(t, filepath.Join(root, "reference/foreign"), "add", ".")
+	git(t, filepath.Join(root, "reference/foreign"), "commit", "-qm", "x")
+	git(t, filepath.Join(root, "empty"), "init", "-q")
+	git(t, root, "add", "both")
+	git(t, filepath.Join(root, "both"), "init", "-q")
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+	assert.Equal(t, LeftOut{asNestedGitRepos: 3}, result.LeftOut)
+
+	after := readTree(t, root)
+	assert.Equal(t, "package a\n", after["reference/foreign/a.go"])
+	assert.Equal(t, "package b\n", after["empty/b.go"])
+	assert.Equal(t, "package c\n", after["both/deep/c.go"])
+}

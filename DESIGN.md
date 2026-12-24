@@ -451,7 +451,7 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 
 ### Component Catalog
 
-28 CLI tools in `cmd/`, built with Go 1.25.0:
+30 CLI tools in `cmd/`, built with Go 1.25.0:
 
 | Name | Location | Category | MCP Tools |
 |------|----------|----------|-----------|
@@ -478,6 +478,8 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | go-format | `cmd/go-format` | Code Quality | `build` |
 | go-lint | `cmd/go-lint` | Code Quality | `run` |
 | go-lint-licenses | `cmd/go-lint-licenses` | Code Quality | `run` |
+| license-header | `cmd/license-header` | Code Quality | `build` |
+| license-lint | `cmd/license-lint` | Code Quality | `run` |
 | go-gen-mocks | `cmd/go-gen-mocks` | Code Generation | `build` |
 | go-gen-openapi | `cmd/go-gen-openapi` | Code Generation | `build` |
 | go-gen-protobuf | `cmd/go-gen-protobuf` | Code Generation | `build` |
@@ -559,7 +561,7 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | Stage | Tool | Purpose |
 |-------|------|---------|
 | lint-tags | go-lint-tags | Verify all test files have build tags |
-| lint-license | go-lint-licenses | Verify license headers |
+| lint-license | license-lint | Verify the LICENSE file and the license header of every source file |
 | lint | go-lint | golangci-lint |
 | unit | go-test | Fast Go tests, no external dependencies |
 | integration | go-test + testenv | Kind cluster + TLS registry + Helm charts |
@@ -622,7 +624,7 @@ test:
   - name: lint-tags
     runner: "forge://go-lint-tags"
   - name: lint-license
-    runner: "forge://go-lint-licenses"
+    runner: "forge://license-lint"
   - name: lint
     runner: "forge://go-lint"
   - name: unit

@@ -79,8 +79,8 @@ func TestEnginesList(t *testing.T) {
 	repoRoot := getRepoRoot(t)
 	engines := enginetest.AllEngines(repoRoot)
 
-	if len(engines) != 25 {
-		t.Errorf("Expected 25 engines, got %d", len(engines))
+	if len(engines) != 27 {
+		t.Errorf("Expected 27 engines, got %d", len(engines))
 	}
 
 	expectedEngines := map[string]bool{
@@ -109,6 +109,8 @@ func TestEnginesList(t *testing.T) {
 		"go-gen-protobuf":        true,
 		"go-license-header":      true,
 		"rust-license-header":    true,
+		"license-header":         true,
+		"license-lint":           true,
 	}
 
 	for _, engine := range engines {
@@ -156,6 +158,8 @@ func TestMCPEnginesConfiguration(t *testing.T) {
 		"go-gen-protobuf":        true,
 		"go-license-header":      true,
 		"rust-license-header":    true,
+		"license-header":         true,
+		"license-lint":           true,
 	}
 
 	for _, engine := range engines {
@@ -212,7 +216,7 @@ func TestEveryBuildEngineHoldsThePlatformContract(t *testing.T) {
 	buildEngines := map[string]bool{
 		"container-build": true, "forge-dev": true, "go-format": true, "go-gen-bpf": true,
 		"go-gen-mocks": true, "go-gen-openapi": true, "go-gen-protobuf": true,
-		"go-license-header": true, "rust-license-header": true,
+		"go-license-header": true, "rust-license-header": true, "license-header": true,
 	}
 	for name := range declaresAny {
 		buildEngines[name] = true
@@ -260,7 +264,7 @@ func TestEveryBuildEngineNeverWritesALockfile(t *testing.T) {
 		"go-build": true, "generic-builder": true, "container-build-simple": true, "parallel-builder": true,
 		"container-build": true, "forge-dev": true, "go-format": true, "go-gen-bpf": true,
 		"go-gen-mocks": true, "go-gen-openapi": true, "go-gen-protobuf": true,
-		"go-license-header": true, "rust-license-header": true,
+		"go-license-header": true, "rust-license-header": true, "license-header": true,
 	}
 
 	for _, engine := range enginetest.AllEngines(repoRoot) {

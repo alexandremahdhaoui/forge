@@ -225,6 +225,8 @@ func AllEngines(repoRoot string) []Engine {
 		{Name: "go-gen-protobuf", BinaryPath: filepath.Join(buildBin, "go-gen-protobuf"), SupportsMCP: true},
 		{Name: "go-license-header", BinaryPath: filepath.Join(buildBin, "go-license-header"), SupportsMCP: true},
 		{Name: "rust-license-header", BinaryPath: filepath.Join(buildBin, "rust-license-header"), SupportsMCP: true},
+		{Name: "license-header", BinaryPath: filepath.Join(buildBin, "license-header"), SupportsMCP: true},
+		{Name: "license-lint", BinaryPath: filepath.Join(buildBin, "license-lint"), SupportsMCP: true},
 	}
 }
 

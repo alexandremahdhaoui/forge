@@ -148,7 +148,7 @@ See [forge-cli.md](./docs/user/forge-cli.md) for the full command reference.
 
 ## What tools are included?
 
-Forge ships 28 CLI tools, all implemented as MCP servers.
+Forge ships 30 CLI tools, all implemented as MCP servers.
 
 | Category | Count | Tools | Description |
 |---|---|---|---|
@@ -158,7 +158,7 @@ Forge ships 28 CLI tools, all implemented as MCP servers.
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
 | Test Runners | 4 | go-test, go-lint-tags, generic-test-runner, parallel-test-runner | Go tests, build tag verification, arbitrary commands, parallel runs |
 | Test Management | 1 | test-report | Aggregate and query test reports |
-| Code Quality | 3 | go-format, go-lint, go-lint-licenses | Format code, lint, verify license headers |
+| Code Quality | 5 | go-format, go-lint, go-lint-licenses, license-header, license-lint | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |
 
 ## How do I extend Forge?
@@ -181,7 +181,7 @@ No. `generic-builder` wraps any shell command as a build step. `generic-test-run
 `go-dependency-detector` scans Go AST to record file paths, modification timestamps, and `go.mod` package versions. On subsequent builds, Forge compares current state against stored dependencies and skips unchanged artifacts. See [lazy-rebuild.md](./docs/user/lazy-rebuild.md).
 
 **Can AI agents use Forge directly?**
-Yes. Run `forge --mcp` to start Forge as an MCP server. All 28 engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.
+Yes. Run `forge --mcp` to start Forge as an MCP server. All 30 engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.
 
 **How do test environments work?**
 Testenv sub-engines compose into sequential chains. Each sub-engine (Kind cluster, TLS registry, Helm charts) propagates environment variables to the next via `envPropagation` config. Template expansion (`{{.Env.KUBECONFIG}}`) enables dynamic configuration. See [testing.md](./docs/user/testing.md).
