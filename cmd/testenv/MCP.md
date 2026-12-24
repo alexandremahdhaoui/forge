@@ -138,4 +138,4 @@ Stored in artifact store:
 
 - [testenv-kind MCP Server](../testenv-kind/MCP.md)
 - [testenv-lcr MCP Server](../testenv-lcr/MCP.md)
-- [Test Environment Documentation](../../docs/testenv-quick-start.md)
+- [Test Environment Documentation](../../docs/user/testing.md#how-do-i-create-test-environments)

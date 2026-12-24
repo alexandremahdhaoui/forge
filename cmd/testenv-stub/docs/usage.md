@@ -46,6 +46,5 @@ test:
 ## What's next?
 
 - [schema.md](schema.md) - Configuration reference
-- [MCP.md](../MCP.md) - MCP tool documentation
 - [testenv-kind](../../testenv-kind/docs/usage.md) - Real Kubernetes clusters
 - [testenv](../../testenv/docs/usage.md) - Testenv orchestrator

@@ -152,11 +152,11 @@ Every tool of Forge is an MCP server.
 | Category | Count | Tools | Description |
 |---|---|---|---|
 | Orchestration | 2 | forge, forge-dev | CLI orchestrator, engine scaffolding |
-| Build Engines | 3 | go-build, container-build, generic-builder | Go binaries, container images, arbitrary commands |
+| Build Engines | 4 | go-build, container-build, container-build-simple, generic-builder | Go binaries, container images, arbitrary commands |
 | Dependency Detection | 1 | go-dependency-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
 | Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
-| Code Quality | 5 | go-format, go-lint, go-lint-licenses, license-header, license-lint | Format code, lint, add and verify license headers and the LICENSE file |
+| Code Quality | 6 | go-format, go-lint, go-lint-licenses, license-header, license-lint, rust-license-header | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |
 
 ## How do I extend Forge?

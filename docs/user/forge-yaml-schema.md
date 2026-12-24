@@ -113,7 +113,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true  # Enable for this test environment
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
           imagePullSecretNamespaces:
             - default
             - my-app-namespace
@@ -187,7 +188,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 ```
 
 **TestenvEngineSpec Fields:**
@@ -968,7 +970,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 
 # Build configuration
 build:

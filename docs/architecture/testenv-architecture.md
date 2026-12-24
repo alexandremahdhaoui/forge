@@ -235,8 +235,9 @@ engines:
         # spec: optional subengine-specific config
       - engine: "forge://testenv-lcr"
         spec:
-          autoPushImages: true
           enabled: true
+          images:
+            - name: local://my-app:latest
 
 # Reference alias in test stages
 test:
@@ -260,6 +261,8 @@ type TestEnvironment struct {
     Files            map[string]string // Namespaced file paths
     ManagedResources []string          // Resources to cleanup
     Metadata         map[string]string // Namespaced metadata
+    Env              map[string]string // Variables that the subengines returned
+    Subengines       []SubengineRecord // Inputs of each create, for the delete
 }
 ```
 
@@ -471,4 +474,4 @@ forge reads artifact store directly (no MCP overhead) for queries.
 
 - [MCP Protocol](https://modelcontextprotocol.io/)
 - [Kind Documentation](https://kind.sigs.k8s.io/)
-- [Forge Architecture Overview](./overview.md)
+- [Forge Design Document](../../DESIGN.md)

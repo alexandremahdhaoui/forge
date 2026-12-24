@@ -133,4 +133,4 @@ Native Podman builds using `podman build`. Rootless and requires Podman.
 ## See Also
 
 - [go-build MCP Server](../go-build/MCP.md)
-- [Forge Build Documentation](../../docs/forge-usage.md#building-artifacts)
+- [Forge Build Documentation](../../docs/user/forge-cli.md#building-artifacts)

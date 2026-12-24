@@ -631,5 +631,4 @@ artifact, err := engineframework.CreateVersionedArtifact(name, "binary", path)
 
 - [GoDoc](https://pkg.go.dev/github.com/alexandremahdhaoui/forge/pkg/engineframework)
 - [Source Code](https://github.com/alexandremahdhaoui/forge/tree/main/pkg/engineframework)
-- [Migration Plan](.ai/plan/common-framework/tasks.md)
 - [Builder Examples](examples_test.go)

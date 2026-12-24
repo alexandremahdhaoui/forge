@@ -90,4 +90,4 @@ forge build
 
 - [go-lint MCP Server](../go-lint/MCP.md)
 - [go-build MCP Server](../go-build/MCP.md)
-- [Forge Build Documentation](../../docs/forge-usage.md#building-artifacts)
+- [Forge Build Documentation](../../docs/user/forge-cli.md#building-artifacts)

@@ -90,7 +90,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 
 test:
   - name: integration
@@ -164,6 +165,6 @@ forge test delete-env <stage> <ID># Delete environment
 ## Related Documentation
 
 - [Forge CLI Reference](./forge-cli.md) - Complete CLI documentation
-- [Built-in Tools](./built-in-tools.md) - Test runner and testenv engine details
+- [Built-in Tools](../../README.md#what-tools-are-included) - Test runners and testenv engines
 - [forge.yaml Schema](./forge-yaml-schema.md) - Test configuration options
 - [Test Environment Architecture](../architecture/testenv-architecture.md) - Deep dive into testenv design

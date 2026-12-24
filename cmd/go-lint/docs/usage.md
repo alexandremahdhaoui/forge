@@ -102,4 +102,4 @@ A failed report names the file, the line and the linter of each mistake.
 ## What's next?
 
 - [schema.md](schema.md) - Configuration reference
-- [MCP.md](../../MCP.md) - MCP tool documentation
+- [MCP.md](../MCP.md) - MCP tool documentation

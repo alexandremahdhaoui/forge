@@ -146,4 +146,4 @@ TestReport is automatically stored in artifact store at:
 
 - [go-lint-tags MCP Server](../go-lint-tags/MCP.md)
 - [generic-test-runner MCP Server](../generic-test-runner/MCP.md)
-- [Test Documentation](../../docs/forge-test-usage.md)
+- [Test Documentation](../../docs/user/testing.md)

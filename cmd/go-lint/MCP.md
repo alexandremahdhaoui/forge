@@ -109,4 +109,4 @@ Uses `.golangci.yml` in project root if present. Falls back to golangci-lint def
 
 - [go-test MCP Server](../go-test/MCP.md)
 - [go-format MCP Server](../go-format/MCP.md)
-- [Forge Test Documentation](../../docs/forge-test-usage.md)
+- [Forge Test Documentation](../../docs/user/testing.md)

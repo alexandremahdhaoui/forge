@@ -1148,7 +1148,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true  # Automatically push images after build
+          images:
+            - name: local://my-app:latest  # An image that forge build produced
 ```
 
 **Workflow:**
