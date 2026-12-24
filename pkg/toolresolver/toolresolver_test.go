@@ -23,6 +23,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 )
 
 func noPath(string) (string, error) { return "", errors.New("not found") }
@@ -240,9 +243,19 @@ func TestDepVersionAnswersEmptyForUnknownModules(t *testing.T) {
 	}
 }
 
-// EnsureWorkspaceBin puts the enclosing workspace's pinned tooling on
-// PATH for the whole process tree, so nothing depends on .envrc having
-// been sourced.
+func allowedDirectory(t *testing.T, root, dir string) allowlist.AllowedDirectory {
+	t.Helper()
+
+	allowlisttest.Allow(t, root)
+
+	allowed, err := allowlist.Directory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return allowed
+}
+
 func TestEnsureWorkspaceBinPrependsThePinnedView(t *testing.T) {
 	root := t.TempDir()
 	bin := filepath.Join(root, ".forge", "bin")
@@ -262,7 +275,9 @@ func TestEnsureWorkspaceBinPrependsThePinnedView(t *testing.T) {
 
 	t.Setenv("PATH", "/usr/bin")
 
-	if got := EnsureWorkspaceBin(nested); got != bin {
+	allowed := allowedDirectory(t, root, nested)
+
+	if got := EnsureWorkspaceBin(allowed); got != bin {
 		t.Fatalf("expected %s, got %q", bin, got)
 	}
 
@@ -273,7 +288,7 @@ func TestEnsureWorkspaceBinPrependsThePinnedView(t *testing.T) {
 	// Idempotent: a second call changes nothing.
 	before := os.Getenv("PATH")
 
-	if got := EnsureWorkspaceBin(nested); got != "" {
+	if got := EnsureWorkspaceBin(allowed); got != "" {
 		t.Fatalf("a dir already on PATH must answer empty, got %q", got)
 	}
 
@@ -285,7 +300,9 @@ func TestEnsureWorkspaceBinPrependsThePinnedView(t *testing.T) {
 func TestEnsureWorkspaceBinOutsideAWorkspaceChangesNothing(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin")
 
-	if got := EnsureWorkspaceBin(t.TempDir()); got != "" {
+	lone := t.TempDir()
+
+	if got := EnsureWorkspaceBin(allowedDirectory(t, lone, lone)); got != "" {
 		t.Fatalf("no workspace means no change, got %q", got)
 	}
 
@@ -304,7 +321,7 @@ func TestEnsureWorkspaceBinNeedsTheBinDir(t *testing.T) {
 
 	t.Setenv("PATH", "/usr/bin")
 
-	if got := EnsureWorkspaceBin(root); got != "" {
+	if got := EnsureWorkspaceBin(allowedDirectory(t, root, root)); got != "" {
 		t.Fatalf("no .forge/bin means no change, got %q", got)
 	}
 }

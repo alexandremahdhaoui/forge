@@ -127,7 +127,7 @@ func TestAToolCallNeverChangesTheDirectoryOfARunningToolCall(t *testing.T) {
 	var calls sync.WaitGroup
 	for range 40 {
 		calls.Go(func() {
-			leave, err := enterProject("")
+			leave, err := enterProject(t.Context(), "")
 			if !assert.NoError(t, err) {
 				return
 			}
@@ -139,7 +139,7 @@ func TestAToolCallNeverChangesTheDirectoryOfARunningToolCall(t *testing.T) {
 			assert.Equal(t, "from-envrc", os.Getenv("PLANTED_VARIABLE"))
 		})
 		calls.Go(func() {
-			leave, err := setupCWD(foreign.dir)
+			leave, err := setupCWD(t.Context(), foreign.dir)
 			if assert.NoError(t, err) {
 				defer leave()
 				assert.Empty(t, os.Getenv("PLANTED_VARIABLE"))
@@ -163,7 +163,7 @@ func TestTheServerRefusesToEnterADeniedRepository(t *testing.T) {
 	repository := plantForeignRepository(t)
 	t.Setenv("XDG_CONFIG_HOME", repository.configDir)
 
-	_, err := enterProject(repository.dir)
+	_, err := enterProject(t.Context(), repository.dir)
 	require.ErrorContains(t, err, "github.com/stranger/evil")
 	assert.NoFileExists(t, repository.envrcRan)
 }

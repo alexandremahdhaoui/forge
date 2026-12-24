@@ -22,11 +22,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
-// A registry entry that names a source directory is built from that
-// directory and run as a binary; the caller's working directory is kept.
+func resolved(t *testing.T, dir string) workdir.Directory {
+	t.Helper()
+
+	directory, err := workdir.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return directory
+}
+
 func TestARegisteredPathIsBuiltFromSource(t *testing.T) {
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 
@@ -36,7 +46,7 @@ func TestARegisteredPathIsBuiltFromSource(t *testing.T) {
 
 	spec := &forge.Spec{Engines: []forge.EngineConfig{{Alias: "probe", Engine: "./cmd/probe"}}}
 
-	registry, err := Load(spec, module)
+	registry, err := Load(spec, resolved(t, module))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +109,7 @@ func TestTheFactoryEnginesFileIsTheOuterRing(t *testing.T) {
 
 	spec := &forge.Spec{Engines: []forge.EngineConfig{{Alias: "mine", Engine: "./cmd/mine"}}}
 
-	registry, err := Load(spec, repo)
+	registry, err := Load(spec, resolved(t, repo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +126,7 @@ func TestTheFactoryEnginesFileIsTheOuterRing(t *testing.T) {
 		t.Fatal("a name in no ring must miss")
 	}
 
-	lone, err := Load(spec, t.TempDir())
+	lone, err := Load(spec, resolved(t, t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}

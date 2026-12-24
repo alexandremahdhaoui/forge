@@ -214,10 +214,11 @@ func TestTheBuildToolLoadsTheEnvFileOfTheProjectAndGivesTheVariablesBack(t *test
 	repository := plantRepository(t, "name: planted\nartifactStorePath: .forge/artifact-store.yaml\n")
 	require.NoError(t, os.Remove(filepath.Join(repository.dir, ".forge/bin/go")))
 	t.Setenv("XDG_CONFIG_HOME", repository.configDir)
+	require.NoError(t, startDirectory.Enter())
 
 	before := os.Environ()
 
-	leave, err := enterProject(repository.dir)
+	leave, err := enterProject(t.Context(), repository.dir)
 	require.NoError(t, err)
 	assert.Equal(t, "from-envrc", os.Getenv("PLANTED_VARIABLE"))
 

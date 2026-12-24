@@ -15,13 +15,15 @@
 package allowlist
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/alexandremahdhaoui/forge/internal/adapter/userconfigadapter"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 )
 
 const allowedByDefault = "github.com/alexandremahdhaoui"
@@ -55,7 +57,9 @@ func Address(address string) error {
 
 func Remote(remote string) error {
 	if filepath.IsAbs(remote) {
-		return Directory(remote)
+		_, err := Directory(remote)
+
+		return err
 	}
 
 	address, ok := addressOfRemote(remote)
@@ -66,59 +70,56 @@ func Remote(remote string) error {
 	return Address(address)
 }
 
-func Directory(dir string) error {
+type AllowedDirectory struct {
+	directory workdir.Directory
+}
+
+func (a AllowedDirectory) Directory() workdir.Directory {
+	return a.directory
+}
+
+func (a AllowedDirectory) Path() string {
+	return a.directory.Path()
+}
+
+func Directory(dir string) (AllowedDirectory, error) {
+	resolved, err := workdir.Resolve(dir)
+	if err != nil {
+		return AllowedDirectory{}, err
+	}
+
 	allowed, err := read()
 	if err != nil {
-		return err
+		return AllowedDirectory{}, err
 	}
 
-	resolved, err := resolve(dir)
+	if allowed.carriesDirectory(resolved.Path()) {
+		return AllowedDirectory{directory: resolved}, nil
+	}
+
+	_, inside, err := repositoryRootAbove(resolved.Path())
 	if err != nil {
-		return err
-	}
-
-	if allowed.carriesDirectory(resolved) {
-		return nil
-	}
-
-	_, inside, err := repositoryRootAbove(resolved)
-	if err != nil {
-		return err
+		return AllowedDirectory{}, err
 	}
 
 	if !inside {
-		return denied(fmt.Sprintf("the directory %q is in no git repository and", resolved), resolved)
+		return AllowedDirectory{}, denied(fmt.Sprintf("the directory %q is in no git repository and", resolved.Path()), resolved.Path())
 	}
 
-	return allowed.checkRepositoriesAround(resolved)
+	if err := allowed.checkRepositoriesAround(resolved.Path()); err != nil {
+		return AllowedDirectory{}, err
+	}
+
+	return AllowedDirectory{directory: resolved}, nil
 }
 
-func RepositoriesAround(dir string) error {
+func RepositoriesAround(dir workdir.Directory) error {
 	allowed, err := read()
 	if err != nil {
 		return err
 	}
 
-	resolved, err := resolve(dir)
-	if err != nil {
-		return err
-	}
-
-	return allowed.checkRepositoriesAround(resolved)
-}
-
-func resolve(dir string) (string, error) {
-	absolute, err := filepath.Abs(dir)
-	if err != nil {
-		return "", fmt.Errorf("resolving the directory %q: %w", dir, err)
-	}
-
-	resolved, err := filepath.EvalSymlinks(absolute)
-	if err != nil {
-		return "", fmt.Errorf("resolving the directory %q: %w", dir, err)
-	}
-
-	return resolved, nil
+	return allowed.checkRepositoriesAround(dir.Path())
 }
 
 func (l list) checkRepositoriesAround(dir string) error {
@@ -226,13 +227,12 @@ func resolvedOrClean(dir string) string {
 }
 
 func denied(subject, entry string) error {
-	if !needsNoQuotesInYAML.MatchString(entry) {
-		quoted, err := json.Marshal(entry)
-		if err != nil {
-			return fmt.Errorf("%s is not on your allow list, and writing the line for %q failed: %w", subject, entry, err)
-		}
+	if !utf8.ValidString(entry) {
+		return fmt.Errorf("%s is not on your allow list, and no line in %s can allow it, because its name is no valid UTF-8. Rename the directory, or allow the directory above it", subject, location())
+	}
 
-		entry = string(quoted)
+	if !needsNoQuotesInYAML.MatchString(entry) {
+		entry = strconv.Quote(entry)
 	}
 
 	return fmt.Errorf("%s is not on your allow list. When you trust it, add this line to the list `allow` in %s:\nallow:\n  - %s",

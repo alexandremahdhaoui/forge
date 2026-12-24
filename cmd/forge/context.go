@@ -25,6 +25,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gitutil"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 )
 
 // parseGitRepoURL converts a git URL to a Go module-style path.
@@ -109,33 +110,20 @@ func isGitURL(s string) bool {
 func resolveContextDir(contextValue string) (string, func(), error) {
 	noop := func() {}
 
-	// Empty or "." -> current working directory
 	if contextValue == "" || contextValue == "." {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return "", noop, fmt.Errorf("failed to get working directory: %w", err)
-		}
-		return cwd, noop, nil
+		current, err := workdir.Current()
+
+		return current.Path(), noop, err
 	}
 
-	// Absolute path
-	if filepath.IsAbs(contextValue) {
+	if filepath.IsAbs(contextValue) || strings.HasPrefix(contextValue, "./") || strings.HasPrefix(contextValue, "../") {
 		if _, err := os.Stat(contextValue); err != nil {
 			return "", noop, fmt.Errorf("context directory does not exist: %w", err)
 		}
-		return contextValue, noop, checkContext(contextValue)
-	}
 
-	// Relative path (starts with ./ or ../)
-	if strings.HasPrefix(contextValue, "./") || strings.HasPrefix(contextValue, "../") {
-		absPath, err := filepath.Abs(contextValue)
-		if err != nil {
-			return "", noop, fmt.Errorf("failed to resolve relative path %s: %w", contextValue, err)
-		}
-		if _, err := os.Stat(absPath); err != nil {
-			return "", noop, fmt.Errorf("context directory does not exist: %w", err)
-		}
-		return absPath, noop, checkContext(absPath)
+		dir, err := allowedContext(contextValue)
+
+		return dir, noop, err
 	}
 
 	// Git URL
@@ -146,8 +134,10 @@ func resolveContextDir(contextValue string) (string, func(), error) {
 		}
 
 		// Try to resolve via go.work first
-		if dir, ok := resolveViaGoWork(modulePath); ok {
-			return dir, noop, checkContext(dir)
+		if member, ok := resolveViaGoWork(modulePath); ok {
+			dir, err := allowedContext(member)
+
+			return dir, noop, err
 		}
 
 		if err := allowlist.Remote(contextValue); err != nil {
@@ -160,12 +150,13 @@ func resolveContextDir(contextValue string) (string, func(), error) {
 	return "", noop, fmt.Errorf("unsupported context value: %s", contextValue)
 }
 
-func checkContext(dir string) error {
-	if err := allowlist.Directory(dir); err != nil {
-		return fmt.Errorf("forge builds nothing from the context %s: %w", dir, err)
+func allowedContext(dir string) (string, error) {
+	allowed, err := allowlist.Directory(dir)
+	if err != nil {
+		return "", fmt.Errorf("forge builds nothing from the context %s: %w", dir, err)
 	}
 
-	return nil
+	return allowed.Path(), nil
 }
 
 // resolveViaGoWork resolves a Go module path to a local directory using the

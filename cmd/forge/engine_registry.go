@@ -16,18 +16,14 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
-// installEngineRegistry loads the registry from the forge.yaml in the
-// working directory, when there is one, and the factory above it. A
-// missing forge.yaml is not an error here: verbs that need one say so
-// themselves, and the registry is then just the factory's ring.
 func installEngineRegistry() error {
-	wd, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
 		return fmt.Errorf("installing the engine registry: %w", err)
 	}
@@ -38,7 +34,7 @@ func installEngineRegistry() error {
 		spec = &loaded
 	}
 
-	registry, err := engineresolver.Load(spec, wd)
+	registry, err := engineresolver.Load(spec, current)
 	if err != nil {
 		return fmt.Errorf("installing the engine registry: %w", err)
 	}

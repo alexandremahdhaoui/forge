@@ -26,6 +26,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/portalloc"
 	"github.com/alexandremahdhaoui/forge/pkg/templateutil"
@@ -56,12 +57,12 @@ func (c *testenvCommands) cmdCreate(stageName string) (string, error) {
 
 	testID := generateTestID(stageName)
 
-	rootDir, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
-		return "", fmt.Errorf("failed to get working directory: %w", err)
+		return "", err
 	}
 
-	tmpBase := filepath.Join(rootDir, ".forge", "tmp")
+	tmpBase := filepath.Join(current.Path(), ".forge", "tmp")
 	if err := os.MkdirAll(tmpBase, 0o755); err != nil {
 		return "", fmt.Errorf("failed to create tmp base directory: %w", err)
 	}
@@ -237,10 +238,12 @@ func (c *testenvCommands) orchestrateCreate(config forge.Spec, setupAlias string
 		return fmt.Errorf("no testenv-subengines configured for %s", setupAlias)
 	}
 
-	rootDir, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
-		return fmt.Errorf("failed to get working directory: %w", err)
+		return err
 	}
+
+	rootDir := current.Path()
 
 	stateFilePath, err := portAllocStateFilePath()
 	if err != nil {

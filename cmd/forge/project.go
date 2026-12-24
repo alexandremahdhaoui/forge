@@ -15,6 +15,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 
@@ -44,18 +46,14 @@ func loadProject() error {
 		return nil
 	}
 
-	wd, err := os.Getwd()
+	project, err := allowlist.Directory(".")
 	if err != nil {
-		return fmt.Errorf("reading the working directory: %w", err)
-	}
-
-	if err := allowlist.Directory(wd); err != nil {
 		return fmt.Errorf("forge builds, tests and runs nothing here: %w", err)
 	}
 
-	toolresolver.EnsureWorkspaceBin(wd)
+	toolresolver.EnsureWorkspaceBin(project)
 
-	if err := cmdutil.SourceEnvFile(config.EnvFile); err != nil {
+	if err := cmdutil.SourceEnvFile(callInProgress, config.EnvFile); err != nil {
 		return fmt.Errorf("sourcing envFile: %w", err)
 	}
 
@@ -63,34 +61,29 @@ func loadProject() error {
 }
 
 func workspaceTool(name string) (string, error) {
-	wd, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
-		return "", fmt.Errorf("reading the working directory: %w", err)
+		return "", err
 	}
 
-	if err := allowlist.RepositoriesAround(wd); err != nil {
+	if err := allowlist.RepositoriesAround(current); err != nil {
 		return "", fmt.Errorf("forge starts no %s here: %w", name, err)
 	}
 
-	if allowlist.Directory(wd) == nil {
-		toolresolver.EnsureWorkspaceBin(wd)
+	if allowed, err := allowlist.Directory(current.Path()); err == nil {
+		toolresolver.EnsureWorkspaceBin(allowed)
 
 		return "", nil
 	}
 
-	tool, _ := toolresolver.WorkspaceToolInStore(wd, name)
+	tool, _ := toolresolver.WorkspaceToolInStore(current, name)
 
 	return tool, nil
 }
 
 func checkEnginesMayStart(cfgPath string) error {
-	wd, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("reading the working directory: %w", err)
-	}
-
-	for _, dir := range []string{wd, filepath.Dir(cfgPath)} {
-		if err := allowlist.Directory(dir); err != nil {
+	for _, dir := range []string{".", filepath.Dir(cfgPath)} {
+		if _, err := allowlist.Directory(dir); err != nil {
 			return fmt.Errorf("the structure of %s is valid, but forge starts no engine to check the rest: %w", cfgPath, err)
 		}
 	}
@@ -98,8 +91,8 @@ func checkEnginesMayStart(cfgPath string) error {
 	return nil
 }
 
-func enterProject(cwd string) (func(), error) {
-	leaveCWD, err := setupCWD(cwd)
+func enterProject(ctx context.Context, cwd string) (func(), error) {
+	leaveCWD, err := setupCWD(ctx, cwd)
 	if err != nil {
 		return nil, err
 	}

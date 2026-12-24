@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 )
 
 func resolveWorkspace() error {
@@ -44,10 +45,12 @@ func resolveWorkspace() error {
 		return nil
 	}
 
-	cwd, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
-		return fmt.Errorf("cannot get working directory: %w", err)
+		return err
 	}
+
+	cwd := current.Path()
 
 	if cwdIsARepo(cwd) {
 		return nil
@@ -79,8 +82,8 @@ func resolveWorkspace() error {
 			continue
 		}
 
-		if err := os.Chdir(absUseDir); err != nil {
-			return fmt.Errorf("cannot change to forge repo member %q: %w", absUseDir, err)
+		if err := enterDirectory(absUseDir); err != nil {
+			return fmt.Errorf("changing to the forge repository of go.work: %w", err)
 		}
 
 		fmt.Fprintf(os.Stderr, "forge: workspace detected, changed to %s\n", absUseDir)
@@ -89,6 +92,15 @@ func resolveWorkspace() error {
 	}
 
 	return nil
+}
+
+func enterDirectory(dir string) error {
+	resolved, err := workdir.Resolve(dir)
+	if err != nil {
+		return err
+	}
+
+	return resolved.Enter()
 }
 
 func cwdIsARepo(cwd string) bool {
