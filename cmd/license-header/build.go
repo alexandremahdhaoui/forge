@@ -30,7 +30,12 @@ import (
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
 	root := cmp.Or(input.Src, input.RootDir, ".")
 
-	result, err := licenseheader.AddToRepository(ctx, root, spec.Holder, spec.Exclude, time.Now().Year())
+	var portions []licenseheader.Portion
+	for _, portion := range spec.Portions {
+		portions = append(portions, licenseheader.Portion(portion))
+	}
+
+	result, err := licenseheader.AddToRepository(ctx, root, spec.Holder, spec.Exclude, portions, time.Now().Year())
 	if err != nil {
 		return nil, fmt.Errorf("adding license headers: %w", err)
 	}

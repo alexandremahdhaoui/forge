@@ -37,7 +37,9 @@ forge test run lint-license
 | Your own file talks about a license in a comment | Write the complete header by hand at the top of the file |
 | A license file like `src/LICENSE` is empty | Write the text of the license or delete the file |
 | A source file is UTF-16 text | Save the file as UTF-8, then run `forge build license-headers` |
-| An `exclude` entry matches no file | Correct or remove the entry |
+| A file that `portions` lists has no line for the author of the ported code | `forge build license-headers` |
+| A file carries a line like `Portions Copyright (c) 2020 Someone`, and `portions` does not list the file | Add the file to `portions`, or delete the line when the file holds no ported code |
+| An `exclude` entry or a `portions` entry matches no file | Correct or remove the entry |
 | An `exclude` entry matches every file, or the list leaves no source file to check | Name the foreign files only |
 
 `license-headers` is the build entry of the engine license-header. The document of [license-header](../../license-header/docs/usage.md) shows the entry.
@@ -53,6 +55,7 @@ license-lint and license-header share one implementation, so both engines agree 
 | Setting | Required | Meaning |
 |---|---|---|
 | `exclude` | No | Files and directories that need no header. The setting means the same as in license-header |
+| `portions` | No | Files that hold ported code, with the line that names the author. The document of [license-header](../../license-header/docs/usage.md) shows one list for both engines |
 
 ## How do I see what the stage leaves out?
 

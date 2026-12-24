@@ -31,5 +31,25 @@ components:
           items:
             type: string
           description: Files and directories that get no header, as paths from the repository root with the wildcards *, ? and **. An entry that matches no file is refused
+        portions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Portion'
+          description: Files that hold ported code, with the line that names the author of the ported code
       required:
         - holder
+    Portion:
+      type: object
+      description: One line for the header of every file that holds code of the same author
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+          description: Files that carry the line, as paths from the repository root with the wildcards *, ? and **. An entry that matches no file is refused
+        notice:
+          type: string
+          description: Line that stands below the Apache header, for example Portions Copyright (c) 2020 Someone, MIT, see NOTICE
+      required:
+        - files
+        - notice

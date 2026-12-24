@@ -34,6 +34,7 @@ Put the entry before the code generators. A new header changes the checksum of a
 |---|---|---|
 | `holder` | Yes | Copyright holder that new headers and a new LICENSE name |
 | `exclude` | No | Files and directories that get no header |
+| `portions` | No | Files that hold ported code, with the line that names the author of the ported code |
 
 An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path. The engine also refuses an entry that matches every file, and a list that leaves no source file to check. An ignore list like `.gitignore` does not count as a source file here. The engine accepts an entry like `**/*.go` that matches every file of one language while a source file of another language remains, so check such an entry yourself.
 
@@ -55,6 +56,40 @@ test:
     spec:
       exclude: *foreign
 ```
+
+## How do I name the author of ported code?
+
+Ported code is code that you translated or copied from another project. A license like MIT allows ported code, and the copyright notice of the author must stay. The setting `portions` lists the ported files and the line that names the author:
+
+```yaml
+build:
+  - name: license-headers
+    src: .
+    engine: forge://license-header
+    spec:
+      holder: "Your Name"
+      portions: &ported
+        - notice: Portions Copyright (c) 2020 Someone, MIT, see NOTICE
+          files:
+            - src/parser.rs
+            - src/rate_*.rs
+
+test:
+  - name: lint-license
+    runner: forge://license-lint
+    spec:
+      portions: *ported
+```
+
+license-header writes the line below the Apache header of every listed file. A file with an old header gets only the line. When the header ends on the line that closes the comment, the engine prints a note and you write the line by hand.
+
+license-lint fails in these cases:
+
+- The header of a listed file has no such line
+- A file that `portions` does not list carries a declared line, or a line that starts with `Portions` and names a copyright
+- A listed file never gets a header, for example a JSON file or a generated file
+
+Both engines refuse an entry that matches no file, an entry without files, and a file that stands in `exclude` and in `portions`. An entry in `files` has the same form as an entry in `exclude`.
 
 ## Which files get a header?
 

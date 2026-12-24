@@ -89,20 +89,28 @@ func copyrightLineOf(holder string) *regexp.Regexp {
 	)
 }
 
-func foreignMarkBesideTheHeader(lang language, content []byte, holder string) string {
+func foreignMarkBesideTheHeader(lang language, content []byte, holder string, portionLines []string) string {
 	copyrightLine := copyrightLineOf(holder)
 
-	var rest strings.Builder
+	return foreignMarkOf(lang, withoutLines(content, func(line string) bool {
+		text := strings.ReplaceAll(line, "https://www.apache.org", "http://www.apache.org")
+
+		return strings.Contains(apacheNotice, text) || copyrightLine.MatchString(text) ||
+			apacheSPDXLine.MatchString(text) || slices.Contains(portionLines, line)
+	}))
+}
+
+func withoutLines(content []byte, isDropped func(text string) bool) []byte {
+	var rest bytes.Buffer
+
 	for line := range strings.Lines(string(withoutByteOrderMark(content))) {
-		text := strings.ReplaceAll(commentText(line), "https://www.apache.org", "http://www.apache.org")
-		isHeaderLine := strings.Contains(apacheNotice, text) || copyrightLine.MatchString(text) || apacheSPDXLine.MatchString(text)
-		if text != "" && isHeaderLine {
+		if text := commentText(line); text != "" && isDropped(text) {
 			line = commentStart.FindString(strings.TrimSpace(line)) + " " + commentEnd.FindString(strings.TrimSpace(line)) + "\n"
 		}
 		rest.WriteString(line)
 	}
 
-	return foreignMarkOf(lang, []byte(rest.String()))
+	return rest.Bytes()
 }
 
 func foreignMarkOf(lang language, content []byte) string {

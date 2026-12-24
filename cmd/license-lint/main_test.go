@@ -71,6 +71,24 @@ func TestTheReportPassesWhenTheExcludeListNamesTheOnlyFileWithoutAHeader(t *test
 	assert.Empty(t, report.ErrorMessage)
 }
 
+func TestTheReportFailsWhenAListedFileHasTheHeaderWithoutTheLinesOfThePortions(t *testing.T) {
+	license, err := os.ReadFile("../../LICENSE")
+	require.NoError(t, err)
+	withHeader, err := os.ReadFile("run.go")
+	require.NoError(t, err)
+	input := newRepository(t, string(license))
+	require.NoError(t, os.WriteFile(filepath.Join(input.RootDir, "run.go"), withHeader, 0o600))
+	report, err := Run(t.Context(), input, &Spec{Exclude: []string{"*.lua"}, Portions: []Portion{
+		{Notice: "Portions Copyright (c) 2020 Another, MIT", Files: []string{"run.go"}},
+		{Notice: "Portions Copyright (c) 2021 Someone, BSD", Files: []string{"run.go"}},
+	}})
+	require.NoError(t, err)
+
+	assert.Equal(t, "failed", report.Status)
+	assert.Equal(t, forge.TestStats{Total: 4, Passed: 2, Failed: 2}, report.TestStats)
+	assert.Contains(t, report.ErrorMessage, `run.go stands in portions, but its header has no line "Portions Copyright (c) 2020 Another, MIT"`)
+}
+
 func TestTheEngineRefusesAnExcludeEntryThatMatchesNoFile(t *testing.T) {
 	_, err := Run(t.Context(), newRepository(t, ""), &Spec{Exclude: []string{"gone"}})
 	require.ErrorContains(t, err, `the exclude entry "gone" matches no file`)

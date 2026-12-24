@@ -46,7 +46,7 @@ func TestTheFullApacheTextOrAnApacheSPDXLineWithTheHolderIsAHeader(t *testing.T)
 		"c.go": withYear("(c) 2024") + "\npackage a\n",
 		"d.go": strings.Replace(slashNotice, "Mahdhaoui", "Mahdhaoui. All rights reserved.", 1) + "\npackage a\n",
 		"e.go": strings.Replace(slashNotice, "http://", "https://", 1) + "\npackage a\n",
-		"f.go": slashNotice + "// Portions Copyright (c) 2020 Someone, MIT, see NOTICE\n\npackage a\n",
+		"f.go": slashNotice + "// The parser comes from Someone, MIT, see NOTICE\n\npackage a\n",
 		"g.go": "// SPDX-License-Identifier: Apache-2.0\n// Copyright 2024 Alexandre Mahdhaoui\npackage a\n",
 		"h.go": "// SPDX-FileCopyrightText: 2024 Alexandre Mahdhaoui\n// SPDX-License-Identifier: Apache-2.0\npackage a\n",
 		"i.go": "/*\nCopyright 2024 Alexandre Mahdhaoui.\n" + strings.TrimPrefix(noticeLines, "Copyright 2026 Alexandre Mahdhaoui\n") + "\n*/\n\npackage a\n",
@@ -151,7 +151,7 @@ func TestAGrantBelowTheFirstCodeIsAForeignMark(t *testing.T) {
 func TestAForeignMarkBelowTheHeaderOfTheHolderIsANoteAndNoProblem(t *testing.T) {
 	rewrapped := strings.ReplaceAll(slashNotice, "you may not use this file except in compliance with the License.\n//", "you may not use this file except in compliance with the License.")
 	files := map[string]string{
-		"noted1.go":   slashNotice + "// Portions Copyright (c) 2020 Someone, MIT, see NOTICE\n\npackage a\n",
+		"noted1.go":   slashNotice + "// The parser: Copyright (c) 2020 Someone, MIT, see NOTICE\n\npackage a\n",
 		"noted2.go":   slashNotice + "\npackage a\n\n/*\nReleased under the MIT license\n*/\n",
 		"noted3.c":    "/*\n * Copyright 2026 " + testHolder + "\n * SPDX-License-Identifier: Apache-2.0\n */\nint a;\n/* GPLv2 */\n",
 		"silent1.go":  slashNotice + "\npackage a\n\n// An ordinary comment.\n",
@@ -162,7 +162,7 @@ func TestAForeignMarkBelowTheHeaderOfTheHolderIsANoteAndNoProblem(t *testing.T) 
 	}
 	root := newLicensedRepository(t, files)
 	notes := []string{
-		`noted1.go has the header, but below the header stands the foreign mark "Portions Copyright (c) 2020 Someone, MIT, see NOTICE"`,
+		`noted1.go has the header, but below the header stands the foreign mark "The parser: Copyright (c) 2020 Someone, MIT, see NOTICE"`,
 		`noted2.go has the header, but below the header stands the foreign mark "Released under the MIT license"`,
 		`noted3.c has the header, but below the header stands the foreign mark "GPLv2"`,
 	}
@@ -261,7 +261,7 @@ func TestAnExcludeListThatLeavesNoSourceFileIsRefused(t *testing.T) {
 	})
 
 	for _, exclude := range [][]string{{"**/*.*"}, {"**/*.go"}, {"*.go", "src"}, {"a.go", "src/b.go"}} {
-		_, err := LintRepository(t.Context(), root, exclude)
+		_, err := LintRepository(t.Context(), root, exclude, nil)
 		require.ErrorContains(t, err, "the exclude list leaves no source file to check", exclude)
 		_, err = add(t, root, exclude...)
 		require.ErrorContains(t, err, "the exclude list leaves no source file to check", exclude)
@@ -270,14 +270,14 @@ func TestAnExcludeListThatLeavesNoSourceFileIsRefused(t *testing.T) {
 	assert.Len(t, lint(t, root, "src").Problems, 1)
 
 	writeFile(t, root, ".gitignore", hashNotice+"\nout/\n")
-	_, err := LintRepository(t.Context(), root, []string{"**/*.go"})
+	_, err := LintRepository(t.Context(), root, []string{"**/*.go"}, nil)
 	require.ErrorContains(t, err, "the exclude list leaves no source file to check")
 
 	ignoreListOnly := newLicensedRepository(t, map[string]string{"README.md": "text\n", ".gitignore": "out/\n"})
 	assert.Empty(t, lint(t, ignoreListOnly, ".gitignore").Problems)
 
 	program := newLicensedRepository(t, map[string]string{"README.md": "text\n", "deploy.ignore": "#!/bin/sh\nset -eu\n"})
-	_, err = LintRepository(t.Context(), program, []string{"*.ignore"})
+	_, err = LintRepository(t.Context(), program, []string{"*.ignore"}, nil)
 	require.ErrorContains(t, err, "the exclude list leaves no source file to check")
 
 	documents := newLicensedRepository(t, map[string]string{"README.md": "text\n", "vendor/a.go": "package a\n"})
@@ -371,7 +371,7 @@ func TestAnExcludeEntryThatMatchesEveryFileIsRefused(t *testing.T) {
 	root := newLicensedRepository(t, map[string]string{"a.go": "package a\n", "b/c.go": "package c\n"})
 
 	for _, entry := range []string{"**", "*", "./**", "**/*", "?*"} {
-		_, err := LintRepository(t.Context(), root, []string{entry})
+		_, err := LintRepository(t.Context(), root, []string{entry}, nil)
 		require.ErrorContains(t, err, "matches every file of the repository", entry)
 		_, err = add(t, root, entry)
 		require.ErrorContains(t, err, "matches every file of the repository", entry)
@@ -437,7 +437,7 @@ func TestAnExcludedLicenseFileNoLongerLeavesItsDirectoryOut(t *testing.T) {
 		"nvim/LICENSE.md": mitLicense, "nvim/init.lua": "return {}\n", "nvim/own.lua": "return {}\n",
 	})
 
-	result, err := AddToRepository(t.Context(), root, testHolder, []string{"nvim/LICENSE.md", "nvim/init.lua"}, testYear)
+	result, err := AddToRepository(t.Context(), root, testHolder, []string{"nvim/LICENSE.md", "nvim/init.lua"}, nil, testYear)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"nvim/own.lua"}, result.Added)
 	assert.Empty(t, lint(t, root, "nvim/LICENSE.md", "nvim/init.lua").Problems)

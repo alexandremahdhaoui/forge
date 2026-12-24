@@ -31,7 +31,12 @@ import (
 func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestReport, error) {
 	startTime := time.Now()
 
-	result, err := licenseheader.LintRepository(ctx, cmp.Or(input.RootDir, "."), spec.Exclude)
+	var portions []licenseheader.Portion
+	for _, portion := range spec.Portions {
+		portions = append(portions, licenseheader.Portion(portion))
+	}
+
+	result, err := licenseheader.LintRepository(ctx, cmp.Or(input.RootDir, "."), spec.Exclude, portions)
 	if err != nil {
 		return nil, fmt.Errorf("checking licenses: %w", err)
 	}

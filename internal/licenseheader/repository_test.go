@@ -77,13 +77,13 @@ func readTree(t *testing.T, root string) map[string]string {
 
 func add(t *testing.T, root string, exclude ...string) (AddResult, error) {
 	t.Helper()
-	return AddToRepository(t.Context(), root, testHolder, exclude, testYear)
+	return AddToRepository(t.Context(), root, testHolder, exclude, nil, testYear)
 }
 
 func lint(t *testing.T, root string, exclude ...string) LintResult {
 	t.Helper()
 
-	result, err := LintRepository(t.Context(), root, exclude)
+	result, err := LintRepository(t.Context(), root, exclude, nil)
 	require.NoError(t, err)
 
 	return result
@@ -119,7 +119,7 @@ func TestALintFailureIsRepairedByOneRunAndASecondRunChangesNothing(t *testing.T)
 	assert.Equal(t, licensed, first["licensed.rs"])
 	assert.Equal(t, LintResult{Checked: 4, LeftOut: Counts{}, UnknownLanguage: Counts{}}, lint(t, root))
 
-	result, err = AddToRepository(t.Context(), root, testHolder, nil, testYear+1)
+	result, err = AddToRepository(t.Context(), root, testHolder, nil, nil, testYear+1)
 	require.NoError(t, err)
 	assert.Equal(t, AddResult{Licensed: 3, License: "kept", LeftOut: Counts{}, UnknownLanguage: Counts{}}, result)
 	assert.Equal(t, first, readTree(t, root))
@@ -189,7 +189,7 @@ func TestALicenseThatGitIgnoresIsRefusedByName(t *testing.T) {
 
 	_, err := add(t, root)
 	require.ErrorContains(t, err, "git ignores LICENSE")
-	_, err = LintRepository(t.Context(), root, nil)
+	_, err = LintRepository(t.Context(), root, nil, nil)
 	require.ErrorContains(t, err, "git ignores LICENSE")
 }
 
@@ -205,7 +205,7 @@ func TestAHolderThatCannotStandInACommentIsRefused(t *testing.T) {
 	root := newRepository(t, map[string]string{"a.go": "package a\n"})
 
 	for _, holder := range []string{"", "  ", "a\nb", "a */ b", "a -- b", "a }} b"} {
-		_, err := AddToRepository(t.Context(), root, holder, nil, testYear)
+		_, err := AddToRepository(t.Context(), root, holder, nil, nil, testYear)
 		require.ErrorContains(t, err, "cannot stand in a comment", holder)
 	}
 }
@@ -216,7 +216,7 @@ func TestADirectoryOutsideAGitRepositoryIsRefused(t *testing.T) {
 
 	_, err := add(t, root)
 	require.ErrorContains(t, err, "not a git repository")
-	_, err = LintRepository(t.Context(), root, nil)
+	_, err = LintRepository(t.Context(), root, nil, nil)
 	require.ErrorContains(t, err, "not a git repository")
 }
 
@@ -473,7 +473,7 @@ func TestAnExcludeEntryThatMatchesNoFileIsRefusedByName(t *testing.T) {
 	for _, entry := range []string{"gone/**", "a", "", "/a.go", "../a.go"} {
 		_, err := add(t, root, "a.go", entry)
 		require.ErrorContains(t, err, "matches no file of the repository", entry)
-		_, err = LintRepository(t.Context(), root, []string{entry})
+		_, err = LintRepository(t.Context(), root, []string{entry}, nil)
 		require.ErrorContains(t, err, "matches no file of the repository", entry)
 	}
 	assert.Equal(t, before, readTree(t, root))

@@ -91,6 +91,7 @@ type repository struct {
 	holder        string
 	paths         []string
 	license       licenseFile
+	portions      map[string][]string
 	otherLicenses map[string]string
 	emptyLicenses []string
 	files         []sourceFile
@@ -121,14 +122,14 @@ func (c Counts) String() string {
 	return strings.Join(parts, ", ")
 }
 
-func AddToRepository(ctx context.Context, root, holder string, exclude []string, year int) (AddResult, error) {
+func AddToRepository(ctx context.Context, root, holder string, exclude []string, portions []Portion, year int) (AddResult, error) {
 	if strings.TrimSpace(holder) == "" || holderThatBreaksAComment.MatchString(holder) {
 		return AddResult{}, fmt.Errorf(
 			"holder %q cannot stand in a comment: give a name on one line without */, -- or }}", holder,
 		)
 	}
 
-	repo, err := readRepository(ctx, root, holder, exclude)
+	repo, err := readRepository(ctx, root, holder, exclude, portions)
 	if err != nil {
 		return AddResult{}, err
 	}
@@ -149,15 +150,31 @@ func AddToRepository(ctx context.Context, root, holder string, exclude []string,
 	var added []string
 
 	for _, file := range repo.files {
+		content := file.content
+
 		switch file.state {
 		case notUTF8:
 			return AddResult{}, errors.New(notUTF8Problem(file.path))
 		case licensed:
 			result.Licensed++
 		case unlicensed:
-			added = append(added, file.path)
-			changes = append(changes, change{file.path, insertHeader(file.lang, file.content, holder, year), 0o644})
+			content = insertHeader(file.lang, content, holder, year)
 		case leftOut, unknownLanguage, foreign:
+			continue
+		}
+
+		missing := repo.missingNotices(file, content)
+
+		content, isInserted := file.lang.insertNotices(content, missing)
+		if !isInserted {
+			for _, notice := range missing {
+				result.Notes = append(result.Notes, fmt.Sprintf("%s needs the line %q in its header, write the line by hand", file.path, notice))
+			}
+		}
+
+		if !bytes.Equal(content, file.content) {
+			added = append(added, file.path)
+			changes = append(changes, change{file.path, content, 0o644})
 		}
 	}
 
@@ -225,8 +242,8 @@ func namesOf(changes []change) string {
 	return strings.Join(names, ", ")
 }
 
-func LintRepository(ctx context.Context, root string, exclude []string) (LintResult, error) {
-	repo, err := readRepository(ctx, root, "", exclude)
+func LintRepository(ctx context.Context, root string, exclude []string, portions []Portion) (LintResult, error) {
+	repo, err := readRepository(ctx, root, "", exclude, portions)
 	if err != nil {
 		return LintResult{}, err
 	}
@@ -255,6 +272,12 @@ func LintRepository(ctx context.Context, root string, exclude []string) (LintRes
 			result.Problems = append(result.Problems, notUTF8Problem(file.path))
 		case licensed:
 			result.Checked++
+			for _, notice := range repo.missingNotices(file, file.content) {
+				result.Checked++
+				result.Problems = append(result.Problems, fmt.Sprintf(
+					"%s stands in portions, but its header has no line %q. Run: %s", file.path, notice, RepairCommand,
+				))
+			}
 		case leftOut, unknownLanguage, foreign:
 		}
 	}
@@ -302,7 +325,7 @@ func (r repository) foreignProblems() []string {
 		}
 	}
 
-	return problems
+	return append(problems, r.portionProblems()...)
 }
 
 func (r repository) notes() []string {
@@ -371,7 +394,7 @@ func (r *repository) findOtherLicenses(excluded map[string]bool) error {
 	return nil
 }
 
-func readRepository(ctx context.Context, root, holder string, exclude []string) (repository, error) {
+func readRepository(ctx context.Context, root, holder string, exclude []string, portions []Portion) (repository, error) {
 	repo := repository{root: root, holder: strings.Join(strings.Fields(holder), " ")}
 
 	var err error
@@ -390,6 +413,10 @@ func readRepository(ctx context.Context, root, holder string, exclude []string) 
 
 	excluded, err := repo.matchExcludeList(exclude)
 	if err != nil {
+		return repo, err
+	}
+
+	if repo.portions, err = repo.matchPortions(portions, excluded); err != nil {
 		return repo, err
 	}
 
@@ -463,34 +490,35 @@ func (r repository) matchExcludeList(exclude []string) (map[string]bool, error) 
 	excluded := make(map[string]bool)
 
 	for _, entry := range exclude {
-		pattern, err := excludePattern(entry)
+		matched, err := r.pathsMatching(entry)
 		if err != nil {
 			return nil, fmt.Errorf("reading the exclude entry %q: %w", entry, err)
 		}
 
-		matched := 0
-		for _, path := range r.paths {
-			if pattern.MatchString(path) {
-				excluded[path] = true
-				matched++
-			}
-		}
-
-		if matched == 0 {
+		if len(matched) == 0 {
 			return nil, fmt.Errorf("the exclude entry %q matches no file of the repository: correct or remove the entry", entry)
 		}
-		if matched == len(r.paths) && pattern.MatchString(licenseName) {
+		if len(matched) == len(r.paths) && slices.Contains(matched, licenseName) {
 			return nil, fmt.Errorf("the exclude entry %q matches every file of the repository: name the foreign files only", entry)
+		}
+
+		for _, path := range matched {
+			excluded[path] = true
 		}
 	}
 
 	return excluded, nil
 }
 
-func excludePattern(entry string) (*regexp.Regexp, error) {
+func (r repository) pathsMatching(entry string) ([]string, error) {
 	wildcards := strings.NewReplacer(`\*\*/`, `(?:.*/)?`, `\*\*`, `.*`, `\*`, `[^/]*`, `\?`, `[^/]`)
 
-	return regexp.Compile(`^` + wildcards.Replace(regexp.QuoteMeta(path.Clean(entry))) + `(?:/.*)?$`)
+	pattern, err := regexp.Compile(`^` + wildcards.Replace(regexp.QuoteMeta(path.Clean(entry))) + `(?:/.*)?$`)
+	if err != nil {
+		return nil, fmt.Errorf("compiling the pattern: %w", err)
+	}
+
+	return slices.DeleteFunc(slices.Clone(r.paths), func(path string) bool { return !pattern.MatchString(path) }), nil
 }
 
 func (r repository) readSourceFile(path string, excluded map[string]bool) (sourceFile, bool, error) {
@@ -599,10 +627,11 @@ func (r repository) stateOf(path string, lang language, content []byte) (fileSta
 	case isGenerated(path, lang, content):
 		return leftOut, asGenerated
 	case carriesHeader(lang, content, r.holder):
-		return licensed, foreignMarkBesideTheHeader(lang, content, r.holder)
+		return licensed, foreignMarkBesideTheHeader(lang, content, r.holder, r.portionLinesIn(lang, content))
 	}
 
-	if mark := foreignMarkOf(lang, content); mark != "" {
+	isOwnNotice := func(line string) bool { return slices.Contains(r.portions[path], line) }
+	if mark := foreignMarkOf(lang, withoutLines(content, isOwnNotice)); mark != "" {
 		return foreign, mark
 	}
 

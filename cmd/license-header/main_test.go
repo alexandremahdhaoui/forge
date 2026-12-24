@@ -61,6 +61,21 @@ func TestTheEngineAddsHeadersAndTheLicenseExceptToExcludedFiles(t *testing.T) {
 	assert.Regexp(t, `\n   Copyright \d{4} Someone\n`, string(license))
 }
 
+func TestTheEngineAddsTheLineOfThePortionsToAListedFile(t *testing.T) {
+	root := newRepository(t)
+	spec, err := FromMap(map[string]any{"holder": "Someone", "portions": []any{
+		map[string]any{"notice": "Portions Copyright (c) 2020 Another, MIT", "files": []any{"foreign.lua"}},
+	}})
+	require.NoError(t, err)
+
+	_, err = Build(t.Context(), mcptypes.BuildInput{Src: root}, spec)
+	require.NoError(t, err)
+
+	foreign, err := os.ReadFile(filepath.Join(root, "foreign.lua"))
+	require.NoError(t, err)
+	assert.Contains(t, string(foreign), "-- limitations under the License.\n--\n-- Portions Copyright (c) 2020 Another, MIT\n\nreturn {}\n")
+}
+
 func TestTheEngineRefusesAnExcludeEntryThatMatchesNoFile(t *testing.T) {
 	_, err := Build(t.Context(), mcptypes.BuildInput{Src: newRepository(t)}, &Spec{Holder: "Someone", Exclude: []string{"gone"}})
 	require.ErrorContains(t, err, `the exclude entry "gone" matches no file`)

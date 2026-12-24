@@ -19,3 +19,9 @@ Adds the Apache License 2.0 header to every source file of a git repository that
 - **Required:** Yes
 - **Description:** Copyright holder that new headers and a new LICENSE name
 
+### `portions`
+
+- **Type:** `array of `
+- **Required:** No
+- **Description:** Files that hold ported code, with the line that names the author of the ported code
+
