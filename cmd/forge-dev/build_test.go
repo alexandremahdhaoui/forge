@@ -281,7 +281,7 @@ version: not-semver
 		if err == nil {
 			t.Fatal("expected error for invalid forge-dev.yaml")
 		}
-		if !strings.Contains(err.Error(), "invalid forge-dev.yaml") {
+		if !strings.Contains(err.Error(), `forge-dev.yaml:1:1: the key "generate" is missing, add generate`) {
 			t.Errorf("unexpected error: %v", err)
 		}
 	})

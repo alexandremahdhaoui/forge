@@ -268,11 +268,8 @@ func TestTheConfigGeneratorFilesLandUnderTheOutputDirectoryTheCellNames(t *testi
 }
 
 func TestAPlainStringConfigGeneratorStillReadsAsTheEngineWithNoOutputDirectory(t *testing.T) {
-	dir := t.TempDir()
-	writeForgeDevYaml(t, dir, hexagonalCellYaml(
+	config, err := readConfigText(t, hexagonalCellYaml(
 		"configGenerator: forge://example.com/org/configgen/cmd/configgen-gen\n"))
-
-	config, err := ReadConfig(dir)
 
 	require.NoError(t, err)
 	require.Equal(t, "forge://example.com/org/configgen/cmd/configgen-gen", config.ConfigGenerator.Engine)

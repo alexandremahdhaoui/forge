@@ -100,14 +100,7 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 	// Step 1: Read and validate forge-dev.yaml
 	config, err := ReadConfig(configPath)
 	if err != nil {
-		errors = append(errors, mcptypes.ValidationError{
-			Field:   "forge-dev.yaml",
-			Message: fmt.Sprintf("failed to read forge-dev.yaml: %v", err),
-		})
-		return &mcptypes.ConfigValidateOutput{
-			Valid:  false,
-			Errors: errors,
-		}
+		return &mcptypes.ConfigValidateOutput{Valid: false, Errors: mcputil.MistakesOf(err, "forge-dev.yaml")}
 	}
 
 	// Step 2: Validate forge-dev.yaml schema

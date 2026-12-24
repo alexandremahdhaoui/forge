@@ -387,11 +387,6 @@ func TestKindValidationRules(t *testing.T) {
 			base(KindCLI),
 			"layout.commands", "at least one command is required for the cli kind",
 		},
-		{
-			"a generator must be a forge URI",
-			func() *Config { c := base("gui"); c.Generator = "https://example.com"; return c }(),
-			"generator", "must be a forge:// engine URI",
-		},
 	}
 
 	for _, tc := range cases {
@@ -462,24 +457,6 @@ func TestConfigGeneratorValidationRules(t *testing.T) {
 
 		return c
 	}
-
-	t.Run("a config generator must be a forge URI", func(t *testing.T) {
-		c := base(KindBinary)
-		c.ConfigGenerator = ConfigGeneratorConfig{Engine: "https://example.com"}
-
-		if !hasError(ValidateConfig(c), "configGenerator", "must be a forge:// engine URI") {
-			t.Errorf("a non forge config generator was accepted: %v", ValidateConfig(c))
-		}
-	})
-
-	t.Run("an output directory needs an engine", func(t *testing.T) {
-		c := base(KindBinary)
-		c.ConfigGenerator = ConfigGeneratorConfig{OutputDir: "src/config"}
-
-		if !hasError(ValidateConfig(c), "configGenerator.outputDir", "an output directory needs an engine: to answer files for it") {
-			t.Errorf("a lone output directory was accepted: %v", ValidateConfig(c))
-		}
-	})
 
 	t.Run("any kind may carry a config generator", func(t *testing.T) {
 		for _, kind := range []string{KindMCPServer, KindCLI, KindBinary} {

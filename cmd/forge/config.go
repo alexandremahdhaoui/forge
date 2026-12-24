@@ -16,14 +16,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
-	"strings"
 
-	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 )
 
 // loadConfig loads the forge configuration from forge.yaml or custom path.
@@ -152,23 +150,6 @@ func runConfigValidate(args []string) error {
 	return fmt.Errorf("configuration validation failed with %d error(s)", len(combined.Errors))
 }
 
-func mistakesOf(err error) []mcptypes.ValidationError {
-	var refusal *documentcontroller.Refusal
-	if !errors.As(err, &refusal) {
-		return []mcptypes.ValidationError{{Field: "configPath", Message: fmt.Sprintf("failed to read config file: %v", err)}}
-	}
-
-	mistakes := make([]mcptypes.ValidationError, len(refusal.Findings))
-	for i, finding := range refusal.Findings {
-		mistakes[i] = mcptypes.ValidationError{
-			Field:   strings.TrimSpace(fmt.Sprintf("%s:%d:%d %s", finding.Path, finding.Line, finding.Column, finding.Field)),
-			Message: finding.Message,
-		}
-	}
-
-	return mistakes
-}
-
 // validateConfig validates the forge.yaml configuration and returns structured output.
 // This is the MCP-friendly version of runConfigValidate that returns ConfigValidateOutput
 // instead of printing to console and returning an error.
@@ -182,7 +163,7 @@ func validateConfig(configPathArg string) *mcptypes.ConfigValidateOutput {
 	// Read the spec from path
 	spec, err := forge.ReadSpecFromPath(cfgPath)
 	if err != nil {
-		return &mcptypes.ConfigValidateOutput{Valid: false, Errors: mistakesOf(err)}
+		return &mcptypes.ConfigValidateOutput{Valid: false, Errors: mcputil.MistakesOf(err, "configPath")}
 	}
 
 	// Extract all engine URIs from the spec

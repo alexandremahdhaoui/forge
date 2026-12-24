@@ -1,6 +1,6 @@
 //go:build unit
 
-// Copyright 2024 Alexandre Mahdhaoui
+// Copyright 2026 Alexandre Mahdhaoui
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -19,737 +19,170 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/alexandremahdhaoui/forge/api"
+	"github.com/alexandremahdhaoui/forge/internal/documenttest"
 )
 
-func TestReadConfig(t *testing.T) {
-	t.Run("valid config", func(t *testing.T) {
-		// Create temp directory with config file
-		dir := t.TempDir()
-		configContent := `name: go-build
+const programYAML = `name: my-program
 kind: mcp-server
-profile: builder
-version: 0.15.0
-description: Go binary builder with git versioning
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
+version: 0.1.0
+openapi: { specPath: ./spec.openapi.yaml }
+generate: { packageName: main }
 `
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
 
-		config, err := ReadConfig(dir)
-		if err != nil {
-			t.Fatalf("ReadConfig failed: %v", err)
-		}
+func readConfigText(t *testing.T, text string) (*Config, error) {
+	t.Helper()
 
-		if config.Name != "go-build" {
-			t.Errorf("Name = %q, want %q", config.Name, "go-build")
-		}
-		if config.engineType() != EngineTypeBuilder {
-			t.Errorf("Type = %q, want %q", config.engineType(), EngineTypeBuilder)
-		}
-		if config.Version != "0.15.0" {
-			t.Errorf("Version = %q, want %q", config.Version, "0.15.0")
-		}
-		if config.Description != "Go binary builder with git versioning" {
-			t.Errorf("Description = %q, want %q", config.Description, "Go binary builder with git versioning")
-		}
-		if config.OpenAPI.SpecPath != "./spec.openapi.yaml" {
-			t.Errorf("OpenAPI.SpecPath = %q, want %q", config.OpenAPI.SpecPath, "./spec.openapi.yaml")
-		}
-		if config.Generate.PackageName != "main" {
-			t.Errorf("Generate.PackageName = %q, want %q", config.Generate.PackageName, "main")
-		}
-	})
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(text), 0o600))
 
-	t.Run("test-runner type", func(t *testing.T) {
-		dir := t.TempDir()
-		configContent := `name: go-test
-kind: mcp-server
-profile: test-runner
-version: 0.15.0
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
-`
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
-
-		config, err := ReadConfig(dir)
-		if err != nil {
-			t.Fatalf("ReadConfig failed: %v", err)
-		}
-
-		if config.engineType() != EngineTypeTestRunner {
-			t.Errorf("Type = %q, want %q", config.engineType(), EngineTypeTestRunner)
-		}
-	})
-
-	t.Run("testenv-subengine type", func(t *testing.T) {
-		dir := t.TempDir()
-		configContent := `name: testenv-kind
-kind: mcp-server
-profile: testenv-subengine
-version: 0.15.0
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
-`
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
-
-		config, err := ReadConfig(dir)
-		if err != nil {
-			t.Fatalf("ReadConfig failed: %v", err)
-		}
-
-		if config.engineType() != EngineTypeTestEnvSubengine {
-			t.Errorf("Type = %q, want %q", config.engineType(), EngineTypeTestEnvSubengine)
-		}
-	})
-
-	t.Run("dependency-detector type", func(t *testing.T) {
-		dir := t.TempDir()
-		configContent := `name: go-dependency-detector
-kind: mcp-server
-profile: dependency-detector
-version: 0.15.0
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
-`
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
-
-		config, err := ReadConfig(dir)
-		if err != nil {
-			t.Fatalf("ReadConfig failed: %v", err)
-		}
-
-		if config.engineType() != EngineTypeDependencyDetector {
-			t.Errorf("Type = %q, want %q", config.engineType(), EngineTypeDependencyDetector)
-		}
-	})
-
-	t.Run("config with specTypes enabled", func(t *testing.T) {
-		dir := t.TempDir()
-		configContent := `name: my-engine
-kind: mcp-server
-profile: builder
-version: 0.15.0
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
-  specTypes:
-    enabled: true
-    outputPath: pkg/api/v1
-    packageName: v1
-`
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
-
-		config, err := ReadConfig(dir)
-		if err != nil {
-			t.Fatalf("ReadConfig failed: %v", err)
-		}
-
-		if config.Generate.SpecTypes == nil {
-			t.Fatal("SpecTypes should not be nil")
-		}
-		if !config.Generate.SpecTypes.Enabled {
-			t.Error("SpecTypes.Enabled should be true")
-		}
-		if config.Generate.SpecTypes.OutputPath != "pkg/api/v1" {
-			t.Errorf("SpecTypes.OutputPath = %q, want %q", config.Generate.SpecTypes.OutputPath, "pkg/api/v1")
-		}
-		if config.Generate.SpecTypes.PackageName != "v1" {
-			t.Errorf("SpecTypes.PackageName = %q, want %q", config.Generate.SpecTypes.PackageName, "v1")
-		}
-	})
-
-	t.Run("config without specTypes - backward compatible", func(t *testing.T) {
-		dir := t.TempDir()
-		configContent := `name: go-build
-kind: mcp-server
-profile: builder
-version: 0.15.0
-openapi:
-  specPath: ./spec.openapi.yaml
-generate:
-  packageName: main
-`
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(configContent), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
-
-		config, err := ReadConfig(dir)
-		if err != nil {
-			t.Fatalf("ReadConfig failed: %v", err)
-		}
-
-		if config.Generate.SpecTypes != nil {
-			t.Error("SpecTypes should be nil for legacy config")
-		}
-	})
-
-	t.Run("missing file", func(t *testing.T) {
-		dir := t.TempDir()
-
-		_, err := ReadConfig(dir)
-		if err == nil {
-			t.Error("ReadConfig should fail for missing file")
-		}
-	})
-
-	t.Run("invalid yaml", func(t *testing.T) {
-		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte("invalid: yaml: content:"), 0o644); err != nil {
-			t.Fatalf("failed to write config file: %v", err)
-		}
-
-		_, err := ReadConfig(dir)
-		if err == nil {
-			t.Error("ReadConfig should fail for invalid YAML")
-		}
-	})
+	return ReadConfig(dir)
 }
 
-func TestValidateConfig(t *testing.T) {
-	t.Run("valid config", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if len(errors) > 0 {
-			t.Errorf("ValidateConfig returned errors for valid config: %v", errors)
-		}
-	})
-
-	t.Run("missing name", func(t *testing.T) {
-		config := &Config{
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "name") {
-			t.Error("Expected error for missing name")
-		}
-	})
-
-	t.Run("invalid name format - uppercase", func(t *testing.T) {
-		config := &Config{
-			Name: "Go-Build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "name") {
-			t.Error("Expected error for invalid name format")
-		}
-	})
-
-	t.Run("invalid name format - starts with number", func(t *testing.T) {
-		config := &Config{
-			Name: "1go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "name") {
-			t.Error("Expected error for name starting with number")
-		}
-	})
-
-	t.Run("invalid name format - special characters", func(t *testing.T) {
-		config := &Config{
-			Name: "go_build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "name") {
-			t.Error("Expected error for name with underscores")
-		}
-	})
-
-	t.Run("name too long", func(t *testing.T) {
-		config := &Config{
-			Name: strings.Repeat("a", 65),
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "name") {
-			t.Error("Expected error for name too long")
-		}
-	})
-
-	t.Run("missing kind", func(t *testing.T) {
-		config := &Config{
-			Name:    "go-build",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "kind") {
-			t.Error("Expected error for missing kind")
-		}
-	})
-
-	t.Run("stale type key", func(t *testing.T) {
-		config := &Config{
-			Name:    "go-build",
-			Kind:    KindMCPServer,
-			Profile: "builder",
-			Type:    "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "type") {
-			t.Error("Expected error for invalid type")
-		}
-	})
-
-	t.Run("missing version", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "version") {
-			t.Error("Expected error for missing version")
-		}
-	})
-
-	t.Run("invalid version format", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "v0.15.0", // Invalid: has 'v' prefix
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "version") {
-			t.Error("Expected error for invalid version format")
-		}
-	})
-
-	t.Run("invalid version format - not semver", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "1.0", // Invalid: missing patch version
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "version") {
-			t.Error("Expected error for non-semver version")
-		}
-	})
-
-	t.Run("missing openapi.specPath", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			Generate: GenerateConfig{
-				PackageName: "main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "openapi.specPath") {
-			t.Error("Expected error for missing openapi.specPath")
-		}
-	})
-
-	t.Run("missing generate.packageName", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.packageName") {
-			t.Error("Expected error for missing generate.packageName")
-		}
-	})
-
-	t.Run("invalid generate.packageName - uppercase", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "Main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.packageName") {
-			t.Error("Expected error for invalid package name")
-		}
-	})
-
-	t.Run("invalid generate.packageName - starts with number", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "1main",
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.packageName") {
-			t.Error("Expected error for package name starting with number")
-		}
-	})
-
-	t.Run("multiple errors", func(t *testing.T) {
-		config := &Config{}
-
-		errors := ValidateConfig(config)
-		if len(errors) < 4 {
-			t.Errorf("Expected at least 4 errors for empty config, got %d", len(errors))
-		}
-	})
-
-	// SpecTypes validation tests
-	t.Run("specTypes enabled with missing outputPath", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:     true,
-					PackageName: "v1",
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.specTypes.outputPath") {
-			t.Error("Expected error for missing outputPath when specTypes.enabled is true")
-		}
-	})
-
-	t.Run("specTypes enabled with missing packageName", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:    true,
-					OutputPath: "pkg/api/v1",
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.specTypes.packageName") {
-			t.Error("Expected error for missing packageName when specTypes.enabled is true")
-		}
-	})
-
-	t.Run("specTypes enabled with invalid packageName", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:     true,
-					OutputPath:  "pkg/api/v1",
-					PackageName: "V1", // Invalid: uppercase
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.specTypes.packageName") {
-			t.Error("Expected error for invalid packageName")
-		}
-	})
-
-	t.Run("specTypes enabled with absolute outputPath", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:     true,
-					OutputPath:  "/absolute/path/to/pkg",
-					PackageName: "v1",
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.specTypes.outputPath") {
-			t.Error("Expected error for absolute outputPath")
-		}
-	})
-
-	t.Run("specTypes enabled with escaping outputPath", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:     true,
-					OutputPath:  "../foo",
-					PackageName: "v1",
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.specTypes.outputPath") {
-			t.Error("Expected error for escaping outputPath")
-		}
-	})
-
-	t.Run("specTypes enabled with current directory outputPath", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:     true,
-					OutputPath:  ".",
-					PackageName: "v1",
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if !hasErrorForField(errors, "generate.specTypes.outputPath") {
-			t.Error("Expected error for current directory outputPath")
-		}
-	})
-
-	t.Run("specTypes enabled with valid config", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled:     true,
-					OutputPath:  "pkg/api/v1",
-					PackageName: "v1",
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		// Should have no specTypes-related errors
-		if hasErrorForField(errors, "generate.specTypes.outputPath") {
-			t.Error("Unexpected error for valid outputPath")
-		}
-		if hasErrorForField(errors, "generate.specTypes.packageName") {
-			t.Error("Unexpected error for valid packageName")
-		}
-		if len(errors) > 0 {
-			t.Errorf("ValidateConfig returned errors for valid config: %v", errors)
-		}
-	})
-
-	t.Run("specTypes disabled - no validation", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				SpecTypes: &SpecTypesConfig{
-					Enabled: false,
-					// Missing outputPath and packageName, but should be OK since enabled=false
-				},
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if len(errors) > 0 {
-			t.Errorf("ValidateConfig returned errors for disabled specTypes: %v", errors)
-		}
-	})
-
-	t.Run("specTypes nil - backward compatible", func(t *testing.T) {
-		config := &Config{
-			Name: "go-build",
-			Kind: KindMCPServer, Profile: "builder",
-			Version: "0.15.0",
-			OpenAPI: OpenAPIConfig{
-				SpecPath: "./spec.openapi.yaml",
-			},
-			Generate: GenerateConfig{
-				PackageName: "main",
-				// SpecTypes is nil
-			},
-		}
-
-		errors := ValidateConfig(config)
-		if len(errors) > 0 {
-			t.Errorf("ValidateConfig returned errors for nil specTypes: %v", errors)
-		}
-	})
+func TestTheDocumentOfForgeDevYamlAndTheGoTypesHaveTheSameKeys(t *testing.T) {
+	documenttest.RequireAgreement(t, api.ForgeDev, "Config", reflect.TypeFor[Config](), "yaml")
 }
 
-func TestValidationError(t *testing.T) {
-	err := ValidationError{
-		Field:   "name",
-		Message: "required field is missing",
+func TestReadConfigReadsEveryKey(t *testing.T) {
+	config, err := readConfigText(t, `name: my-program
+kind: gui
+version: 0.1.0
+description: A program
+language: rust
+generator: forge://example.com/gui
+configGenerator: { engine: "forge://example.com/config", outputDir: src/config }
+capabilities: { platforms: any, frozen: true, incremental: true }
+runtime: { env: [A], files: [b] }
+openapi: { specPath: ./spec.openapi.yaml }
+proto: { specPath: ./x.proto }
+wiring: { specPath: ./wiring.yaml }
+generate:
+  packageName: main
+  buildFunc: B
+  runFunc: R
+  createFunc: C
+  deleteFunc: D
+  handlersFunc: H
+  docsBaseURL: https://example.com/docs
+  specTypes: { enabled: true, outputPath: pkg/api, packageName: api }
+layout:
+  tools: [{ name: get, description: Read, input: In, output: Out, useSpec: true }]
+  commands: [{ name: run, description: Run }]
+  cells: [rest]
+`)
+
+	require.NoError(t, err)
+	require.Equal(t, &Config{
+		Name: "my-program", Kind: "gui", Version: "0.1.0", Description: "A program", Language: "rust",
+		Generator:       "forge://example.com/gui",
+		ConfigGenerator: ConfigGeneratorConfig{Engine: "forge://example.com/config", OutputDir: "src/config"},
+		Capabilities:    &CapabilitiesConfig{Platforms: PlatformsConfig{"any"}, Frozen: true, Incremental: true},
+		Runtime:         &RuntimeConfig{Env: []string{"A"}, Files: []string{"b"}},
+		OpenAPI:         OpenAPIConfig{SpecPath: "./spec.openapi.yaml"},
+		Proto:           ProtoConfig{SpecPath: "./x.proto"},
+		Wiring:          WiringConfig{SpecPath: "./wiring.yaml"},
+		Generate: GenerateConfig{
+			PackageName: "main", BuildFunc: "B", RunFunc: "R", CreateFunc: "C", DeleteFunc: "D", HandlersFunc: "H",
+			DocsBaseURL: "https://example.com/docs",
+			SpecTypes:   &SpecTypesConfig{Enabled: true, OutputPath: "pkg/api", PackageName: "api"},
+		},
+		Layout: &LayoutConfig{
+			Tools:    []ToolConfig{{Name: "get", Description: "Read", Input: "In", Output: "Out", UseSpec: true}},
+			Commands: []CommandConfig{{Name: "run", Description: "Run"}},
+			Extra:    map[string]any{"cells": []any{"rest"}},
+		},
+	}, config)
+	require.Equal(t, map[string]any{
+		"cells":    []any{"rest"},
+		"tools":    []any{map[string]any{"name": "get", "description": "Read", "input": "In", "output": "Out", "useSpec": true}},
+		"commands": []any{map[string]any{"name": "run", "description": "Run"}},
+	}, layoutMap(config))
+}
+
+func TestAnUnknownKeyIsRefusedAtEveryObjectOfForgeDevYaml(t *testing.T) {
+	for _, object := range []string{
+		"planted: x",
+		"runtime: { planted: x }",
+		"capabilities: { planted: x }",
+		"proto: { specPath: a, planted: x }",
+		"wiring: { specPath: a, planted: x }",
+		"configGenerator: { engine: 'forge://a', planted: x }",
+		"layout: { tools: [{ name: a, description: b, input: C, planted: x }] }",
+		"layout: { commands: [{ name: a, description: b, planted: x }] }",
+	} {
+		_, err := readConfigText(t, programYAML+object+"\n")
+		require.ErrorContains(t, err, `the key "planted" is unknown, the keys are `, object)
 	}
 
-	expected := "name: required field is missing"
-	if err.Error() != expected {
-		t.Errorf("Error() = %q, want %q", err.Error(), expected)
+	for _, line := range []string{"openapi: { ", "generate: { "} {
+		_, err := readConfigText(t, strings.Replace(programYAML, line, line+"planted: x, ", 1))
+		require.ErrorContains(t, err, `the key "planted" is unknown, the keys are `, line)
+	}
+
+	_, err := readConfigText(t, strings.Replace(programYAML, "main }", "main, specTypes: { enabled: false, planted: x } }", 1))
+	require.ErrorContains(t, err, `the key "planted" is unknown, the keys are enabled, outputPath, packageName`)
+}
+
+func TestAMistakeInForgeDevYamlIsNamedWithItsPlace(t *testing.T) {
+	for change, message := range map[[2]string]string{
+		{"name: my-program", "name: My-Program"}:                                                                    `forge-dev.yaml:1:7: the value "My-Program" does not match the pattern ^[a-z][a-z0-9-]*$`,
+		{"name: my-program", "name: a" + strings.Repeat("b", 64)}:                                                   "the text has 65 characters, write at most 64 characters",
+		{"name: my-program\n", ""}:                                                                                  `the key "name" is missing, add name`,
+		{"kind: mcp-server", "kind: ''"}:                                                                            "forge-dev.yaml:2:7: the text has 0 characters",
+		{"version: 0.1.0", "version: 0.1"}:                                                                          "forge-dev.yaml:3:10: the value 0.1 is no string, write a text, in quotes when it looks like a number",
+		{"version: 0.1.0", "version: v0.1.0"}:                                                                       `the value "v0.1.0" does not match the pattern`,
+		{"specPath: ./spec.openapi.yaml", ""}:                                                                       `the key "specPath" is missing, add specPath`,
+		{"packageName: main", ""}:                                                                                   `the key "packageName" is missing, add packageName`,
+		{"packageName: main", "packageName: 1a"}:                                                                    `the value "1a" does not match the pattern`,
+		{"packageName: main", "packageName: a, handlersFunc: new"}:                                                  `the value "new" does not match the pattern ^[A-Z]`,
+		{"packageName: main", "packageName: a, docsBaseURL: 'https://a.b/c/'"}:                                      "does not match the pattern ^https?://",
+		{"packageName: main", "packageName: a, docsBaseURL: 'ftp://a.b/c'"}:                                         "does not match the pattern ^https?://",
+		{"kind: mcp-server", "kind: gui\ngenerator: https://a.b"}:                                                   "does not match the pattern ^forge://",
+		{"kind: mcp-server", "kind: gui\nconfigGenerator: https://a.b"}:                                             "does not match the pattern ^forge://",
+		{"kind: mcp-server", "kind: gui\nconfigGenerator: { outputDir: a }"}:                                        `the key "engine" is missing, add engine`,
+		{"kind: mcp-server", "kind: gui\nprofile: generic"}:                                                         "the value \"generic\" is unknown, the values are builder, test-runner, testenv-subengine, dependency-detector",
+		{"kind: mcp-server", "kind: builder\ncapabilities: { platforms: all }"}:                                     `the value "all" does not match the pattern`,
+		{"kind: mcp-server", "kind: a\nlayout: { tools: [{ name: 1a, description: '', input: in, output: out }] }"}: `forge-dev.yaml:3:27: the value "1a" does not match the pattern`,
+		{"kind: mcp-server", "surface: { tools: [] }\nkind: a"}:                                                     `the key "surface" is unknown, .* forge-dev\.yaml lost this key, rename the key to layout`,
+		{"kind: mcp-server", "type: builder"}:                                                                       `forge-dev\.yaml lost this key, write its value into kind`,
+		{"packageName: main", "packageName: main, tools: []"}:                                                       `forge-dev\.yaml lost this key, write the tools into layout\.tools`,
+	} {
+		_, err := readConfigText(t, strings.Replace(programYAML, change[0], change[1], 1))
+		require.Error(t, err, change[1])
+
+		if strings.Contains(message, "lost this key") {
+			require.Regexp(t, message, err.Error())
+		} else {
+			require.ErrorContains(t, err, message)
+		}
 	}
 }
 
-// hasErrorForField checks if any error is for the specified field.
-func hasErrorForField(errors []ValidationError, field string) bool {
-	for _, e := range errors {
-		if e.Field == field {
-			return true
-		}
+func TestAMissingForgeDevYamlIsNamed(t *testing.T) {
+	_, err := ReadConfig(t.TempDir())
+	require.ErrorContains(t, err, "reading config file")
+}
+
+func TestThePackageForTheTypesOfTheSpecNeedsAPlaceInsideOfTheRepository(t *testing.T) {
+	require.Empty(t, validateSpecTypes(nil))
+	require.Empty(t, validateSpecTypes(&SpecTypesConfig{}))
+	require.Empty(t, validateSpecTypes(&SpecTypesConfig{Enabled: true, OutputPath: "pkg/api", PackageName: "api"}))
+
+	for path, message := range map[string]string{
+		"":       "required when specTypes.enabled is true",
+		"/abs":   "output path must be relative, not absolute",
+		"../out": "output path must not escape the project root",
+		"./":     "output path must not be the current directory",
+	} {
+		require.Equal(t, []ValidationError{
+			{Field: "generate.specTypes.outputPath", Message: message},
+			{Field: "generate.specTypes.packageName", Message: "required when specTypes.enabled is true"},
+		}, validateSpecTypes(&SpecTypesConfig{Enabled: true, OutputPath: path}))
 	}
-	return false
 }

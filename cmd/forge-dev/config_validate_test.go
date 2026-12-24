@@ -189,13 +189,13 @@ generate:
 		}
 		found := false
 		for _, err := range output.Errors {
-			if err.Field == "type" {
+			if err.Field == filepath.Join(tmpDir, "forge-dev.yaml")+":2:1 type" {
 				found = true
 				break
 			}
 		}
 		if !found {
-			t.Error("expected error for type field")
+			t.Errorf("expected error for type field, got %v", output.Errors)
 		}
 	})
 

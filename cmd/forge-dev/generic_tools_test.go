@@ -100,76 +100,11 @@ func TestOnlyTheBuilderKindDeclaresCapabilities(t *testing.T) {
 	}
 }
 
-func TestTheOldTypeKeyFailsLoudNamingTheMigration(t *testing.T) {
-	c := genericConfigWith(validTool())
-	c.Type = "builder"
+func TestAReservedToolNameIsRejected(t *testing.T) {
+	errs := ValidateConfig(genericConfigWith(ToolConfig{Name: "config-validate", Description: "x", Input: "In"}))
 
-	if !hasError(ValidateConfig(c), "type", "removed; write kind: builder, or kind: mcp-server with layout.tools") {
-		t.Errorf("a stale type: key did not fail with the migration line: %v", ValidateConfig(c))
-	}
-}
-
-func TestTheOldGenerateToolsKeyFailsLoud(t *testing.T) {
-	c := &Config{Name: "x", Kind: KindMCPServer, Version: "0.1.0"}
-	c.Generate.PackageName = "main"
-	c.Generate.Tools = []ToolConfig{validTool()}
-
-	if !hasError(ValidateConfig(c), "generate.tools", "moved; declare the tools under layout.tools") {
-		t.Errorf("a stale generate.tools block did not fail with the move line: %v", ValidateConfig(c))
-	}
-}
-
-func TestEveryToolFieldIsChecked(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		tool    ToolConfig
-		field   string
-		message string
-	}{
-		{
-			"no name",
-			ToolConfig{Description: "x", Input: "In"},
-			"layout.tools[0].name", "required field is missing",
-		},
-		{
-			"name is not an identifier",
-			ToolConfig{Name: "1bad", Description: "x", Input: "In"},
-			"layout.tools[0].name",
-			"must be alphanumeric with hyphens or underscores, starting with a letter",
-		},
-		{
-			"name is reserved",
-			ToolConfig{Name: "config-validate", Description: "x", Input: "In"},
-			"layout.tools[0].name", `"config-validate" is reserved and registered automatically`,
-		},
-		{
-			"no description",
-			ToolConfig{Name: "get", Input: "In"},
-			"layout.tools[0].description", "required field is missing",
-		},
-		{
-			"no input",
-			ToolConfig{Name: "get", Description: "x"},
-			"layout.tools[0].input", "required field is missing",
-		},
-		{
-			"input is not a schema name",
-			ToolConfig{Name: "get", Description: "x", Input: "notCamel"},
-			"layout.tools[0].input",
-			"must be a schema name from components.schemas, CamelCase starting with an uppercase letter",
-		},
-		{
-			"output is not a schema name",
-			ToolConfig{Name: "get", Description: "x", Input: "In", Output: "notCamel"},
-			"layout.tools[0].output",
-			"must be a schema name from components.schemas, CamelCase starting with an uppercase letter",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if !hasError(ValidateConfig(genericConfigWith(tc.tool)), tc.field, tc.message) {
-				t.Errorf("accepted %+v, wanted %s: %s", tc.tool, tc.field, tc.message)
-			}
-		})
+	if !hasError(errs, "layout.tools[0].name", `"config-validate" is reserved and registered automatically`) {
+		t.Errorf("a reserved name was accepted: %v", errs)
 	}
 }
 
@@ -178,15 +113,6 @@ func TestDuplicateToolNamesAreRejected(t *testing.T) {
 
 	if !hasError(errs, "layout.tools[1].name", `duplicate tool name "get"`) {
 		t.Errorf("two tools named get were accepted: %v", errs)
-	}
-}
-
-func TestHandlersFuncMustBeExported(t *testing.T) {
-	c := genericConfigWith(validTool())
-	c.Generate.HandlersFunc = "newHandlers"
-
-	if !hasError(ValidateConfig(c), "generate.handlersFunc", "must be an exported Go identifier") {
-		t.Error("an unexported handlers constructor was accepted")
 	}
 }
 

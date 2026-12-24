@@ -53,6 +53,15 @@ components:
           type: object
           x-spec-of: generator
           description: Structure of the program. forge-dev reads tools and commands, and a generator defines its own keys
+          properties:
+            tools:
+              type: array
+              description: Tools of a program of the kind mcp-server
+              items: { $ref: "#/components/schemas/ToolConfig" }
+            commands:
+              type: array
+              description: Commands of a program of the kind cli
+              items: { $ref: "#/components/schemas/CommandConfig" }
           additionalProperties: true
         version:
           type: string
@@ -143,8 +152,12 @@ components:
           description: Systems that the builder can build for. any, host, or a list such as [linux/amd64]
           oneOf:
             - type: string
+              pattern: "^(any|host|[^/]+/[^/]+)$"
             - type: array
-              items: { type: string }
+              minItems: 1
+              items:
+                type: string
+                pattern: "^(any|host|[^/]+/[^/]+)$"
         frozen:
           type: boolean
           description: The builder checks the dependency lock file and never repairs the file
