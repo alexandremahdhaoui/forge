@@ -57,6 +57,8 @@ Run generation:
 forge build generate-my-engine  # Assuming forge.yaml has the build target
 ```
 
+The generated engine has the MCP tool `openapi`. The tool returns the text of `spec.openapi.yaml`, and `forge config validate` checks each `spec` in `forge.yaml` against this text.
+
 ## What goes in forge-dev.yaml?
 
 | Field | Required | Description |
