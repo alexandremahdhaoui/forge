@@ -61,15 +61,10 @@ func (c *testenvCommands) cmdDelete(testID string) error {
 		if strings.HasPrefix(testSpec.Testenv, "forge://") {
 			fmt.Fprintf(os.Stderr, "Tearing down %s...\n", testSpec.Testenv)
 
-			params := map[string]any{}
-			if testSpec.Testenv == "forge://test-report" {
-				params["reportID"] = testID
-			} else {
-				params["testID"] = testID
-				params["metadata"] = env.Metadata
-			}
-
-			if _, err := c.callEngine(testSpec.Testenv, "delete", params); err != nil {
+			if _, err := c.callEngine(testSpec.Testenv, "delete", map[string]any{
+				"testID":   testID,
+				"metadata": env.Metadata,
+			}); err != nil {
 				cleanupErr = fmt.Errorf("failed to delete with %s: %w", testSpec.Testenv, err)
 			} else {
 				fmt.Fprintf(os.Stderr, "  ✓ %s teardown complete\n", testSpec.Testenv)

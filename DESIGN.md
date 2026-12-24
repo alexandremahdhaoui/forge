@@ -433,7 +433,6 @@ All 12 MCP tool inputs accept an optional `cwd` field (JSON tag `"cwd"`) that ov
 | Test runners | `run` |
 | Testenv managers | `create`, `get`, `list`, `delete` |
 | Dependency detectors | `detectDependencies` |
-| Test report management | `get`, `list`, `delete` |
 
 ### Component Catalog
 
@@ -456,7 +455,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | go-test | `cmd/go-test` | Test Runner | `run` |
 | go-lint-tags | `cmd/go-lint-tags` | Test Runner | `run` |
 | generic-test-runner | `cmd/generic-test-runner` | Test Runner | `run` |
-| test-report | `cmd/test-report` | Test Management | `get`, `list`, `delete` |
 | go-format | `cmd/go-format` | Code Quality | `build` |
 | go-lint | `cmd/go-lint` | Code Quality | `run` |
 | go-lint-licenses | `cmd/go-lint-licenses` | Code Quality | `run` |

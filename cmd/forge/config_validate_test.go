@@ -101,10 +101,9 @@ func TestExtractEngineURIs_TestOnly(t *testing.T) {
 				Spec:    map[string]interface{}{"packages": []string{"./..."}},
 			},
 			{
-				Name:    "lint",
-				Runner:  "forge://go-lint",
-				Testenv: "noop", // "noop" testenv should not be extracted
-				Spec:    nil,
+				Name:   "lint",
+				Runner: "forge://go-lint",
+				Spec:   nil,
 			},
 		},
 	}

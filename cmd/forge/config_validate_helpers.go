@@ -95,8 +95,7 @@ func extractEngineURIs(spec forge.Spec) []engineReference {
 			})
 		}
 
-		// Extract testenv URI if set and not "noop" or empty
-		if ts.Testenv != "" && ts.Testenv != "noop" && !seen[ts.Testenv] {
+		if ts.Testenv != "" && !seen[ts.Testenv] {
 			seen[ts.Testenv] = true
 			refs = append(refs, engineReference{
 				URI:      ts.Testenv,

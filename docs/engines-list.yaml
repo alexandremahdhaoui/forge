@@ -49,8 +49,6 @@ engines:
     path: cmd/license-header
   - name: license-lint
     path: cmd/license-lint
-  - name: test-report
-    path: cmd/test-report
   - name: testenv
     path: cmd/testenv
   - name: testenv-helm-install

@@ -143,12 +143,6 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `go-lint-tags` | Verifies all test files have build tags. |
 | `generic-test-runner` | Wraps any shell command as a test. |
 
-**Test Management (1):**
-
-| Tool | Purpose |
-|---|---|
-| `test-report` | Aggregates and queries test reports. |
-
 **Code Quality (5):**
 
 | Tool | Purpose |

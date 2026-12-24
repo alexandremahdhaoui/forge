@@ -475,11 +475,10 @@ func handleTestCreateTool(
 		}, nil, nil
 	}
 
-	// Handle "noop" engine (no environment management)
-	if testSpec.Testenv == "" || testSpec.Testenv == "noop" {
+	if IsTestReportStage(testSpec) {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage %s has no engine configured (engine is 'noop')", testSpec.Name)},
+				&mcp.TextContent{Text: fmt.Sprintf("Test stage %s declares no testenv and stores test reports only", testSpec.Name)},
 			},
 			IsError: true,
 		}, nil, nil

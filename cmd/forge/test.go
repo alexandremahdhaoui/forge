@@ -115,27 +115,19 @@ func findTestSpec(specs []forge.TestSpec, name string) *forge.TestSpec {
 	return nil
 }
 
-// IsTestReportStage returns true if the stage uses test-report (default testenv).
-// This means the stage stores test reports only and does not create persistent environments.
 func IsTestReportStage(testSpec *forge.TestSpec) bool {
-	return testSpec.Testenv == "forge://test-report"
+	return testSpec.Testenv == ""
 }
 
 // testCreateEnv creates a test environment via the engine.
 func testCreateEnv(testSpec *forge.TestSpec) error {
-	// Check if this is a test-report stage
 	if IsTestReportStage(testSpec) {
 		return fmt.Errorf(
-			"stage '%s' uses test-report for test result storage only.\n"+
+			"stage '%s' declares no testenv and stores test reports only.\n"+
 				"No environment creation is needed or supported.\n"+
 				"To run tests: forge test run %s\n"+
 				"To list test reports: forge test list %s",
 			testSpec.Name, testSpec.Name, testSpec.Name)
-	}
-
-	// Handle "noop" engine (no environment management)
-	if testSpec.Testenv == "" || testSpec.Testenv == "noop" {
-		return fmt.Errorf("test stage %s has no engine configured (engine is 'noop')", testSpec.Name)
 	}
 
 	// Load config and resolve engine path
@@ -196,7 +188,6 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 		format = outputFormatYAML
 	}
 
-	// Check if this is test-report with "default" ID
 	if IsTestReportStage(testSpec) && envID == "default" {
 		// Return synthetic environment description
 		syntheticEnv := map[string]interface{}{
@@ -205,7 +196,7 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 			"type":    "test-report",
 			"runtime": "none",
 			"description": fmt.Sprintf(
-				"This stage uses test-report for test result storage only.\n"+
+				"This stage declares no testenv and stores test reports only.\n"+
 					"No persistent test environment is created.\n"+
 					"Test reports are stored in the artifact store and can be listed with:\n"+
 					"  forge test list %s", testSpec.Name),
@@ -223,7 +214,6 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 		return nil
 	}
 
-	// For non-test-report or non-default ID, get actual environment
 	// Read forge configuration to get artifact store path
 	config, err := forge.ReadSpec()
 	if err != nil {
@@ -275,38 +265,12 @@ func testDeleteEnv(testSpec *forge.TestSpec, args []string) error {
 	}
 	force := stringSliceContains(args[1:], "--force")
 
-	// Check if this is a test-report stage
 	if IsTestReportStage(testSpec) {
 		return fmt.Errorf(
-			"stage '%s' uses test-report for test result storage only.\n"+
+			"stage '%s' declares no testenv and stores test reports only.\n"+
 				"No environment exists to delete.\n"+
 				"To delete test reports, use: forge test delete %s <TEST-ID>",
 			testSpec.Name, testSpec.Name)
-	}
-
-	// Handle noop engine (just remove from artifact store)
-	if testSpec.Testenv == "" || testSpec.Testenv == "noop" {
-		config, err := loadConfig()
-		if err != nil {
-			return fmt.Errorf("failed to read forge.yaml: %w", err)
-		}
-		artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-		if err != nil {
-			return fmt.Errorf("failed to get artifact store path: %w", err)
-		}
-
-		reports, err := guardEnvironmentReports(artifactStorePath, envID, force)
-		if err != nil {
-			return err
-		}
-
-		if err := forge.AtomicDeleteTestEnvironment(artifactStorePath, envID); err != nil {
-			return fmt.Errorf("failed to delete test environment: %w", err)
-		}
-
-		fmt.Printf("Deleted test environment: %s\n", envID)
-
-		return removeEnvironmentReports(artifactStorePath, reports)
 	}
 
 	config, err := forge.ReadSpec()
@@ -329,15 +293,9 @@ func testDeleteEnv(testSpec *forge.TestSpec, args []string) error {
 		return fmt.Errorf("failed to resolve engine: %w", err)
 	}
 
-	// Determine the parameter name based on engine
-	paramName := "testID"
-	if strings.Contains(testSpec.Testenv, "test-report") {
-		paramName = "reportID"
-	}
-
 	// Call engine delete tool
 	result, err := callMCPEngine(command, args, "delete", map[string]any{
-		paramName: envID,
+		"testID": envID,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to delete: %w", err)
@@ -361,7 +319,6 @@ func testListEnvironments(testSpec *forge.TestSpec, args []string) error {
 	// Parse output format flag
 	format, _ := parseOutputFormat(args)
 
-	// Check if this stage uses test-report
 	if IsTestReportStage(testSpec) {
 		// Return synthetic "default" entry
 		syntheticEnv := map[string]string{
@@ -383,7 +340,6 @@ func testListEnvironments(testSpec *forge.TestSpec, args []string) error {
 		return nil
 	}
 
-	// For non-test-report stages, list actual environments
 	config, err := forge.ReadSpec()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
@@ -612,8 +568,7 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		}
 
 		// No ENV_ID provided - auto-create if needed (existing behavior)
-		// Skip auto-creation for test-report stages (they don't need environments)
-		if testSpec.Testenv != "" && testSpec.Testenv != "noop" && !IsTestReportStage(testSpec) {
+		if !IsTestReportStage(testSpec) {
 			// Resolve engine URI (handles aliases)
 			command, engineArgs, err := resolveEngine(testSpec.Testenv, config)
 			if err != nil {

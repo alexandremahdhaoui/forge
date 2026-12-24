@@ -114,8 +114,7 @@ test:
 		// Test that we can execute an MCP server directly
 		// This verifies the go run command construction works
 
-		// We'll test with test-report which is a simple MCP server
-		cmd := exec.Command("go", "run", "github.com/alexandremahdhaoui/forge/cmd/test-report", "--version")
+		cmd := exec.Command("go", "run", "github.com/alexandremahdhaoui/forge/cmd/go-lint-tags", "--version")
 		cmd.Dir = tmpDir
 		cmd.Env = append(os.Environ(), "FORGE_RUN_LOCAL_ENABLED=true", fmt.Sprintf("FORGE_RUN_LOCAL_BASEDIR=%s", forgeRepo))
 
@@ -123,7 +122,7 @@ test:
 		if err != nil {
 			t.Logf("Command output: %s", string(output))
 			// Don't fail the test if --version doesn't work, just log it
-			t.Logf("Note: go run test-report --version returned error (this may be expected): %v", err)
+			t.Logf("Note: go run go-lint-tags --version returned error (this may be expected): %v", err)
 		} else {
 			t.Logf("Successfully executed MCP server via go run: %s", strings.TrimSpace(string(output)))
 		}

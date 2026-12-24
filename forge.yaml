@@ -61,8 +61,6 @@ engines:
     engine: ./cmd/go-lint-tags
   - alias: go-test
     engine: ./cmd/go-test
-  - alias: test-report
-    engine: ./cmd/test-report
   - alias: testenv-helm-install
     engine: ./cmd/testenv-helm-install
   - alias: testenv-kind
@@ -174,7 +172,6 @@ test:
   # -- lint-tags - verify all test files have build tags
   - name: lint-tags
     runner: "forge://go-lint-tags"
-    # -- default value for setup is "forge://test-report"
 
   - name: lint-license
     runner: "forge://license-lint"
@@ -395,11 +392,6 @@ build:
     platforms: [linux/amd64, linux/arm64]
   - name: generic-test-runner
     src: ./cmd/generic-test-runner
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
-  - name: test-report
-    src: ./cmd/test-report
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]

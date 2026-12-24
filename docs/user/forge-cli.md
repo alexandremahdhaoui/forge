@@ -410,7 +410,6 @@ Add a lint test stage:
 # forge.yaml
 test:
   - name: lint
-    engine: "noop"  # No environment needed
     runner: "forge://go-lint"
 ```
 
@@ -533,9 +532,8 @@ Define test stages in `forge.yaml`:
 ```yaml
 # forge.yaml
 test:
-  # Unit tests - test-report only (no environment)
+  # Unit tests - test reports only (no environment)
   - name: unit
-    testenv: "forge://test-report"
     runner: "forge://go-test"
 
   # Integration tests - creates Kind cluster automatically
@@ -545,24 +543,21 @@ test:
 
   # E2E tests
   - name: e2e
-    testenv: "forge://test-report"
     runner: "forge://forge-e2e"
 
   # Linting as a test stage
   - name: lint
-    testenv: "forge://test-report"
     runner: "forge://go-lint"
 ```
 
 **Test Environment Types:**
-- `forge://test-report` - Test report storage only (no persistent environment)
+- No line `testenv` - Test report storage only (no persistent environment)
   - Use for unit tests, linting, and other tests that don't need infrastructure
   - Shows synthetic "default" environment in `list-env`
   - Rejects `create-env` and `delete-env` operations
 - `forge://testenv` - Full test environment orchestrator
   - Creates Kind clusters, registries, and other infrastructure
   - Supports persistent environments for debugging
-- `noop` or empty - Legacy option (equivalent to `forge://test-report`)
 
 ### Run Tests
 
@@ -733,7 +728,7 @@ forge test get-env integration <ENV_ID>
 forge test delete-env integration <ENV_ID>
 ```
 
-**Note:** Stages using `forge://test-report` (like unit, lint) don't support environment management. They show a synthetic "default" environment and reject create/delete operations.
+**Note:** Stages without a line `testenv` (like unit, lint) don't support environment management. They show a synthetic "default" environment and reject create/delete operations.
 
 ### Test Workflow Example
 

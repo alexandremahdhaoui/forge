@@ -23,7 +23,7 @@ go test ./internal/enginetest -v
 
 ### Test Coverage
 
-The package tests all 18 engines:
+The package tests these engines:
 
 | Engine | Version Support | MCP Support |
 |--------|----------------|-------------|
@@ -38,7 +38,6 @@ The package tests all 18 engines:
 | go-test | ✅ | ✅ |
 | go-lint-tags | ✅ | ✅ |
 | generic-test-runner | ✅ | ✅ |
-| test-report | ✅ | ✅ |
 | go-format | ✅ | ✅ |
 | go-lint | ✅ | ✅ |
 | go-gen-mocks | ✅ | ✅ |

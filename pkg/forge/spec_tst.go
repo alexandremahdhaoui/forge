@@ -49,7 +49,7 @@ func (ts *TestSpec) Validate() error {
 		errs.Add(err)
 	}
 
-	if ts.Testenv != "" && ts.Testenv != "noop" {
+	if ts.Testenv != "" {
 		if err := ValidateURI(ts.Testenv, "TestSpec.testenv"); err != nil {
 			errs.Add(err)
 		}

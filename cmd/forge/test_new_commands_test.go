@@ -33,34 +33,15 @@ func TestIsTestReportStage(t *testing.T) {
 		want     bool
 	}{
 		{
-			name: "test-report stage",
-			testSpec: &forge.TestSpec{
-				Name:    "unit",
-				Testenv: "forge://test-report",
-			},
-			want: true,
+			name:     "a stage without a testenv",
+			testSpec: &forge.TestSpec{Name: "unit"},
+			want:     true,
 		},
 		{
-			name: "non test-report stage",
+			name: "a stage with a testenv",
 			testSpec: &forge.TestSpec{
 				Name:    "integration",
 				Testenv: "forge://testenv",
-			},
-			want: false,
-		},
-		{
-			name: "empty testenv",
-			testSpec: &forge.TestSpec{
-				Name:    "custom",
-				Testenv: "",
-			},
-			want: false,
-		},
-		{
-			name: "noop testenv",
-			testSpec: &forge.TestSpec{
-				Name:    "noop",
-				Testenv: "noop",
 			},
 			want: false,
 		},
@@ -182,9 +163,9 @@ func TestParseOutputFormat(t *testing.T) {
 // TestFindTestSpec tests finding test specs by name
 func TestFindTestSpec(t *testing.T) {
 	specs := []forge.TestSpec{
-		{Name: "unit", Testenv: "forge://test-report"},
+		{Name: "unit"},
 		{Name: "integration", Testenv: "forge://testenv"},
-		{Name: "e2e", Testenv: "forge://test-report"},
+		{Name: "e2e"},
 	}
 
 	tests := []struct {
@@ -322,7 +303,6 @@ artifactStorePath: .ignore.artifact-store.yaml
 test:
   - name: unit
     runner: forge://go-test
-    testenv: forge://test-report
   - name: integration
     runner: forge://go-test
     testenv: forge://testenv
@@ -369,10 +349,7 @@ test:
 
 // TestTestCreateEnvRejectsTestReport tests that create-env rejects test-report stages
 func TestTestCreateEnvRejectsTestReport(t *testing.T) {
-	testSpec := &forge.TestSpec{
-		Name:    "unit",
-		Testenv: "forge://test-report",
-	}
+	testSpec := &forge.TestSpec{Name: "unit"}
 
 	err := testCreateEnv(testSpec)
 	if err == nil {
@@ -381,7 +358,7 @@ func TestTestCreateEnvRejectsTestReport(t *testing.T) {
 
 	errMsg := err.Error()
 	expectedPhrases := []string{
-		"uses test-report",
+		"declares no testenv",
 		"no environment creation",
 		"forge test run",
 		"forge test list",
@@ -396,10 +373,7 @@ func TestTestCreateEnvRejectsTestReport(t *testing.T) {
 
 // TestTestDeleteEnvRejectsTestReport tests that delete-env rejects test-report stages
 func TestTestDeleteEnvRejectsTestReport(t *testing.T) {
-	testSpec := &forge.TestSpec{
-		Name:    "unit",
-		Testenv: "forge://test-report",
-	}
+	testSpec := &forge.TestSpec{Name: "unit"}
 
 	err := testDeleteEnv(testSpec, []string{"default"})
 	if err == nil {
@@ -408,7 +382,7 @@ func TestTestDeleteEnvRejectsTestReport(t *testing.T) {
 
 	errMsg := err.Error()
 	expectedPhrases := []string{
-		"uses test-report",
+		"declares no testenv",
 		"no environment exists",
 		"forge test delete",
 	}

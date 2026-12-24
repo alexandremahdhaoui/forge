@@ -157,7 +157,6 @@ Every tool of Forge is an MCP server.
 | Dependency Detection | 1 | go-dependency-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 5 | testenv, testenv-kind, testenv-lcr, testenv-helm-install, testenv-stub | Orchestrate Kind clusters, TLS registries, Helm charts, stubs |
 | Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
-| Test Management | 1 | test-report | Aggregate and query test reports |
 | Code Quality | 5 | go-format, go-lint, go-lint-licenses, license-header, license-lint | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |
 
