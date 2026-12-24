@@ -105,7 +105,7 @@ func IsGeneratedFile(path string) (bool, error) {
 }
 
 func ApacheHeader(holder string, year int) string {
-	return renderHeader(slashHeader, holder, year, "\n") + "\n"
+	return renderHeader(slashHeader, copyrightOf(holder, year), "\n") + "\n"
 }
 
 func PrependHeader(path, holder string, year int) error {

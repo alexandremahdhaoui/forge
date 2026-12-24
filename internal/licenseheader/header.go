@@ -235,6 +235,14 @@ func withoutByteOrderMark(content []byte) []byte {
 }
 
 func insertHeader(lang language, content []byte, holder string, year int) []byte {
+	return insertCopyright(lang, content, copyrightOf(holder, year))
+}
+
+func copyrightOf(holder string, year int) string {
+	return fmt.Sprintf("Copyright %d %s", year, holder)
+}
+
+func insertCopyright(lang language, content []byte, copyright string) []byte {
 	lineEnd := "\n"
 	if firstLineEndsInCRLF.Match(content) {
 		lineEnd = "\r\n"
@@ -259,7 +267,7 @@ func insertHeader(lang language, content []byte, holder string, year int) []byte
 		updated.WriteString(lang.blankLine + lineEnd)
 	}
 
-	updated.WriteString(renderHeader(lang.headerFor(text), holder, year, lineEnd))
+	updated.WriteString(renderHeader(lang.headerFor(text), copyright, lineEnd))
 
 	if len(rest) > 0 {
 		updated.WriteString(lang.blankLine + lineEnd)
@@ -277,15 +285,14 @@ func (l language) headerFor(text []byte) headerStyle {
 	return l.header
 }
 
-func renderHeader(style headerStyle, holder string, year int, lineEnd string) string {
+func renderHeader(style headerStyle, copyright, lineEnd string) string {
 	var lines []string
 
 	if style.open != "" {
 		lines = append(lines, style.open)
 	}
 
-	notice := fmt.Sprintf("Copyright %d %s%s", year, holder, noticeAfterHolder)
-	for _, line := range strings.Split(notice, "\n") {
+	for _, line := range strings.Split(copyright+noticeAfterHolder, "\n") {
 		lines = append(lines, strings.TrimRight(style.prefix+line, " "))
 	}
 

@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/alexandremahdhaoui/forge/internal/licenseheader"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -103,6 +104,11 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return nil, fmt.Errorf("docs/usage.md is required but not found at %s", usagePath)
 	}
 
+	licensePath, copyright, err := licenseheader.CopyrightAbove(srcDir)
+	if err != nil {
+		return nil, fmt.Errorf("reading the license for the header of the generated files: %w", err)
+	}
+
 	configPath := filepath.Join(srcDir, ConfigFileName)
 
 	checksum, err := ComputeSourceChecksum(configPath, config.specPaths(srcDir)...)
@@ -173,7 +179,18 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 		log.Printf("forge-dev: successfully generated %d files for %s", len(generatedFiles), config.Name)
 
-		dependencies, err := recordedFiles(srcDir, configPath, config.specPaths(srcDir), usagePath, generatedFiles, specTypesCtx)
+		outputs := generatedPaths(srcDir, generatedFiles, specTypesCtx)
+		if err := addLicenseHeaders(outputs, copyright); err != nil {
+			return nil, err
+		}
+
+		inputs := append([]string{configPath}, config.specPaths(srcDir)...)
+		inputs = append(inputs, usagePath)
+		if licensePath != "" {
+			inputs = append(inputs, licensePath)
+		}
+
+		dependencies, err := recordedFiles(append(inputs, outputs...))
 		if err != nil {
 			return nil, err
 		}
@@ -442,15 +459,23 @@ func generateSharedDocs(srcDir string, config *Config, types []ForgeTypeDefiniti
 	return nil
 }
 
-// recordedFiles is what a cell was generated from and what it wrote, each
-// with its digest: forge-dev.yaml, the spec documents, docs/usage.md, and
-// every generated file. Listing the outputs is what makes a hand-edited
-// generated file a stale artifact: its digest no longer matches, so the
-// next build regenerates it with no flag asking. A generated file that is
-// not at the cell root lives under the spec types' output directory.
-func recordedFiles(srcDir, configPath string, specPaths []string, usagePath string, generated []string, specTypesCtx *SpecTypesContext) ([]forge.ArtifactDependency, error) {
-	paths := append([]string{configPath}, specPaths...)
-	paths = append(paths, usagePath)
+func addLicenseHeaders(paths []string, copyright string) error {
+	for _, path := range paths {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("reading %s for the license header: %w", path, err)
+		}
+
+		if err := os.WriteFile(path, licenseheader.AddToGenerated(path, content, copyright), 0o644); err != nil {
+			return fmt.Errorf("writing the license header of %s: %w", path, err)
+		}
+	}
+
+	return nil
+}
+
+func generatedPaths(srcDir string, generated []string, specTypesCtx *SpecTypesContext) []string {
+	var paths []string
 
 	for _, name := range generated {
 		candidates := []string{filepath.Join(srcDir, name)}
@@ -471,6 +496,10 @@ func recordedFiles(srcDir, configPath string, specPaths []string, usagePath stri
 		}
 	}
 
+	return paths
+}
+
+func recordedFiles(paths []string) ([]forge.ArtifactDependency, error) {
 	seen := map[string]bool{}
 	deps := make([]forge.ArtifactDependency, 0, len(paths))
 

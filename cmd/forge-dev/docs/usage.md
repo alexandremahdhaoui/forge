@@ -152,6 +152,19 @@ generated file's header is provenance only:
 // SourceChecksum: sha256:abc123...
 ```
 
+## Which license header do generated files get?
+
+Every generated file gets the Apache License 2.0 header below its first lines. The copyright line comes from the `LICENSE` file at the root of the git repository, so the header names the same holder and the same year. A new holder in `LICENSE` generates the files again.
+
+| Repository | Header |
+|---|---|
+| `LICENSE` holds the Apache License 2.0 with a holder | Every generated file whose language has comments. JSON and Markdown files get none |
+| `LICENSE` holds another license | None |
+| `LICENSE` is missing or holds no holder | forge-dev refuses the build and names the repair `forge build license-headers` |
+| The directory belongs to no git repository | None |
+
+A generator writes no header. forge-dev adds the header to the files of every generator, also to the files of an external generator.
+
 ## What's next?
 
 - [schema.md](schema.md) - Configuration reference

@@ -80,12 +80,18 @@ func readLicense(root string, paths []string) (licenseFile, error) {
 	return license, nil
 }
 
-func holderOfApacheLicense(text string) (string, bool) {
+func copyrightOfApacheLicense(text string) string {
 	aboveOriginal, belowOriginal, _ := aroundCopyrightLine(apacheLicense, func(string, string) bool { return true })
 
 	_, _, line := aroundCopyrightLine(text, func(above, below string) bool {
 		return above == aboveOriginal && below == belowOriginal
 	})
+
+	return line
+}
+
+func holderOfApacheLicense(text string) (string, bool) {
+	line := copyrightOfApacheLicense(text)
 	if line == "" {
 		return "", false
 	}
