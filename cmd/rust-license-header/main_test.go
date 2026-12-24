@@ -14,12 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The scan/detect/write logic (idempotency, year preservation, exclude
-// dirs, generated-file skip) is tested once in internal/licenseheader,
-// shared with go-license-header and go-lint-licenses. This file only
-// covers this engine's own wiring: building a real Spec and running it
-// end to end against a real directory.
-
 package main
 
 import (

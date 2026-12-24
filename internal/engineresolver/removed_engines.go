@@ -21,6 +21,7 @@ var repairOfRemovedEngine = map[string]string{
 	"parallel-test-runner":        "write each item of spec.runners as its own entry below test",
 	"go-gen-mocks-dep-detector":   "delete the line that names it, go-gen-mocks runs at each build and needs no list of files",
 	"go-gen-openapi-dep-detector": "delete the line that names it, go-gen-openapi runs at each build and needs no list of files",
+	"go-license-header":           "name license-header, which covers every language and reads spec.holder and spec.exclude",
 }
 
 func refuseRemovedEngine(engineURI, name string) error {

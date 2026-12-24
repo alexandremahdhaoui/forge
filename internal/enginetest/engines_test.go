@@ -102,7 +102,6 @@ func TestEnginesList(t *testing.T) {
 		"container-build-simple": true,
 		"go-gen-bpf":             true,
 		"go-gen-protobuf":        true,
-		"go-license-header":      true,
 		"rust-license-header":    true,
 		"license-header":         true,
 		"license-lint":           true,
@@ -150,7 +149,6 @@ func TestMCPEnginesConfiguration(t *testing.T) {
 		"container-build-simple": true,
 		"go-gen-bpf":             true,
 		"go-gen-protobuf":        true,
-		"go-license-header":      true,
 		"rust-license-header":    true,
 		"license-header":         true,
 		"license-lint":           true,
@@ -210,7 +208,7 @@ func TestEveryBuildEngineHoldsThePlatformContract(t *testing.T) {
 	buildEngines := map[string]bool{
 		"container-build": true, "forge-dev": true, "go-format": true, "go-gen-bpf": true,
 		"go-gen-mocks": true, "go-gen-openapi": true, "go-gen-protobuf": true,
-		"go-license-header": true, "rust-license-header": true, "license-header": true,
+		"rust-license-header": true, "license-header": true,
 	}
 	for name := range declaresAny {
 		buildEngines[name] = true
@@ -248,7 +246,7 @@ func TestEveryBuildEngineNeverWritesALockfile(t *testing.T) {
 		"go-build": true, "generic-builder": true, "container-build-simple": true,
 		"container-build": true, "forge-dev": true, "go-format": true, "go-gen-bpf": true,
 		"go-gen-mocks": true, "go-gen-openapi": true, "go-gen-protobuf": true,
-		"go-license-header": true, "rust-license-header": true, "license-header": true,
+		"rust-license-header": true, "license-header": true,
 	}
 
 	for _, engine := range enginetest.AllEngines(repoRoot) {

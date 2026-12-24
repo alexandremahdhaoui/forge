@@ -83,8 +83,6 @@ engines:
     engine: ./cmd/go-gen-protobuf
   - alias: container-build-simple
     engine: ./cmd/container-build-simple
-  - alias: go-license-header
-    engine: ./cmd/go-license-header
   - alias: rust-license-header
     engine: ./cmd/rust-license-header
   - alias: license-header
@@ -360,11 +358,6 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     platforms: [linux/amd64, linux/arm64]
-  - name: go-license-header
-    src: ./cmd/go-license-header
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms: [linux/amd64, linux/arm64]
   - name: go-lint
     src: ./cmd/go-lint
     dest: ./build/bin
@@ -460,9 +453,6 @@ build:
     engine: forge://forge-dev
   - name: gen-rust-license-header
     src: ./cmd/rust-license-header
-    engine: forge://forge-dev
-  - name: gen-go-license-header
-    src: ./cmd/go-license-header
     engine: forge://forge-dev
   - name: gen-go-gen-bpf
     src: ./cmd/go-gen-bpf

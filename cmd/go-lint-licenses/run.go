@@ -104,10 +104,6 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 
 // verifyLicenses performs the license verification and returns results.
 // Returns (filesWithoutLicense, totalFiles, error).
-//
-// File discovery and header detection live in internal/licenseheader,
-// shared with go-license-header (which fixes what this only reports) and
-// rust-license-header.
 func verifyLicenses(rootDir string) ([]string, int, error) {
 	goFiles, err := licenseheader.FindFiles(rootDir, []string{".go"}, licenseheader.DefaultExcludeDirs())
 	if err != nil {
