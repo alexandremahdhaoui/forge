@@ -89,7 +89,7 @@ license-lint fails in these cases:
 - A file that `portions` does not list carries a declared line, or a line that starts with `Portions` and names a copyright
 - A listed file never gets a header, for example a JSON file or a generated file
 
-Both engines refuse an entry that matches no file, an entry without files, and a file that stands in `exclude` and in `portions`. An entry in `files` has the same form as an entry in `exclude`.
+Both engines refuse an entry that matches no file, an entry without `files` or `notice`, two entries that give one file the same line, and a file that stands in `exclude` and in `portions`. An entry in `files` has the same form as an entry in `exclude`.
 
 ## Which files get a header?
 

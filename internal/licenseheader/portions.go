@@ -31,31 +31,35 @@ var portionLine = regexp.MustCompile(`(?i)^portions\b.*\bcopyright\b`)
 func (r repository) matchPortions(portions []Portion, excluded map[string]bool) (map[string][]string, error) {
 	notices := make(map[string][]string)
 
-	for _, portion := range portions {
+	for index, portion := range portions {
 		notice := strings.Join(strings.Fields(portion.Notice), " ")
-		if notice == "" || commentText(notice) != notice || holderThatBreaksAComment.MatchString(portion.Notice) {
-			return nil, fmt.Errorf("the notice %q of portions cannot stand in a comment: give a text on one line without */, -- or }}", portion.Notice)
+		if notice == "" {
+			return nil, fmt.Errorf("portions[%d].notice is empty: write the line that names the author of the ported code", index)
+		}
+		if commentText(notice) != notice || holderThatBreaksAComment.MatchString(portion.Notice) {
+			return nil, fmt.Errorf("portions[%d].notice %q cannot stand in a comment: give a text on one line without */, -- or }}", index, portion.Notice)
 		}
 		if len(portion.Files) == 0 {
-			return nil, fmt.Errorf("the portions entry with the notice %q lists no file: list the files or remove the entry", notice)
+			return nil, fmt.Errorf("portions[%d].files is empty: list the files that carry the line %q", index, notice)
 		}
 
 		for _, entry := range portion.Files {
 			matched, err := r.pathsMatching(entry)
 			if err != nil {
-				return nil, fmt.Errorf("reading the portions entry %q: %w", entry, err)
+				return nil, fmt.Errorf("portions[%d].files: reading the entry %q: %w", index, entry, err)
 			}
 			if len(matched) == 0 {
-				return nil, fmt.Errorf("the portions entry %q matches no file of the repository: correct or remove the entry", entry)
+				return nil, fmt.Errorf("portions[%d].files: the entry %q matches no file of the repository: correct or remove the entry", index, entry)
 			}
 
 			for _, path := range matched {
 				if excluded[path] {
-					return nil, fmt.Errorf("%s stands in exclude and in portions: remove the file from one of the two lists", path)
+					return nil, fmt.Errorf("portions[%d].files: %s stands in exclude too: remove the file from one of the two lists", index, path)
 				}
-				if !slices.Contains(notices[path], notice) {
-					notices[path] = append(notices[path], notice)
+				if slices.Contains(notices[path], notice) {
+					return nil, fmt.Errorf("portions[%d].files: the entry %q gives %s the line %q again: name each file once", index, entry, path, notice)
 				}
+				notices[path] = append(notices[path], notice)
 			}
 		}
 	}

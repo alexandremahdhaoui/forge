@@ -135,17 +135,22 @@ func TestAListedFileThatCannotCarryTheLineIsAProblem(t *testing.T) {
 func TestAPortionThatCannotApplyIsRefused(t *testing.T) {
 	root := newLicensedRepository(t, map[string]string{"a.go": "package a\n", "b.go": "package a\n"})
 
-	for message, portion := range map[string]Portion{
-		`the portions entry "c.go" matches no file of the repository`:           {Notice: someNotice, Files: []string{"a.go", "c.go"}},
-		`the portions entry with the notice "` + someNotice + `" lists no file`: {Notice: someNotice},
-		`the notice "" of portions cannot stand in a comment`:                   {Files: []string{"a.go"}},
-		`the notice "a */ b" of portions cannot stand in a comment`:             {Notice: "a */ b", Files: []string{"a.go"}},
-		`b.go stands in exclude and in portions`:                                {Notice: someNotice, Files: []string{"b.go"}},
+	first := Portion{Notice: someNotice, Files: []string{"a.go"}}
+	spaced := strings.ReplaceAll(someNotice, " ", "  ")
+
+	for message, portions := range map[string][]Portion{
+		`portions[0].files: the entry "c.go" matches no file of the repository`:                  {{Notice: someNotice, Files: []string{"a.go", "c.go"}}},
+		`portions[1].files is empty: list the files that carry the line "` + anotherNotice + `"`: {first, {Notice: anotherNotice}},
+		`portions[1].notice is empty: write the line that names the author`:                      {first, {Files: []string{"a.go"}}},
+		`portions[0].notice "a */ b" cannot stand in a comment`:                                  {{Notice: "a */ b", Files: []string{"a.go"}}},
+		`portions[0].files: b.go stands in exclude too`:                                          {{Notice: someNotice, Files: []string{"b.go"}}},
+		`portions[1].files: the entry "*a.go" gives a.go the line "` + someNotice + `" again`:    {first, {Notice: spaced, Files: []string{"*a.go"}}},
+		`portions[0].files: the entry "a.*" gives a.go the line "` + someNotice + `" again`:      {{Notice: someNotice, Files: []string{"a.go", "a.*"}}},
 	} {
-		_, err := LintRepository(t.Context(), root, []string{"b.go"}, []Portion{portion})
+		_, err := LintRepository(t.Context(), root, []string{"b.go"}, portions)
 		require.ErrorContains(t, err, message)
 
-		_, err = AddToRepository(t.Context(), root, testHolder, []string{"b.go"}, []Portion{portion}, testYear)
+		_, err = AddToRepository(t.Context(), root, testHolder, []string{"b.go"}, portions, testYear)
 		require.ErrorContains(t, err, message)
 	}
 }
