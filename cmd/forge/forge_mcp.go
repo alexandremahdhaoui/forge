@@ -37,7 +37,7 @@ var (
 	oneToolCallAtATime sync.Mutex
 	callInProgress     = context.Background()
 	lifeOfTheServer    = context.Background()
-	startDirectory    workdir.Directory
+	startDirectory     workdir.Directory
 )
 
 func init() {

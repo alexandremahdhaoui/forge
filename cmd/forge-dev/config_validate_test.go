@@ -300,5 +300,4 @@ components:
 			t.Error("expected warning for empty Spec schema")
 		}
 	})
-
 }

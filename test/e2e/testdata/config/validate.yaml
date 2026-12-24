@@ -65,7 +65,7 @@ testCases:
               - {name: one, runner: "forge://generic-test-runner", spec: {command: "true"}}
               - {name: two, runner: "forge://generic-test-runner", testenv: "alias://setup", spec: {command: "true", arg: [x]}}
     steps:
-      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:7:51: the key \"planted\" is unknown", "forge.yaml:10:104: the key \"arg\" is unknown"]}}}
+      - {mode: cli, command: config, input: {_args: ["validate"]}, expected: {exitCode: 1, stderr: {contains: ["forge.yaml:7:49: the key \"planted\" is unknown", "forge.yaml:10:106: the key \"arg\" is unknown"]}}}
 
   - name: "a missing key below spec of a second stage fails"
     setup:
