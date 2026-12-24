@@ -414,8 +414,7 @@ forge test lint run
 # The linter will:
 # - Download golangci-lint v2.13.1 if needed
 # - Run all configured linters
-# - Apply automatic fixes with --fix flag
-# - Report issues
+# - Report issues and change no file
 ```
 
 **Example output:**
@@ -435,26 +434,26 @@ Failed: 0
 
 Golangci-lint uses:
 - **Version:** v2.13.1 from `github.com/golangci/golangci-lint/v2`. A golangci-lint in `PATH` with another version is refused, see [Which version of golangci-lint runs?](../../cmd/go-lint/docs/usage.md#which-version-of-golangci-lint-runs)
-- **Flags:** `--fix` (automatically fixes issues when possible)
+- **Repairs:** none. The report names the build step that repairs a wrong format, for example `forge build format-code`
 - **Config:** Reads `.golangci.yml` or `.golangci.yaml` in your project root
 
 **Create .golangci.yml:**
 ```yaml
 # .golangci.yml
+version: "2"
+
 linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+formatters:
   enable:
     - gofmt
     - goimports
-    - govet
-    - errcheck
-    - staticcheck
-    - unused
-    - gosimple
-    - ineffassign
-
-linters-settings:
-  gofmt:
-    simplify: true
 ```
 
 #### Environment Variables

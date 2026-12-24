@@ -42,6 +42,8 @@ test:
 
 **Key fields:** `runner` (test executor), `testenv` (environment manager - omit for unit tests).
 
+**A test stage only reports, and `forge build` changes files.** Put `cargo fmt`, `ruff format` and `prettier --write` into `build:`, and put `cargo fmt --check`, `ruff format --check` and `prettier --check` into `test:`.
+
 ## How do I create test environments?
 
 **Automatic** (recommended):

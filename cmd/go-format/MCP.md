@@ -1,6 +1,6 @@
 # go-format MCP Server
 
-MCP server for formatting Go code using gofmt.
+MCP server for formatting Go code using gofumpt.
 
 ## Purpose
 
@@ -76,19 +76,15 @@ forge build
 
 ## Implementation Details
 
-- Runs `gofmt -s -w` recursively on all Go files
-- `-s` flag simplifies code where possible
-- `-w` flag writes changes directly to files
+- Runs `gofumpt -w`, then `golangci-lint fmt` when the repository has a settings file of golangci-lint
 - Formats all `.go` files in the specified source directory
 - Returns formatted code artifact metadata
 
 ## Formatting Behavior
 
-- Applies standard Go formatting rules
-- Simplifies code constructs (e.g., slice literals)
+- Applies the rules of gofumpt, then the formatters of the golangci-lint settings file when the repository has one
 - Modifies files in-place
-- No output if files are already formatted
-- Non-zero exit if formatting changes were needed
+- Succeeds when it changed a file
 
 ## See Also
 

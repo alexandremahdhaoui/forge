@@ -15,30 +15,21 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
 
+	"github.com/alexandremahdhaoui/forge/internal/golangcilint"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// Build implements the BuildFunc for formatting Go code
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
-	// Use spec.Path if set, otherwise fall back to input.Path or input.Src
-	path := spec.Path
-	if path == "" {
-		path = input.Path
-	}
-	if path == "" && input.Src != "" {
-		path = input.Src
-	}
-	if path == "" {
-		path = "."
-	}
+	path := cmp.Or(spec.Path, input.Path, input.Src, ".")
 
 	log.Printf("Formatting Go code at: %s", path)
 
@@ -46,7 +37,6 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		return nil, fmt.Errorf("formatting failed: %w", err)
 	}
 
-	// Return artifact using CreateArtifact (formatted code has no version)
 	return engineframework.One(engineframework.CreateArtifact(
 		input.Name,
 		forge.TypeGenerated,
@@ -62,14 +52,33 @@ func formatCode(path string) error {
 
 	gofumptPkg := fmt.Sprintf("mvdan.cc/gofumpt@%s", gofumptVersion)
 
-	cmd := exec.Command("go", "run", gofumptPkg, "-w", path)
-	cmd.Stdout = os.Stderr // Send to stderr to not interfere with MCP JSON-RPC on stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
+	if err := run(exec.Command("go", "run", gofumptPkg, "-w", path)); err != nil {
 		return fmt.Errorf("gofumpt failed: %w", err)
+	}
+
+	hasSettings, err := golangcilint.HasSettings()
+	if err != nil {
+		return err
+	}
+
+	if hasSettings {
+		formatters, err := golangcilint.Command("fmt", path)
+		if err != nil {
+			return err
+		}
+
+		if err := run(formatters); err != nil {
+			return fmt.Errorf("golangci-lint fmt failed: %w", err)
+		}
 	}
 
 	fmt.Fprintf(os.Stderr, "Formatted Go code at %s\n", path)
 	return nil
+}
+
+func run(cmd *exec.Cmd) error {
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+
+	return cmd.Run()
 }

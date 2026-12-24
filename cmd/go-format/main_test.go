@@ -1,176 +1,68 @@
-//go:build unit
-
-// Copyright 2024 Alexandre Mahdhaoui
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// TestFormatInputAcceptsBuildSpecFields tests that BuildInput accepts all BuildSpec fields
-func TestFormatInputAcceptsBuildSpecFields(t *testing.T) {
-	input := mcptypes.BuildInput{
-		Path:   ".",
-		Src:    "./test",
-		Name:   "test-artifact",
-		Dest:   "./build",
-		Engine: "forge://go-format",
+func programsThatWriteTheirCalls(t *testing.T) (calls func() string) {
+	t.Helper()
+
+	programs := t.TempDir()
+	written := filepath.Join(programs, "calls")
+
+	for _, name := range []string{"go", "golangci-lint"} {
+		script := "#!/bin/sh\n[ \"$1\" = --version ] && echo 'has version 2.13.1' && exit\necho \"" + name + " $*\" >> " + written + "\n"
+		require.NoError(t, os.WriteFile(filepath.Join(programs, name), []byte(script), 0o755))
 	}
 
-	// Verify all fields are accessible
-	if input.Path != "." {
-		t.Errorf("Expected Path to be '.', got %s", input.Path)
-	}
-	if input.Src != "./test" {
-		t.Errorf("Expected Src to be './test', got %s", input.Src)
-	}
-	if input.Name != "test-artifact" {
-		t.Errorf("Expected Name to be 'test-artifact', got %s", input.Name)
-	}
-	if input.Dest != "./build" {
-		t.Errorf("Expected Dest to be './build', got %s", input.Dest)
-	}
-	if input.Engine != "forge://go-format" {
-		t.Errorf("Expected Engine to be 'forge://go-format', got %s", input.Engine)
+	t.Setenv("PATH", programs)
+	t.Setenv("GOFUMPT_VERSION", "")
+	t.Setenv("GOLANGCI_LINT_VERSION", "")
+	t.Chdir(t.TempDir())
+
+	return func() string {
+		answer, err := os.ReadFile(written)
+		require.NoError(t, err)
+		return string(answer)
 	}
 }
 
-// TestHandleBuildUsesSrcWhenPathEmpty tests that handleBuild uses Src when Path is empty
-func TestHandleBuildUsesSrcWhenPathEmpty(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    mcptypes.BuildInput
-		expected string
+func TestTheFirstNamedDirectoryIsFormatted(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		input mcptypes.BuildInput
+		spec  Spec
+		want  string
 	}{
-		{
-			name: "Path set, Src empty",
-			input: mcptypes.BuildInput{
-				Path: "/custom/path",
-				Src:  "",
-			},
-			expected: "/custom/path",
-		},
-		{
-			name: "Path empty, Src set",
-			input: mcptypes.BuildInput{
-				Path: "",
-				Src:  "/from/src",
-			},
-			expected: "/from/src",
-		},
-		{
-			name: "Both Path and Src set - Path takes precedence",
-			input: mcptypes.BuildInput{
-				Path: "/path/wins",
-				Src:  "/src/loses",
-			},
-			expected: "/path/wins",
-		},
-		{
-			name: "Both empty - defaults to current directory",
-			input: mcptypes.BuildInput{
-				Path: "",
-				Src:  "",
-			},
-			expected: ".",
-		},
-	}
+		{"the path of the spec", mcptypes.BuildInput{Path: "input", Src: "src"}, Spec{Path: "spec"}, "spec"},
+		{"the path of the step", mcptypes.BuildInput{Path: "input", Src: "src"}, Spec{}, "input"},
+		{"the source of the step", mcptypes.BuildInput{Src: "src"}, Spec{}, "src"},
+		{"no directory", mcptypes.BuildInput{}, Spec{}, "."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := programsThatWriteTheirCalls(t)
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Simulate the logic in handleBuild
-			path := tt.input.Path
-			if path == "" && tt.input.Src != "" {
-				path = tt.input.Src
-			}
-			if path == "" {
-				path = "."
-			}
-
-			if path != tt.expected {
-				t.Errorf("Expected path to be %s, got %s", tt.expected, path)
-			}
+			artifacts, err := Build(t.Context(), test.input, &test.spec)
+			require.NoError(t, err)
+			require.Len(t, artifacts, 1)
+			assert.Equal(t, test.want, artifacts[0].Location)
+			assert.Equal(t, "go run mvdan.cc/gofumpt@v0.6.0 -w "+test.want+"\n", calls())
 		})
 	}
 }
 
-// TestFormatInputJSONMarshaling tests that FormatInput can be unmarshaled from JSON
-func TestFormatInputJSONMarshaling(t *testing.T) {
-	// This test verifies that MCP can unmarshal BuildSpec parameters into BuildInput
-	// The actual unmarshaling is done by the MCP SDK, but we verify the struct tags are correct
+func TestTheFormattersOfTheLintStageRunAfterGofumpt(t *testing.T) {
+	calls := programsThatWriteTheirCalls(t)
+	require.NoError(t, os.WriteFile(".golangci.yml", []byte("version: \"2\"\n"), 0o644))
 
-	input := mcptypes.BuildInput{
-		Path:   ".",
-		Src:    "./cmd/go-format",
-		Name:   "format-code",
-		Dest:   "./build",
-		Engine: "forge://go-format",
-	}
-
-	// Verify struct has json tags by checking they're not empty
-	// This is a compile-time verification that the fields are properly tagged
-	if input.Path == "" && input.Src == "" {
-		t.Error("At least one of Path or Src should be set for BuildSpec compatibility")
-	}
+	_, err := Build(t.Context(), mcptypes.BuildInput{Src: "."}, &Spec{})
+	require.NoError(t, err)
+	assert.Equal(t, "go run mvdan.cc/gofumpt@v0.6.0 -w .\ngolangci-lint fmt .\n", calls())
 }
-
-// TestBuildSpecCompatibility simulates BuildSpec parameters being passed to go-format
-func TestBuildSpecCompatibility(t *testing.T) {
-	// Create a mock input that would come from forge build command
-	input := mcptypes.BuildInput{
-		Name:   "format-code",
-		Src:    ".",
-		Dest:   "", // Not used by formatter but accepted for compatibility
-		Engine: "forge://go-format",
-	}
-
-	// Verify all BuildSpec fields are accessible and don't cause compilation errors
-	if input.Name != "format-code" {
-		t.Errorf("Expected Name to be 'format-code', got %s", input.Name)
-	}
-	if input.Src != "." {
-		t.Errorf("Expected Src to be '.', got %s", input.Src)
-	}
-	if input.Dest != "" {
-		t.Errorf("Expected Dest to be empty, got %s", input.Dest)
-	}
-	if input.Engine != "forge://go-format" {
-		t.Errorf("Expected Engine to be 'forge://go-format', got %s", input.Engine)
-	}
-
-	// Verify that we can create a map compatible with MCP tool arguments
-	arguments := map[string]any{
-		"name":   input.Name,
-		"src":    input.Src,
-		"dest":   input.Dest,
-		"engine": input.Engine,
-	}
-
-	// Verify the map contains the expected keys
-	if arguments["name"] != "format-code" {
-		t.Error("BuildSpec 'name' field not in arguments map")
-	}
-	if arguments["src"] != "." {
-		t.Error("BuildSpec 'src' field not in arguments map")
-	}
-	if _, ok := arguments["engine"]; !ok {
-		t.Error("BuildSpec 'engine' field not in arguments map")
-	}
-}
-
-// TestVersionInfoInitialized removed - version info now handled by cli.Bootstrap

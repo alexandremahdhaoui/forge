@@ -52,11 +52,16 @@ build:
 - Imports sorted and grouped properly
 - Simplified slice expressions where possible
 
+## Does go-format repair what go-lint reports?
+
+Yes. When your repository has a settings file of golangci-lint, for example `.golangci.yml`, go-format runs gofumpt first and `golangci-lint fmt` second. The formatters of the settings file therefore decide the final format, and the stage of go-lint checks the same formatters.
+
 ## What environment variables are available?
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `GOFUMPT_VERSION` | `v0.6.0` | Version of gofumpt to use |
+| `GOLANGCI_LINT_VERSION` | `v2.13.1` | Version of golangci-lint to use |
 
 ## What's next?
 

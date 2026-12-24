@@ -27,82 +27,82 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-func programInPath(t *testing.T, name, script string) string {
+const projectWithAFormatStep = `name: test-project
+artifactStorePath: artifact-store.yaml
+build:
+  - name: format-code
+    src: .
+    engine: forge://go-format
+`
+
+const projectWithoutAFormatStep = `name: test-project
+artifactStorePath: artifact-store.yaml
+`
+
+func projectWhereTheLinterSays(t *testing.T, forgeYAML, answer string, exitCode string) {
 	t.Helper()
 
-	directory := t.TempDir()
-	path := filepath.Join(directory, name)
-	require.NoError(t, os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755))
-	t.Setenv("PATH", directory)
+	t.Setenv("GOLANGCI_LINT_VERSION", "")
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.WriteFile("forge.yaml", []byte(forgeYAML), 0o644))
 
-	return path
+	programs := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "answer"), []byte(answer), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "golangci-lint"), []byte(`#!/bin/sh
+case "$*" in
+--version) echo "golangci-lint has version 2.13.1" ;;
+"run --fix=false") while IFS= read -r line; do echo "$line"; done < `+programs+`/answer; exit `+exitCode+` ;;
+*) echo "wrong arguments $*"; exit 9 ;;
+esac
+`), 0o755))
+	t.Setenv("PATH", programs)
 }
 
-func TestGolangciLintVersion(t *testing.T) {
-	const module = "github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
+func TestAStageWithoutMistakesPasses(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "0 issues.\n", "0")
 
-	for _, test := range []struct {
-		name, inPath, variable string
-		want                   []string
-	}{
-		{"without a program in PATH the version of go-lint is downloaded", "", "", []string{"go", "run", module + "@v2.13.1"}},
-		{"without a program in PATH the version of the variable is downloaded", "", "v2.7.0", []string{"go", "run", module + "@v2.7.0"}},
-		{"a program with the version of go-lint runs", "2.13.1", "", []string{"golangci-lint"}},
-		{"a program with the letter v before its version runs", "v2.13.1", "", []string{"golangci-lint"}},
-		{"a program with the version of the variable runs", "2.7.0", "v2.7.0", []string{"golangci-lint"}},
-		{"the variable wins over a program with another version", "2.13.1", "v2.7.0", []string{"go", "run", module + "@v2.7.0"}},
+	report, err := Run(t.Context(), mcptypes.RunInput{ID: "a", Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "passed", report.Status)
+	assert.Equal(t, "a", report.ID)
+	assert.Empty(t, report.ErrorMessage)
+}
+
+func TestAWrongFormatIsReportedWithFileLineAndTheCommandThatRepairsIt(t *testing.T) {
+	const answer = "a.go:3:1: File is not properly formatted (goimports)\nimport \"strings\"\n^\nb/b.go:12:7: var b is unused (unused)\nvar b = 2\n2 issues:\n* goimports: 1\n* unused: 1\n"
+	const mistakes = "linting failed with exit code 1\na.go:3:1: File is not properly formatted (goimports)\nb/b.go:12:7: var b is unused (unused)\n"
+
+	for name, test := range map[string]struct{ forgeYAML, repair string }{
+		"with a format step":    {projectWithAFormatStep, `"forge build format-code" repairs the format`},
+		"without a format step": {projectWithoutAFormatStep, `add a step with the engine forge://go-format to build in forge.yaml, then "forge build" repairs the format`},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Setenv(versionVariable, test.variable)
-			t.Setenv("PATH", t.TempDir())
+		t.Run(name, func(t *testing.T) {
+			projectWhereTheLinterSays(t, test.forgeYAML, answer, "1")
 
-			if test.inPath != "" {
-				programInPath(t, "golangci-lint", "echo 'golangci-lint has version "+test.inPath+" built with go1.26.5 from (unknown)'")
-			}
-
-			got, err := linter()
+			report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
 			require.NoError(t, err)
-
-			got[0] = filepath.Base(got[0])
-			assert.Equal(t, test.want, got)
+			assert.Equal(t, "failed", report.Status)
+			assert.Equal(t, mistakes+test.repair, report.ErrorMessage)
+			assert.Equal(t, 2, report.TestStats.Total)
+			assert.Equal(t, 2, report.TestStats.Failed)
 		})
 	}
 }
 
-func TestAnotherVersionInPathIsRefusedWithBothNumbers(t *testing.T) {
-	t.Setenv(versionVariable, "")
-	path := programInPath(t, "golangci-lint", "echo 'golangci-lint has version 2.6.0 built with go1.25.3 from abc'")
+func TestAMistakeThatIsNoFormatNamesNoBuildStep(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "b.go:12:7: var b is unused (unused)\n", "1")
+
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "linting failed with exit code 1\nb.go:12:7: var b is unused (unused)", report.ErrorMessage)
+}
+
+func TestALinterThatDoesNotRunFailsTheStage(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "", "0")
+	require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte("#!/bin/sh\necho \"has version 1.0.0\"\n"), 0o755))
 
 	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, "failed", report.Status)
-	assert.Equal(t, `failed to execute linter: golangci-lint v2.6.0 stands at `+path+` and go-lint runs v2.13.1, `+
-		`install v2.13.1 with "go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1", or set GOLANGCI_LINT_VERSION=v2.6.0 to keep your version`, report.ErrorMessage)
-}
-
-func TestAProgramThatNamesNoVersionIsRefused(t *testing.T) {
-	t.Setenv(versionVariable, "")
-	programInPath(t, "golangci-lint", "echo hello")
-
-	_, err := linter()
-	assert.ErrorContains(t, err, "names no version")
-}
-
-func TestGolangciLintCommandArgs(t *testing.T) {
-	for script, want := range map[string]struct {
-		status string
-		total  int
-	}{
-		`case "$1" in --version) echo 'has version 2.13.1' ;; run) [ "$2" = --fix ] ;; esac`:           {"passed", 0},
-		`case "$1" in --version) echo 'has version 2.13.1' ;; run) [ "$2" = --fix ] && exit 1 ;; esac`: {"failed", 1},
-	} {
-		t.Setenv(versionVariable, "")
-		programInPath(t, "golangci-lint", script)
-
-		report, err := Run(t.Context(), mcptypes.RunInput{ID: "a", Stage: "lint"}, nil)
-		require.NoError(t, err)
-		assert.Equal(t, want.status, report.Status)
-		assert.Equal(t, want.total, report.TestStats.Total)
-		assert.Equal(t, "a", report.ID)
-	}
+	assert.Contains(t, report.ErrorMessage, "failed to execute linter: golangci-lint v1.0.0 stands at ")
 }

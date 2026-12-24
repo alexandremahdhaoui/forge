@@ -945,7 +945,7 @@ forge test lint run
 
 **What happens:**
 - No environment created
-- Runs golangci-lint with --fix flag
+- Runs golangci-lint and changes no file
 - Returns test report with pass/fail
 
 ## Complete Example

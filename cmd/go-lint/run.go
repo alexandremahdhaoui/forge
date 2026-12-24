@@ -15,84 +15,64 @@
 package main
 
 import (
-	"cmp"
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/alexandremahdhaoui/forge/internal/golangcilint"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-const (
-	defaultVersion  = "v2.13.1"
-	versionVariable = "GOLANGCI_LINT_VERSION"
-	module          = "github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
+const engineThatFormats = "forge://go-format"
+
+var (
+	mistakeLine        = regexp.MustCompile(`(?m)^\S[^\n]*?:\d+(?::\d+)?: .* \(\w+\)$`)
+	mistakeOfTheFormat = regexp.MustCompile(`\((gci|gofmt|gofumpt|goimports|golines|swaggo)\)$`)
 )
 
-var writtenVersion = regexp.MustCompile(`has version v?(\S+)`)
-
-func linter() ([]string, error) {
-	wanted := os.Getenv(versionVariable)
-	download := []string{"go", "run", module + "@" + cmp.Or(wanted, defaultVersion)}
-
-	path, err := exec.LookPath("golangci-lint")
-	if err != nil {
-		return download, nil
-	}
-
-	found, err := versionOf(path)
+func lint() (mistakes []string, err error) {
+	cmd, err := golangcilint.Command("run", "--fix=false")
 	if err != nil {
 		return nil, err
 	}
 
-	switch {
-	case found == cmp.Or(wanted, defaultVersion):
-		return []string{path}, nil
-	case wanted != "":
-		return download, nil
-	default:
-		return nil, fmt.Errorf("golangci-lint %s stands at %s and go-lint runs %s, install %s with \"go install %s@%s\", or set %s=%s to keep your version",
-			found, path, defaultVersion, defaultVersion, module, defaultVersion, versionVariable, found)
-	}
-}
-
-func versionOf(path string) (string, error) {
-	answer, err := exec.Command(path, "--version").Output()
-	if err != nil {
-		return "", fmt.Errorf("asking %s for its version: %w", path, err)
-	}
-
-	version := writtenVersion.FindSubmatch(answer)
-	if version == nil {
-		return "", fmt.Errorf("asking %s for its version: the answer %q names no version", path, answer)
-	}
-
-	return "v" + string(version[1]), nil
-}
-
-func lint() error {
-	command, err := linter()
-	if err != nil {
-		return err
-	}
-
-	cmd := exec.Command(command[0], append(command[1:], "run", "--fix")...)
-	cmd.Stdout = os.Stderr
+	var output bytes.Buffer
+	cmd.Stdout = io.MultiWriter(os.Stderr, &output)
 	cmd.Stderr = os.Stderr
+	err = cmd.Run()
 
-	return cmd.Run()
+	return mistakeLine.FindAllString(output.String(), -1), err
+}
+
+func repairOfTheFormat() string {
+	config, err := forge.ReadSpec()
+	if err != nil {
+		return "a build step with the engine " + engineThatFormats + " repairs the format"
+	}
+
+	for _, step := range config.Build {
+		if step.Engine == engineThatFormats {
+			return fmt.Sprintf("\"forge build %s\" repairs the format", step.Name)
+		}
+	}
+
+	return "add a step with the engine " + engineThatFormats + " to build in forge.yaml, then \"forge build\" repairs the format"
 }
 
 func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestReport, error) {
 	log.Printf("Running linter: stage=%s, name=%s", input.Stage, input.Name)
 
 	startTime := time.Now()
-	err := lint()
+	mistakes, err := lint()
 	duration := time.Since(startTime)
 
 	status := "passed"
@@ -106,8 +86,13 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 		failed = 1
 		passed = 0
 		if exitErr, ok := err.(*exec.ExitError); ok {
-			total = 1
-			errorMessage = fmt.Sprintf("linting failed with exit code %d", exitErr.ExitCode())
+			total = max(1, len(mistakes))
+			failed = total
+			errorMessage = strings.Join(append([]string{fmt.Sprintf("linting failed with exit code %d", exitErr.ExitCode())}, mistakes...), "\n")
+
+			if slices.ContainsFunc(mistakes, mistakeOfTheFormat.MatchString) {
+				errorMessage += "\n" + repairOfTheFormat()
+			}
 		} else {
 			errorMessage = fmt.Sprintf("failed to execute linter: %v", err)
 		}

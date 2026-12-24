@@ -1,12 +1,14 @@
 # go-lint
 
-**Run golangci-lint with automatic fixes and structured reporting.**
+**Report the mistakes that golangci-lint finds, and change no file.**
 
-> "I wanted linting as part of my test pipeline with the same TestReport format as my unit tests. go-lint integrates golangci-lint seamlessly and even auto-fixes issues."
+> "I wanted linting as part of my test pipeline with the same TestReport format as my unit tests."
 
 ## What problem does go-lint solve?
 
-Running golangci-lint separately from your test pipeline means inconsistent reporting and manual fix steps. go-lint runs golangci-lint with `--fix`, returns a structured TestReport, and integrates cleanly with `forge test-all`.
+Running golangci-lint separately from your test pipeline means inconsistent reporting. go-lint returns a structured TestReport and integrates cleanly with `forge test-all`.
+
+go-lint only reports, and `forge build` formats. A stage that repaired a file and then passed would hide the mistake in your commit.
 
 ## How do I use go-lint?
 
@@ -53,19 +55,31 @@ The former default was v2.6.0, and go-lint ran every version that it found in `P
 Place a `.golangci.yml` in your project root:
 
 ```yaml
+version: "2"
+
 linters:
   enable:
-    - gofmt
-    - govet
-    - errcheck
-    - staticcheck
+    - gocritic
   disable:
-    - depguard
+    - staticcheck
+
+formatters:
+  enable:
+    - goimports
 
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
 ```
+
+golangci-lint ignores a settings file with another name. A settings file of golangci-lint version 1 is refused, and `golangci-lint migrate` converts it.
+
+## How do I repair a mistake?
+
+| Mistake | Repair |
+|---|---|
+| A wrong format, for example `goimports` | Run the command that the report names, for example `forge build format-code`. The build step runs the formatters of your settings file. |
+| Every other mistake | Change the code yourself. go-lint never applies a fix of a linter, because such a fix changes the code and needs your review. |
 
 ## What output does it produce?
 
@@ -83,9 +97,7 @@ issues:
 }
 ```
 
-- Exit code 0 = passed (no issues or all fixed)
-- Exit code 1 = failed (unfixable issues found)
-- The `--fix` flag is always applied
+A failed report names the file, the line and the linter of each mistake.
 
 ## What's next?
 
