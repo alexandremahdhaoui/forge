@@ -164,8 +164,10 @@ In all cases where `go.work` is found, workspace mode env vars are set. This cov
 **CLI startup sequence:**
 
 ```
-parseGlobalFlags -> apply --cwd -> resolveWorkspace -> changeToProjectDir -> source envFile -> dispatch
+parseGlobalFlags -> apply --cwd -> resolveWorkspace -> changeToProjectDir -> dispatch
 ```
+
+Forge runs `.envrc` and puts `.forge/bin` first on `PATH` only for commands that build, test or run something. These commands are `build`, `test run`, `test create-env`, `test delete-env`, `test-all`, `run` and `cu`. The MCP tools `build`, `test-create`, `test-delete`, `test-run` and `test-all` load both at each call and restore the environment after the call. No other command runs a file of the repository.
 
 ### Engine Resolution
 

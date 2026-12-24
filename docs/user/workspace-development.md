@@ -97,6 +97,9 @@ environment variables like `CONTAINER_BUILD_ENGINE`. Workspace mode needs no var
 `go.work` lists the forge module, builtin engines run from that checkout. Since forge
 changes to the target repo's directory first, it sources that repo's `.envrc` automatically.
 
+Forge sources `.envrc` only when a command builds, tests or runs something. `forge config validate` never sources
+`.envrc`. Set a variable that a check needs in your shell.
+
 Make sure each repo has its `.envrc` populated:
 
 ```bash

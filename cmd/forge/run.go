@@ -75,7 +75,7 @@ func splitRunArgs(args []string) (string, []string) {
 // the zero-config case and runs in place; so does an unknown target, whose
 // local error names what exists.
 func targetNeedsContext(target string) bool {
-	spec, err := forge.ReadSpec()
+	spec, err := loadConfig()
 	if err != nil {
 		return true
 	}
@@ -89,7 +89,7 @@ func targetNeedsContext(target string) bool {
 }
 
 func runLocalTarget(target string, extra []string) error {
-	spec, err := forge.ReadSpec()
+	spec, err := loadConfig()
 	if err != nil {
 		return err
 	}
@@ -273,6 +273,8 @@ func execAttached(command string, args []string, env []string) error {
 // then PATH, then go run at the pinned companion - never latest, so a cold
 // machine gets the forge-factory this forge was proved with.
 func delegateToForgeFactory(args []string) error {
+	useWorkspaceBin()
+
 	inv, err := toolresolver.ForgeFactory()
 	if err != nil {
 		return fmt.Errorf("delegating to forge-factory: %w", err)
@@ -334,6 +336,8 @@ func delegation(verb string, rest []string) (companion, []string, bool) {
 // with nothing provisioned gets told what provisions it, not a go run at
 // some guessed version.
 func delegateToTool(name, module string, args []string) error {
+	useWorkspaceBin()
+
 	r := toolresolver.Resolver{StoreLookup: toolresolver.DefaultStoreLookup}
 
 	inv, err := r.Resolve(toolresolver.Ref{Name: name, Module: module})

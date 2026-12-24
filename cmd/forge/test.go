@@ -225,16 +225,13 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 
 	// For non-test-report or non-default ID, get actual environment
 	// Read forge configuration to get artifact store path
-	config, err := forge.ReadSpec()
+	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
 	}
 
 	// Read artifact store DIRECTLY - NO MCP
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -290,10 +287,7 @@ func testDeleteEnv(testSpec *forge.TestSpec, args []string) error {
 		if err != nil {
 			return fmt.Errorf("failed to read forge.yaml: %w", err)
 		}
-		artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-		if err != nil {
-			return fmt.Errorf("failed to get artifact store path: %w", err)
-		}
+		artifactStorePath := config.ArtifactStorePath
 
 		reports, err := guardEnvironmentReports(artifactStorePath, envID, force)
 		if err != nil {
@@ -309,15 +303,12 @@ func testDeleteEnv(testSpec *forge.TestSpec, args []string) error {
 		return removeEnvironmentReports(artifactStorePath, reports)
 	}
 
-	config, err := forge.ReadSpec()
+	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
 	}
 
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	reports, err := guardEnvironmentReports(artifactStorePath, envID, force)
 	if err != nil {
@@ -384,16 +375,13 @@ func testListEnvironments(testSpec *forge.TestSpec, args []string) error {
 	}
 
 	// For non-test-report stages, list actual environments
-	config, err := forge.ReadSpec()
+	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
 	}
 
 	// Read artifact store DIRECTLY - NO MCP
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -433,15 +421,12 @@ func testListReports(testSpec *forge.TestSpec, args []string) error {
 	format, _ := parseOutputFormat(args)
 
 	// Load config and artifact store
-	config, err := forge.ReadSpec()
+	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
 	}
 
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -495,15 +480,12 @@ func testGetReport(testSpec *forge.TestSpec, args []string) error {
 	}
 
 	// Load config and artifact store
-	config, err := forge.ReadSpec()
+	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
 	}
 
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -538,15 +520,12 @@ func testDeleteReport(testSpec *forge.TestSpec, args []string) error {
 	testID := args[0]
 
 	// Load config and artifact store
-	config, err := forge.ReadSpec()
+	config, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to read forge.yaml: %w", err)
 	}
 
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	// Delete test report atomically
 	// Use AtomicDeleteTestReport to avoid race conditions with concurrent writes
@@ -587,10 +566,7 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		testID = args[0]
 
 		// Verify the environment exists
-		artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-		if err != nil {
-			return "", fmt.Errorf("failed to get artifact store path: %w", err)
-		}
+		artifactStorePath := config.ArtifactStorePath
 
 		store, err := forge.ReadArtifactStore(artifactStorePath)
 		if err != nil {
@@ -682,10 +658,7 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 
 	// If testID is provided, get artifact files from test environment
 	if testID != "" {
-		artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-		if err != nil {
-			return testID, fmt.Errorf("failed to get artifact store path: %w", err)
-		}
+		artifactStorePath := config.ArtifactStorePath
 
 		store, err := forge.ReadArtifactStore(artifactStorePath)
 		if err != nil {
@@ -912,10 +885,7 @@ func storeTestReportFromResult(result any, config *forge.Spec, testenvID string)
 
 	report.TestenvID = testenvID
 
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return fmt.Errorf("failed to get artifact store path: %w", err)
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	// Read or create artifact store
 	store, err := forge.ReadOrCreateArtifactStore(artifactStorePath)
@@ -940,10 +910,7 @@ func updateTestStatus(testID, status string) {
 	if err != nil {
 		return
 	}
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {

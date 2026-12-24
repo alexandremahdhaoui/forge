@@ -298,21 +298,16 @@ func handleBuildTool(
 	req *mcp.CallToolRequest,
 	input BuildInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := enterProject(input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to set project directory: %v", err)},
+				&mcp.TextContent{Text: fmt.Sprintf("Failed to enter the project directory: %v", err)},
 			},
 			IsError: true,
 		}, nil, nil
 	}
 	defer cleanup()
-
-	// Resolve workspace (soft error -- warning only)
-	if wsErr := resolveWorkspace(); wsErr != nil {
-		log.Printf("Warning: workspace resolution failed: %v", wsErr)
-	}
 
 	// Handle legacy ArtifactName field
 	name := input.Name
@@ -440,11 +435,11 @@ func handleTestCreateTool(
 	req *mcp.CallToolRequest,
 	input TestCreateInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := enterProject(input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to set project directory: %v", err)},
+				&mcp.TextContent{Text: fmt.Sprintf("Failed to enter the project directory: %v", err)},
 			},
 			IsError: true,
 		}, nil, nil
@@ -527,15 +522,7 @@ func handleTestCreateTool(
 	}
 
 	// Load artifact store to get the full TestEnvironment
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to get artifact store path: %v", err)},
-			},
-			IsError: true,
-		}, nil, nil
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -608,15 +595,7 @@ func handleTestGetTool(
 	}
 
 	// Load artifact store directly (no stdout printing)
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to get artifact store path: %v", err)},
-			},
-			IsError: true,
-		}, nil, nil
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -653,11 +632,11 @@ func handleTestDeleteTool(
 	req *mcp.CallToolRequest,
 	input TestDeleteInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := enterProject(input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to set project directory: %v", err)},
+				&mcp.TextContent{Text: fmt.Sprintf("Failed to enter the project directory: %v", err)},
 			},
 			IsError: true,
 		}, nil, nil
@@ -747,15 +726,7 @@ func handleTestListTool(
 	}
 
 	// Load artifact store directly (no stdout printing)
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to get artifact store path: %v", err)},
-			},
-			IsError: true,
-		}, nil, nil
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -799,11 +770,11 @@ func handleTestRunTool(
 	req *mcp.CallToolRequest,
 	input TestRunInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := enterProject(input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to set project directory: %v", err)},
+				&mcp.TextContent{Text: fmt.Sprintf("Failed to enter the project directory: %v", err)},
 			},
 			IsError: true,
 		}, nil, nil
@@ -845,24 +816,7 @@ func handleTestRunTool(
 	_, testRunErr := testRun(&config, testSpec, args)
 
 	// Try to retrieve the most recent test report for this stage from artifact store
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		// If we can't get the report but tests passed, return success without artifact
-		if testRunErr == nil {
-			result, artifact := mcputil.SuccessResultWithArtifact(
-				fmt.Sprintf("Successfully ran tests for stage: %s (test report unavailable)", input.Stage),
-				nil,
-			)
-			return result, artifact, nil
-		}
-		// If tests failed and we can't get the report, return error
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test run failed: %v", testRunErr)},
-			},
-			IsError: true,
-		}, nil, nil
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -941,21 +895,16 @@ func handleTestAllTool(
 	req *mcp.CallToolRequest,
 	input TestAllInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := enterProject(input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Failed to set project directory: %v", err)},
+				&mcp.TextContent{Text: fmt.Sprintf("Failed to enter the project directory: %v", err)},
 			},
 			IsError: true,
 		}, nil, nil
 	}
 	defer cleanup()
-
-	// Resolve workspace (soft error -- warning only)
-	if wsErr := resolveWorkspace(); wsErr != nil {
-		log.Printf("Warning: workspace resolution failed: %v", wsErr)
-	}
 
 	log.Printf("Running test-all: build all + run all test stages")
 
@@ -983,23 +932,7 @@ func handleTestAllTool(
 	}
 
 	// Read artifact store to get all artifacts and test reports
-	artifactStorePath, err := forge.GetArtifactStorePath(config.ArtifactStorePath)
-	if err != nil {
-		// Same fallback logic
-		if testAllErr == nil {
-			result, artifact := mcputil.SuccessResultWithArtifact(
-				"Successfully completed test-all (results unavailable)",
-				nil,
-			)
-			return result, artifact, nil
-		}
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test-all failed: %v", testAllErr)},
-			},
-			IsError: true,
-		}, nil, nil
-	}
+	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
@@ -1130,6 +1063,13 @@ func handleConfigValidateTool(
 	}
 
 	log.Printf("Validating config: %s", cfgPath)
+
+	if err := installEngineRegistry(); err != nil {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}},
+			IsError: true,
+		}, nil, nil
+	}
 
 	// Call validateConfig to get structured output
 	output := validateConfig(cfgPath)

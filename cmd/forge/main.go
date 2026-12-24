@@ -21,9 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
-	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 
 // Version information (set via ldflags during build)
@@ -82,13 +80,6 @@ func main() {
 
 	applyCwdOverride()
 
-	// The enclosing workspace's pinned tooling joins PATH before anything
-	// else, so delegation and engines resolve provisioned binaries with no
-	// .envrc sourced. After --cwd, so it is the named workspace's.
-	if wd, err := os.Getwd(); err == nil {
-		toolresolver.EnsureWorkspaceBin(wd)
-	}
-
 	if err, handled := delegate(verb, rest); handled {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -129,21 +120,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Source global environment file if configured
-	// TODO: This calls loadConfig() which is also called in command handlers.
-	// This is intentional to avoid refactoring all handlers, but is technical debt.
-	// The double-call is acceptable as YAML parsing is fast (<1ms).
-	config, err := loadConfig()
-	if err == nil && config.EnvFile != "" {
-		if err := cmdutil.SourceEnvFile(config.EnvFile); err != nil {
-			fmt.Fprintf(os.Stderr, "Error sourcing envFile: %v\n", err)
+	command := args[0]
+	cmdArgs := args[1:]
+
+	if startsPrograms(command, cmdArgs) {
+		if err := loadProject(); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
 	}
-	// Note: We don't fail if loadConfig errors here - let the command handler report it
-
-	command := args[0]
-	cmdArgs := args[1:]
 
 	switch command {
 	case "--mcp":
