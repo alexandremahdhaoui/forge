@@ -62,7 +62,7 @@ func TestSpecEnvReachesTheProcess(t *testing.T) {
 	code, err := Run(Spec{
 		Artifact: "/bin/sh",
 		Extra:    []string{"-c", `test "$GREETING" = hello`},
-		Env:      map[string]string{"GREETING": "hello"},
+		Spec:     map[string]interface{}{"env": map[string]interface{}{"GREETING": "hello"}},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

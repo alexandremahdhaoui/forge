@@ -23,6 +23,7 @@ var repairOfRemovedEngine = map[string]string{
 	"go-gen-openapi-dep-detector": "delete the line that names it, go-gen-openapi runs at each build and needs no list of files",
 	"go-license-header":           "name license-header, which covers every language and reads spec.holder and spec.exclude",
 	"test-report":                 "delete the line testenv, a test stage without it stores its reports",
+	"generic-runner":              "delete the line engine of the run target, forge starts spec.command itself",
 }
 
 func refuseRemovedEngine(engineURI, name string) error {

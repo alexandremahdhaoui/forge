@@ -196,9 +196,8 @@ marked by `FORGE_RUN_MATERIALIZED=1`.
 run:
   - name: my-tool
     src: ./cmd/my-tool
-    engine: forge://generic-runner   # omitted: the built artifact execs
     factory: git@github.com:x/some-factory.git
-    spec: { command: sh, args: [run.sh] }
+    spec: { command: sh, args: [run.sh] }   # omitted: the built artifact execs
 ```
 
 `name` and `src` and `factory` are required. The factory is the trust
@@ -230,8 +229,8 @@ resolve-factory, trust gate, resolve-version (the register's internal
 track), pin (the provenance revision record beats tags), checkout, sync
 `--only`, inputs, build, exec. A warm cache enters at inputs. A dev `@rev`
 skips resolve-version and is marked UNPROVEN on stderr. Exit codes and
-stdio pass through untouched; the built-in `forge://generic-runner` runs
-in process because `go run` swallows exit codes.
+stdio pass through untouched, because forge starts `spec.command` itself.
+The command reads the path of the artifact from `FORGE_ARTIFACT`.
 
 ### Testenv Chain Composition
 

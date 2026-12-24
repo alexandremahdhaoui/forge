@@ -196,6 +196,10 @@ func ReadSpecFromPath(path string) (Spec, error) {
 		}
 	}
 
+	if err := refuseRemovedKeys(rawSpec); err != nil {
+		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
+	}
+
 	out := Spec{} //nolint:exhaustruct // unmarshal
 
 	if err := yaml.Unmarshal(b, &out); err != nil {
