@@ -134,7 +134,7 @@ CONTAINER_BUILD_ENGINE=kaniko \
      - Exports build to tar file
      - Loads tar into docker
      - Tags with `{name}:{version}` and `{name}:latest`
-     - Cleans up tar file
+     - Removes its container and the tar file, also after a failed or cancelled build
    - **podman mode**: Runs `podman build` with tags
 4. **Update Artifact Store** - Writes artifact metadata to store file
 

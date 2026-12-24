@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,7 +24,10 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"os/signal"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/alexandremahdhaoui/forge/internal/util"
@@ -303,7 +307,8 @@ func buildContainerPodman(
 	return nil
 }
 
-// buildContainerKaniko builds a container using Kaniko (rootless container builds).
+const kanikoRuntime = "docker"
+
 func buildContainerKaniko(
 	envs Envs,
 	spec forge.BuildSpec,
@@ -312,7 +317,6 @@ func buildContainerKaniko(
 	isMCPMode bool,
 	contextDir string,
 ) error {
-	// In MCP mode, write to stderr; in normal mode, write to stdout
 	out := os.Stdout
 	if isMCPMode {
 		out = os.Stderr
@@ -320,98 +324,91 @@ func buildContainerKaniko(
 
 	printBuildStart(out, spec.Name)
 
-	wd := contextDir
-
-	// Expand cache directory path (handle ~ for home directory)
-	cacheDir := expandPath(envs.KanikoCacheDir)
-
-	// Create cache directory if it doesn't exist
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+	if err := buildAndLoadWithKaniko(envs, spec, version, isMCPMode, contextDir); err != nil {
 		return flaterrors.Join(err, errBuildingContainer)
 	}
 
-	// Build image tags
-	imageBase := spec.Name
-	imageWithVersion := fmt.Sprintf("%s:%s", imageBase, version)
-	imageLatest := fmt.Sprintf("%s:latest", imageBase)
-
-	// Prepare kaniko command
-	// Note: We use "docker" here to run the Kaniko executor container itself.
-	// This is separate from BuildEngine which specifies we want to use Kaniko for building.
-	containerRuntime := "docker"
-	args := []string{
-		"run", "-i",
-		"-v", fmt.Sprintf("%s:/workspace", wd),
-		"-v", fmt.Sprintf("%s:/cache", cacheDir),
-		"gcr.io/kaniko-project/executor:latest",
-		"-f", spec.Src,
-		"--context", "/workspace",
-		"--no-push",
-		"--cache=true",
-		"--cache-dir=/cache",
-		"--cache-repo=oci:/cache/repo",
-		"--tarPath", fmt.Sprintf("/workspace/.ignore.%s.tar", spec.Name),
-	}
-
-	// Add build args if provided
-	for _, buildArg := range envs.BuildArgs {
-		args = append(args, "--build-arg", buildArg)
-	}
-
-	// Execute build
-	buildCmd := exec.Command(containerRuntime, args...)
-	if err := runCmd(buildCmd, isMCPMode); err != nil {
-		return flaterrors.Join(err, errBuildingContainer)
-	}
-
-	// Load the tar and get the image ID
-	tarPath := fmt.Sprintf(".ignore.%s.tar", spec.Name)
-	imageID, err := getImageIDFromTar(containerRuntime, tarPath)
-	if err != nil {
-		return flaterrors.Join(err, errBuildingContainer)
-	}
-
-	// Tag with version
-	if err := tagImage(containerRuntime, imageID, imageWithVersion, isMCPMode); err != nil {
-		return flaterrors.Join(err, errBuildingContainer)
-	}
-
-	// Tag with latest
-	if err := tagImage(containerRuntime, imageID, imageLatest, isMCPMode); err != nil {
-		return flaterrors.Join(err, errBuildingContainer)
-	}
-
-	// Clean up tar file
-	if err := os.Remove(tarPath); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to remove tar file: %s\n", err)
-	}
-
-	// Detect dependencies after successful build
 	var dependencies []forge.ArtifactDependency
 	var detectorEngines []string
 	var dependsOnSpec []forge.DependsOnSpec
 
 	dependsOn, err := forge.ParseDependsOn(spec.Spec)
 	if err != nil {
-		// ParseDependsOn error: log and skip detection (don't fail build)
 		_, _ = fmt.Fprintf(out, "Warning: failed to parse dependsOn: %v\n", err)
 		_, _ = fmt.Fprintf(out, "   Skipping dependency detection\n")
 	} else if len(dependsOn) > 0 {
-		// Call dependency detection
 		dependencies, detectorEngines, err = detectDependenciesFromSpec(dependsOn, spec)
 		if err != nil {
-			// Detection failed - FAIL the build
 			return flaterrors.Join(err, errBuildingContainer)
 		}
 		dependsOnSpec = dependsOn
 	}
 
-	// Add to artifact store
 	addArtifactToStore(store, spec.Name, version, timestamp, dependencies, detectorEngines, dependsOnSpec)
 
 	printBuildSuccess(out, spec.Name, version)
 
 	return nil
+}
+
+func buildAndLoadWithKaniko(envs Envs, spec forge.BuildSpec, version string, isMCPMode bool, contextDir string) error {
+	cacheDir := expandPath(envs.KanikoCacheDir)
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return fmt.Errorf("creating the cache directory of kaniko: %w", err)
+	}
+
+	untilASignal, listenNoMore := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer listenNoMore()
+
+	tar := fmt.Sprintf(".ignore.%s.tar", spec.Name)
+	defer func() { _ = os.Remove(filepath.Join(contextDir, tar)) }()
+
+	args := []string{
+		"run", "--rm", "-i",
+		"-v", contextDir + ":/workspace",
+		"-v", cacheDir + ":/cache",
+		"gcr.io/kaniko-project/executor:latest",
+		"-f", spec.Src,
+		"--context", "/workspace",
+		"--no-push",
+		"--destination", "forge-handover/" + strings.ToLower(rand.Text()) + ":latest",
+		"--cache=true",
+		"--cache-dir=/cache",
+		"--cache-repo=oci:/cache/repo",
+		"--tarPath", "/workspace/" + tar,
+	}
+
+	for _, buildArg := range envs.BuildArgs {
+		args = append(args, "--build-arg", buildArg)
+	}
+
+	build := exec.CommandContext(untilASignal, kanikoRuntime, args...)
+	build.Cancel = func() error { return build.Process.Signal(syscall.SIGTERM) }
+
+	if err := runCmd(build, isMCPMode); err != nil {
+		return fmt.Errorf("running kaniko: %w", err)
+	}
+
+	handover, err := getImageIDFromTar(kanikoRuntime, filepath.Join(contextDir, tar))
+	if err != nil {
+		return err
+	}
+
+	defer removeHandoverTag(handover)
+
+	for _, tag := range []string{version, "latest"} {
+		if err := tagImage(kanikoRuntime, handover, spec.Name+":"+tag, isMCPMode); err != nil {
+			return fmt.Errorf("tagging the image of kaniko: %w", err)
+		}
+	}
+
+	return nil
+}
+
+func removeHandoverTag(handover string) {
+	if answer, err := exec.Command(kanikoRuntime, "rmi", handover).CombinedOutput(); err != nil {
+		log.Printf("Warning: the tag %s stays: %v: %s", handover, err, answer)
+	}
 }
 
 // ----------------------------------------------------- HELPERS ----------------------------------------------------- //

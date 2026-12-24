@@ -70,6 +70,9 @@ build:
 - Tags images with `<name>:<git-sha>` and `<name>:latest`
 - Stores artifact metadata in artifact store
 - Kaniko exports to tar, then loads into container engine
+- The container of kaniko and the tar file go away after every build, also after a failed or cancelled one
+- The image `gcr.io/kaniko-project/executor` and the cache directory stay for the next build
+- A second build of the same commit takes both tags. The former image stays without a tag, exactly like with a plain `docker build`
 - Docker/Podman use native builds for faster execution
 
 ## What's next?
