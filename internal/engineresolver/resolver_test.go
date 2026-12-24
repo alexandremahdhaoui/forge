@@ -211,7 +211,7 @@ func TestARegisteredSourceDirectoryNeedsNoForgeVersion(t *testing.T) {
 	writeFile(t, filepath.Join(module, "go.mod"), "module example.invalid/engines\n\ngo 1.24\n")
 	writeFile(t, filepath.Join(module, "cmd", "probe", "main.go"), "package main\n\nfunc main() {}\n")
 
-	registry, err := Load(&forge.Spec{Engines: []forge.EngineConfig{{Alias: "probe", Engine: "./cmd/probe"}}}, module)
+	registry, err := Load(&forge.Spec{Engines: []forge.EngineConfig{{Alias: "probe", Engine: "./cmd/probe"}}}, resolved(t, module))
 	if err != nil {
 		t.Fatal(err)
 	}

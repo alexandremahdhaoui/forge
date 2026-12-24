@@ -28,16 +28,16 @@ import (
 func TestDecodeReadsEveryValueWithTheTypeThatTheCheckSees(t *testing.T) {
 	var got map[string]any
 	require.NoError(t, documentcontroller.Decode(`
-texts: [yes, on, y, 2026-12-24, 1_000, "1", '', !!str 5]
-numbers: [017, 0o17, 0x1F, .5, 1e3, -2]
+texts: ["yes", yEs, 2026-12-24, "1_000", "1", '', !!str 5]
+numbers: [007, 0o17, 0x1F, .5, 1e3, -2]
 others: [true, FALSE, ~, null]
 again: &a { 1: b }
 alias: *a
 `, &got))
 
 	require.Equal(t, map[string]any{
-		"texts":   []any{"yes", "on", "y", "2026-12-24", "1_000", "1", "", "5"},
-		"numbers": []any{17.0, 15.0, 31.0, 0.5, 1000.0, -2.0},
+		"texts":   []any{"yes", "yEs", "2026-12-24", "1_000", "1", "", "5"},
+		"numbers": []any{7.0, 15.0, 31.0, 0.5, 1000.0, -2.0},
 		"others":  []any{true, false, nil, nil},
 		"again":   map[string]any{"1": "b"},
 		"alias":   map[string]any{"1": "b"},

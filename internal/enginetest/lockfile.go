@@ -167,11 +167,14 @@ func CallTool(t *testing.T, engine Engine, tool string, call BuildCall) (bool, s
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("starting %s: %v", engine.Name, err)
 	}
-	defer func() {
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-		}
-	}()
+	defer func() { _ = cmd.Process.Kill() }()
+
+	endAndReadStderr := func() string {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+
+		return stderr.String()
+	}
 
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 1024*1024), 16*1024*1024)
@@ -185,7 +188,7 @@ func CallTool(t *testing.T, engine Engine, tool string, call BuildCall) (bool, s
 	send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0.0"}}}`)
 
 	if !scanner.Scan() {
-		t.Fatalf("no initialize response from %s: %v\n%s", engine.Name, scanner.Err(), stderr.String())
+		t.Fatalf("no initialize response from %s: %v\n%s", engine.Name, scanner.Err(), endAndReadStderr())
 	}
 
 	send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
@@ -208,8 +211,11 @@ func CallTool(t *testing.T, engine Engine, tool string, call BuildCall) (bool, s
 		}
 	}
 
+	scanErr := scanner.Err()
+	stderrText := endAndReadStderr()
+
 	if response == "" {
-		t.Fatalf("no build response from %s: %v\nstderr: %s", engine.Name, scanner.Err(), stderr.String())
+		t.Fatalf("no build response from %s: %v\nstderr: %s", engine.Name, scanErr, stderrText)
 	}
 
 	var rpc struct {
@@ -218,8 +224,6 @@ func CallTool(t *testing.T, engine Engine, tool string, call BuildCall) (bool, s
 			Content []struct {
 				Text string `json:"text"`
 			} `json:"content"`
-			// StructuredContent is the typed answer beside the text: the
-			// artifact list of a build, the document of a config-validate.
 			StructuredContent json.RawMessage `json:"structuredContent"`
 		} `json:"result"`
 		Error *struct {
@@ -232,7 +236,7 @@ func CallTool(t *testing.T, engine Engine, tool string, call BuildCall) (bool, s
 	}
 
 	if rpc.Error != nil {
-		return true, rpc.Error.Message + "\n" + stderr.String()
+		return true, rpc.Error.Message + "\n" + stderrText
 	}
 
 	var text strings.Builder
@@ -246,7 +250,7 @@ func CallTool(t *testing.T, engine Engine, tool string, call BuildCall) (bool, s
 	}
 
 	text.WriteString("\n")
-	text.WriteString(stderr.String())
+	text.WriteString(stderrText)
 
 	return rpc.Result.IsError, text.String()
 }

@@ -36,6 +36,7 @@ Run with: `forge test lint run`
 **Exit code interpretation:**
 - Exit 0 = test passed
 - Exit non-zero = test failed
+- Exit 0 with a report of `go test`, `gotestsum` or `cargo test` that counts 0 tests = test failed
 
 ## When should I use a built-in runner instead?
 

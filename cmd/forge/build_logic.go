@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/orchestrate"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
@@ -105,10 +106,12 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 	var groups []engineGroup
 	result := &BuildAllResult{}
 
-	rootDir, err := os.Getwd()
+	root, err := workdir.Current()
 	if err != nil {
-		return nil, fmt.Errorf("getting the working directory: %w", err)
+		return nil, err
 	}
+
+	rootDir := root.Path()
 
 	matched := 0
 	owned := config.OwnedBuilds()

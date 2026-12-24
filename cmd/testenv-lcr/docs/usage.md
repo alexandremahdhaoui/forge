@@ -76,11 +76,28 @@ Use template expansion with the `TESTENV_LCR_FQDN` environment variable:
 
 | Variable | Example | Description |
 |----------|---------|-------------|
-| `TESTENV_LCR_FQDN` | `testenv-lcr.testenv-lcr.svc.cluster.local:31906` | Full registry address with port |
+| `TESTENV_LCR_FQDN` | `testenv-lcr.testenv-lcr.svc.cluster.local:5000` | Full registry address with port |
 | `TESTENV_LCR_HOST` | `testenv-lcr.testenv-lcr.svc.cluster.local` | Registry hostname |
-| `TESTENV_LCR_PORT` | `31906` | Dynamic port number |
+| `TESTENV_LCR_PORT` | `5000` | Port of the registry |
 | `TESTENV_LCR_NAMESPACE` | `testenv-lcr` | Kubernetes namespace |
 | `TESTENV_LCR_CA_CERT` | `/path/to/ca.crt` | Path to CA certificate |
+
+## Does testenv-lcr need root rights?
+
+No. forge pushes images through a port-forward on `127.0.0.1`, and only the nodes of the cluster learn the name of the registry. Your machine keeps its `/etc/hosts` and its container engine settings.
+
+## How do I push an image after the environment exists?
+
+Open a port-forward and push with the certificate authority and the credentials of the environment. The certificate is also valid for `127.0.0.1`.
+
+```bash
+kubectl port-forward -n testenv-lcr svc/testenv-lcr 5000:5000
+podman push --cert-dir <directory with ca.crt> --creds <user>:<password> myapp:latest docker://127.0.0.1:5000/myapp:latest
+```
+
+## Which environment variable does testenv-lcr read?
+
+`CONTAINER_ENGINE` names the program that holds your images, such as `docker` or `podman`.
 
 ## What's next?
 

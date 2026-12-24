@@ -22,13 +22,13 @@ package engineresolver
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 
@@ -107,9 +107,9 @@ func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
 		return resolveThroughForgeFactory(engineURI, path)
 	}
 
-	workDir, err := os.Getwd()
+	workDir, err := workdir.Current()
 	if err != nil {
-		return Invocation{}, fmt.Errorf("resolving %s: reading the working directory: %w", engineURI, err)
+		return Invocation{}, fmt.Errorf("resolving %s: %w", engineURI, err)
 	}
 
 	if forgepath.RunLocal() || runsInsideOwnRepository(workDir, bare) {
@@ -129,7 +129,7 @@ func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
 	if !inFactory {
 		return Invocation{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, and no forge-factory.yaml was found above %s to declare its version: "+
 			"run inside a forge factory that declares a version for module %s, or set %s=true to run the checkout",
-			engineURI, bare, module, workDir, module, forgepath.RunLocalEnabledEnv)
+			engineURI, bare, module, workDir.Path(), module, forgepath.RunLocalEnabledEnv)
 	}
 
 	declared, err := declaredModuleVersion(root, module)
@@ -146,13 +146,13 @@ func resolveMember(engineURI, path, bare, version string) (Invocation, error) {
 		"or set %s=true to run the checkout", engineURI, bare, module, module, forgepath.RunLocalEnabledEnv)
 }
 
-func runsInsideOwnRepository(workDir, packagePath string) bool {
+func runsInsideOwnRepository(workDir workdir.Directory, packagePath string) bool {
 	root, ok := forgepath.ModuleRootOf(workDir)
 	if !ok {
 		return false
 	}
 
-	return gosource.ModuleCarries(forgepath.ReadModulePath(filepath.Join(root, "go.mod")), packagePath)
+	return gosource.ModuleCarries(forgepath.ReadModulePath(filepath.Join(root.Path(), "go.mod")), packagePath)
 }
 
 func goRunAt(packagePath, version string) Invocation {

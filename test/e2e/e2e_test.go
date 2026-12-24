@@ -35,25 +35,25 @@ func TestMain(m *testing.M) {
 }
 
 func runWithForgeOfThisCheckout(m *testing.M) int {
-	binDir, err := os.MkdirTemp("", "forge-e2e-")
+	runDir, err := os.MkdirTemp("", "forge-e2e-")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "creating the directory of forge: %v\n", err)
+		fmt.Fprintf(os.Stderr, "creating the directory of the test run: %v\n", err)
 
 		return 1
 	}
 
-	defer func() { _ = os.RemoveAll(binDir) }()
+	defer func() { _ = os.RemoveAll(runDir) }()
 
-	if err := prepareForge(binDir); err != nil {
+	if err := prepareForge(runDir); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
 		return 1
 	}
 
-	return allowlisttest.RunWithAllowedFixtures(m)
+	return m.Run()
 }
 
-func prepareForge(binDir string) error {
+func prepareForge(runDir string) error {
 	checkout, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		return fmt.Errorf("finding the checkout of forge: %w", err)
@@ -67,17 +67,25 @@ func prepareForge(binDir string) error {
 		}
 	}
 
+	configDir := filepath.Join(runDir, "config")
+	if err := allowlisttest.WriteConfig(configDir, runDir, checkout); err != nil {
+		return fmt.Errorf("allowing the directory of the test run and the checkout of forge: %w", err)
+	}
+
 	for name, value := range map[string]string{
+		"XDG_CONFIG_HOME":         configDir,
 		"FORGE_RUN_LOCAL_ENABLED": "true",
 		"FORGE_RUN_LOCAL_BASEDIR": checkout,
 		"GOWORK":                  "off",
+		"GOTMPDIR":                runDir,
+		"TMPDIR":                  runDir,
 	} {
 		if err := os.Setenv(name, value); err != nil {
 			return fmt.Errorf("setting %s: %w", name, err)
 		}
 	}
 
-	forgeBinary = filepath.Join(binDir, "forge")
+	forgeBinary = filepath.Join(runDir, "forge")
 
 	build := exec.Command("go", "build", "-o", forgeBinary, "./cmd/forge")
 	build.Dir = checkout

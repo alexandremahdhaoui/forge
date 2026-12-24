@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"golang.org/x/mod/modfile"
 )
 
@@ -36,18 +37,22 @@ func checkWorkspaceModules() error {
 		return fmt.Errorf("parsing go.work: %w", err)
 	}
 
-	root := filepath.Dir(goWork)
+	root, err := workdir.Resolve(filepath.Dir(goWork))
+	if err != nil {
+		return fmt.Errorf("checking %s: %w", goWork, err)
+	}
+
 	if err := allowlist.RepositoriesAround(root); err != nil {
 		return fmt.Errorf("checking %s: %w", goWork, err)
 	}
 
 	for _, use := range workspace.Use {
-		member := from(root, use.Path)
-		if err := allowlist.Directory(member); err != nil {
+		memberAsGoNamesIt := from(filepath.Dir(goWork), use.Path)
+		if _, err := allowlist.Directory(memberAsGoNamesIt); err != nil {
 			return fmt.Errorf("go compiles the module %s of %s into the engine: %w", use.Path, goWork, err)
 		}
 
-		if err := checkReplacedModules(member); err != nil {
+		if err := checkReplacedModules(memberAsGoNamesIt); err != nil {
 			return err
 		}
 	}
@@ -77,7 +82,7 @@ func checkReplacements(file string, replacements []*modfile.Replace) error {
 			continue
 		}
 
-		if err := allowlist.Directory(from(filepath.Dir(file), replacement.New.Path)); err != nil {
+		if _, err := allowlist.Directory(from(filepath.Dir(file), replacement.New.Path)); err != nil {
 			return fmt.Errorf("%s replaces %s with a directory, and go compiles it into the engine: %w", file, replacement.Old.Path, err)
 		}
 	}

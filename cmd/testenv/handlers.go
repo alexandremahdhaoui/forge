@@ -18,9 +18,9 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
@@ -61,7 +61,7 @@ func getVersion() string {
 }
 
 func installEngineRegistry() {
-	wd, err := os.Getwd()
+	current, err := workdir.Current()
 	if err != nil {
 		log.Printf("testenv: engine registry: %v", err)
 
@@ -74,7 +74,7 @@ func installEngineRegistry() {
 		spec = &loaded
 	}
 
-	registry, err := engineresolver.Load(spec, wd)
+	registry, err := engineresolver.Load(spec, current)
 	if err != nil {
 		log.Printf("testenv: engine registry: %v", err)
 

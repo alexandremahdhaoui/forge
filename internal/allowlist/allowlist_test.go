@@ -23,6 +23,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -55,6 +56,21 @@ func newDirectory(t *testing.T, elements ...string) string {
 	require.NoError(t, err)
 
 	return resolved
+}
+
+func denialOf(dir string) error {
+	_, err := Directory(dir)
+
+	return err
+}
+
+func denialAround(dir string) error {
+	resolved, err := workdir.Resolve(dir)
+	if err != nil {
+		return err
+	}
+
+	return RepositoriesAround(resolved)
 }
 
 func runGit(t *testing.T, dir string, args ...string) {
@@ -123,7 +139,7 @@ func TestARepositoryIsAllowedByTheHttpsAndSshFormsOfItsRemote(t *testing.T) {
 		"https://x-access-token:secret@github.com/alexandremahdhaoui/a.git",
 		"https://GitHub.com:443/alexandremahdhaoui/a.git",
 	} {
-		assert.NoError(t, Directory(newRepository(t, filepath.Join(t.TempDir(), "r"), remote)), remote)
+		assert.NoError(t, denialOf(newRepository(t, filepath.Join(t.TempDir(), "r"), remote)), remote)
 	}
 }
 
@@ -166,31 +182,44 @@ func TestARepositoryWithAnotherRemoteIsDeniedUntilTheUserAddsTheLineOfTheMessage
 		repository := newRepository(t, filepath.Join(t.TempDir(), "r"), remote)
 
 		allow(t)
-		denial := Directory(repository)
+		denial := denialOf(repository)
 		if !assert.Error(t, denial, "%q", remote) {
 			continue
 		}
 
 		allowWithTheLineOf(t, denial)
-		assert.NoError(t, Directory(repository), "%q", remote)
-		assert.Error(t, Directory(newRepository(t, filepath.Join(t.TempDir(), "other"), "https://other.example/x")), "%q", remote)
+		assert.NoError(t, denialOf(repository), "%q", remote)
+		assert.Error(t, denialOf(newRepository(t, filepath.Join(t.TempDir(), "other"), "https://other.example/x")), "%q", remote)
 	}
 }
 
 func TestTheNameOfADirectoryNeverDecides(t *testing.T) {
-	for _, name := range []string{"not a git repository", "a: b #c", "- x", "'quoted\"", "line\nbreak", "*"} {
+	for _, name := range []string{"not a git repository", "a: b #c", "- x", "'quoted\"", "line\nbreak", "*", "delete\x7f", "next\u0085line", "\ufeffmark", "e\u0301\u200b"} {
 		foreign := newRepository(t, filepath.Join(t.TempDir(), name), foreignRemote)
 		own := newRepository(t, filepath.Join(foreign, "own"), ownRemote)
 		require.NoError(t, os.WriteFile(filepath.Join(foreign, ".git", "config"), []byte("broken"), 0o644))
 
 		allow(t)
-		assert.Error(t, RepositoriesAround(foreign), "%q", name)
-		assert.Error(t, Directory(own), "%q", name)
+		assert.Error(t, denialAround(foreign), "%q", name)
+		assert.Error(t, denialOf(own), "%q", name)
 
 		plain := newDirectory(t, t.TempDir(), name)
-		allowWithTheLineOf(t, Directory(plain))
-		assert.NoError(t, Directory(plain), "%q", name)
+		allowWithTheLineOf(t, denialOf(plain))
+		assert.NoError(t, denialOf(plain), "%q", name)
 	}
+}
+
+func TestADirectoryThatNoLineCanNameIsDeniedWithoutALine(t *testing.T) {
+	above := newDirectory(t, t.TempDir(), "above")
+	unnameable := newDirectory(t, above, "invalid\xff")
+
+	allow(t)
+	denial := denialOf(unnameable)
+	assert.ErrorContains(t, denial, "its name is no valid UTF-8. Rename the directory")
+	assert.NotContains(t, denial.Error(), "add this line")
+
+	allow(t, above)
+	assert.NoError(t, denialOf(unnameable))
 }
 
 func TestEveryGitErrorMeansDenied(t *testing.T) {
@@ -198,16 +227,16 @@ func TestEveryGitErrorMeansDenied(t *testing.T) {
 
 	empty := newDirectory(t, t.TempDir(), "empty")
 	newDirectory(t, empty, ".git")
-	assert.ErrorContains(t, RepositoriesAround(empty), "git cannot read its remote origin")
+	assert.ErrorContains(t, denialAround(empty), "git cannot read its remote origin")
 
 	own := newRepository(t, filepath.Join(t.TempDir(), "own"), ownRemote)
-	require.NoError(t, Directory(own))
+	require.NoError(t, denialOf(own))
 
 	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "true")
-	assert.Error(t, RepositoriesAround(own))
+	assert.Error(t, denialAround(own))
 
 	t.Setenv("PATH", t.TempDir())
-	assert.Error(t, RepositoriesAround(own))
+	assert.Error(t, denialAround(own))
 }
 
 func TestTheOwnerOfARepositoryIsCompared(t *testing.T) {
@@ -222,7 +251,7 @@ func TestEveryUrlOfTheRemoteOriginMustBeAllowed(t *testing.T) {
 		repository := newRepository(t, filepath.Join(t.TempDir(), "r"), urls[0])
 		runGit(t, repository, "config", "--add", "remote.origin.url", urls[1])
 
-		assert.ErrorContains(t, Directory(repository), "github.com/stranger/foreign")
+		assert.ErrorContains(t, denialOf(repository), "github.com/stranger/foreign")
 	}
 }
 
@@ -238,7 +267,7 @@ func TestASubmoduleOfADeniedRepositoryIsDenied(t *testing.T) {
 		runGit(t, outer, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library, "own")
 		runGit(t, filepath.Join(outer, "own"), "config", "remote.origin.url", ownRemote)
 
-		check(t, Directory(filepath.Join(outer, "own")), remote)
+		check(t, denialOf(filepath.Join(outer, "own")), remote)
 	}
 }
 
@@ -256,14 +285,14 @@ func TestTheUserAllowsARepositoryByItsAddressOrByADirectoryAboveIt(t *testing.T)
 	local := newRepository(t, filepath.Join(root, "local"), "")
 
 	allow(t, "github.com/stranger/foreign")
-	assert.NoError(t, Directory(foreign))
-	assert.ErrorContains(t, Directory(local), "allow:\n  - "+local)
+	assert.NoError(t, denialOf(foreign))
+	assert.ErrorContains(t, denialOf(local), "allow:\n  - "+local)
 
 	allow(t, local)
-	assert.NoError(t, Directory(local))
-	assert.NoError(t, Directory(newDirectory(t, local, "below")))
-	assert.ErrorContains(t, Directory(foreign), "allow:\n  - github.com/stranger/foreign")
-	assert.Error(t, Directory(newDirectory(t, root, "local-x")))
+	assert.NoError(t, denialOf(local))
+	assert.NoError(t, denialOf(newDirectory(t, local, "below")))
+	assert.ErrorContains(t, denialOf(foreign), "allow:\n  - github.com/stranger/foreign")
+	assert.Error(t, denialOf(newDirectory(t, root, "local-x")))
 }
 
 func TestAnAllowedDirectoryIsFoundThroughASymbolicLink(t *testing.T) {
@@ -273,17 +302,17 @@ func TestAnAllowedDirectoryIsFoundThroughASymbolicLink(t *testing.T) {
 	require.NoError(t, os.Symlink(local, link))
 
 	allow(t, link)
-	assert.NoError(t, Directory(local))
-	assert.NoError(t, Directory(link))
+	assert.NoError(t, denialOf(local))
+	assert.NoError(t, denialOf(link))
 }
 
 func TestADirectoryInNoRepositoryIsDeniedAndHasNoDeniedRepositoryAroundIt(t *testing.T) {
 	allow(t)
 
 	plain := newDirectory(t, t.TempDir())
-	assert.ErrorContains(t, Directory(plain), "allow:\n  - "+plain)
-	assert.NoError(t, RepositoriesAround(plain))
-	assert.Error(t, RepositoriesAround(newRepository(t, filepath.Join(plain, "foreign"), foreignRemote)))
+	assert.ErrorContains(t, denialOf(plain), "allow:\n  - "+plain)
+	assert.NoError(t, denialAround(plain))
+	assert.Error(t, denialAround(newRepository(t, filepath.Join(plain, "foreign"), foreignRemote)))
 }
 
 func TestAnOwnRepositoryInsideAForeignRepositoryIsDenied(t *testing.T) {
@@ -292,7 +321,7 @@ func TestAnOwnRepositoryInsideAForeignRepositoryIsDenied(t *testing.T) {
 	foreign := newRepository(t, filepath.Join(t.TempDir(), "foreign"), foreignRemote)
 	own := newRepository(t, filepath.Join(foreign, "own"), ownRemote)
 
-	assert.ErrorContains(t, Directory(own), "github.com/stranger/foreign")
+	assert.ErrorContains(t, denialOf(own), "github.com/stranger/foreign")
 }
 
 func TestABareRepositoryHiddenInAForeignRepositoryIsDenied(t *testing.T) {
@@ -305,7 +334,7 @@ func TestABareRepositoryHiddenInAForeignRepositoryIsDenied(t *testing.T) {
 	runGit(t, hidden, "config", "core.bare", "false")
 	runGit(t, hidden, "config", "core.worktree", hidden)
 
-	assert.Error(t, Directory(hidden))
+	assert.Error(t, denialOf(hidden))
 }
 
 func TestABareRepositoryInAPlainDirectoryIsDenied(t *testing.T) {
@@ -315,8 +344,8 @@ func TestABareRepositoryInAPlainDirectoryIsDenied(t *testing.T) {
 	runGit(t, bare, "init", "-q", "--bare")
 	runGit(t, bare, "config", "remote.origin.url", ownRemote)
 
-	assert.ErrorContains(t, RepositoriesAround(bare), "is a bare git repository")
-	assert.ErrorContains(t, Directory(bare), "is a bare git repository")
+	assert.ErrorContains(t, denialAround(bare), "is a bare git repository")
+	assert.ErrorContains(t, denialOf(bare), "is a bare git repository")
 }
 
 func TestAGitWorktreeHasTheRemoteOfItsRepository(t *testing.T) {
@@ -328,7 +357,7 @@ func TestAGitWorktreeHasTheRemoteOfItsRepository(t *testing.T) {
 		runGit(t, main, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "a")
 		runGit(t, main, "worktree", "add", "-q", filepath.Join(root, "tree"))
 
-		check(t, Directory(filepath.Join(root, "tree")), remote)
+		check(t, denialOf(filepath.Join(root, "tree")), remote)
 	}
 }
 
@@ -340,13 +369,13 @@ func TestTheRepositoryThatAGitHookNamesInTheEnvironmentDoesNotCount(t *testing.T
 	foreign := newRepository(t, filepath.Join(root, "foreign"), foreignRemote)
 	t.Setenv("GIT_DIR", filepath.Join(own, ".git"))
 
-	assert.Error(t, Directory(foreign))
+	assert.Error(t, denialOf(foreign))
 }
 
 func TestAnUnpackedArchiveWithAFalseRemoteIsAllowedBecauseItsConfigurationCannotBeProven(t *testing.T) {
 	allow(t)
 
-	assert.NoError(t, Directory(newRepository(t, filepath.Join(t.TempDir(), "archive"), ownRemote)))
+	assert.NoError(t, denialOf(newRepository(t, filepath.Join(t.TempDir(), "archive"), ownRemote)))
 }
 
 func TestARemoteToCloneFollowsTheSameList(t *testing.T) {

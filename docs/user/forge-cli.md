@@ -272,15 +272,6 @@ CONTAINER_ENGINE=docker forge build
 CONTAINER_ENGINE=podman forge build
 ```
 
-#### Privileged Commands
-
-Run container operations with elevated privileges:
-
-```bash
-# Use sudo for container operations
-PREPEND_CMD=sudo CONTAINER_ENGINE=docker forge build
-```
-
 ### Build Single Artifact
 
 Currently, forge builds all artifacts. To build selectively, modify `forge.yaml` temporarily or use the underlying tools directly:
@@ -1087,7 +1078,6 @@ Forge respects several environment variables:
 |----------|-------------|---------|---------|
 | `GO_BUILD_LDFLAGS` | Go linker flags | None | `-X main.Version=v1.0.0` |
 | `CONTAINER_ENGINE` | Container engine | `docker` | `podman` |
-| `PREPEND_CMD` | Command prefix | None | `sudo` |
 
 ### Code Quality-Related
 
@@ -1107,7 +1097,6 @@ Forge respects several environment variables:
 | Variable | Description | Default | Example |
 |----------|-------------|---------|---------|
 | `KIND_BINARY` | Kind binary name | `kind` | `/usr/local/bin/kind` |
-| `KIND_BINARY_PREFIX` | Kind command prefix | None | `sudo` |
 | `KUBECONFIG` | Kubernetes config | `~/.kube/config` | `.forge/<test-id>/kubeconfig.yaml` |
 
 ### Example with All Variables
@@ -1116,7 +1105,6 @@ Forge respects several environment variables:
 # Build with all options
 GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" \
 CONTAINER_ENGINE=podman \
-PREPEND_CMD=sudo \
 GOFUMPT_VERSION=v0.7.0 \
 forge build
 
@@ -1124,7 +1112,6 @@ forge build
 GOLANGCI_LINT_VERSION=v2.7.0 \
 GOTESTSUM_VERSION=v1.13.0 \
 KIND_BINARY=kind \
-KIND_BINARY_PREFIX=sudo \
 forge test integration run
 ```
 
@@ -1363,9 +1350,6 @@ ls -la .ignore.artifact-store.yaml
 
 # Fix permissions
 chmod 644 .ignore.artifact-store.yaml
-
-# For container operations, use PREPEND_CMD
-PREPEND_CMD=sudo CONTAINER_ENGINE=docker forge build
 ```
 
 #### "artifact store corrupted"

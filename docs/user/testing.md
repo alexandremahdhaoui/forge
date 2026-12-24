@@ -114,6 +114,20 @@ test:
     needs: [for-testing-purposes]   # the fixture image the testenv pushes
 ```
 
+## What happens when a stage finds no test?
+
+A stage that finds no test fails. No key switches this rule off, because a green stage without a test proves nothing.
+
+The message names the place where the runner looked. `forge://go-test` names the build tag, the packages and the extra arguments:
+
+```
+no test found: the build tag integration matches no test in ./...
+```
+
+`forge://generic-test-runner` starts any command, so it reads the number of tests from the output of the command. It knows the reports of `go test`, `gotestsum` and `cargo test`. A command that reports no number of tests passes with exit code 0. `pytest` and `vitest` already end with an error when they find no test.
+
+Remove a stage that has no test yet, and add it together with its first test.
+
 ## How do I get test reports?
 
 ```bash

@@ -18,44 +18,51 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"sort"
 	"sync"
 
+	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var oneToolCallAtATime sync.Mutex
-
-// originalCWD captures the process working directory at startup, before any handler
-// changes it. Relative cwd values are resolved against this path.
-var originalCWD string
+var (
+	oneToolCallAtATime sync.Mutex
+	callInProgress     = context.Background()
+	startDirectory     workdir.Directory
+)
 
 func init() {
 	var err error
-	originalCWD, err = os.Getwd()
+	startDirectory, err = workdir.Current()
 	if err != nil {
 		log.Fatalf("Failed to capture original working directory: %v", err)
 	}
 }
 
-func setupCWD(cwd string) (func(), error) {
+func setupCWD(ctx context.Context, cwd string) (func(), error) {
 	oneToolCallAtATime.Lock()
 
-	savedCWD, err := os.Getwd()
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		oneToolCallAtATime.Unlock()
-		return nil, fmt.Errorf("reading the working directory: %w", err)
+		return nil, fmt.Errorf("the call ended before its turn came: %w", err)
 	}
 
+	saved, err := workdir.Current()
+	if err != nil {
+		oneToolCallAtATime.Unlock()
+		return nil, err
+	}
+
+	callInProgress = ctx
 	savedConfigPath := configPath
 	cleanup := func() {
-		_ = os.Chdir(savedCWD)
+		_ = saved.Enter()
 		configPath = savedConfigPath
+		callInProgress = context.Background()
 		oneToolCallAtATime.Unlock()
 	}
 
@@ -64,10 +71,10 @@ func setupCWD(cwd string) (func(), error) {
 	}
 
 	if !filepath.IsAbs(cwd) {
-		cwd = filepath.Join(originalCWD, cwd)
+		cwd = filepath.Join(startDirectory.Path(), cwd)
 	}
 
-	if err := os.Chdir(cwd); err != nil {
+	if err := enterDirectory(cwd); err != nil {
 		cleanup()
 		return nil, fmt.Errorf("changing to the project directory: %w", err)
 	}
@@ -283,7 +290,7 @@ func handleBuildTool(
 	req *mcp.CallToolRequest,
 	input BuildInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := enterProject(input.CWD)
+	cleanup, err := enterProject(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -360,7 +367,7 @@ func handleBuildGetTool(
 	req *mcp.CallToolRequest,
 	input BuildGetInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -420,7 +427,7 @@ func handleTestCreateTool(
 	req *mcp.CallToolRequest,
 	input TestCreateInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := enterProject(input.CWD)
+	cleanup, err := enterProject(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -543,7 +550,7 @@ func handleTestGetTool(
 	req *mcp.CallToolRequest,
 	input TestGetInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -616,7 +623,7 @@ func handleTestDeleteTool(
 	req *mcp.CallToolRequest,
 	input TestDeleteInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := enterProject(input.CWD)
+	cleanup, err := enterProject(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -674,7 +681,7 @@ func handleTestListTool(
 	req *mcp.CallToolRequest,
 	input TestListInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -754,7 +761,7 @@ func handleTestRunTool(
 	req *mcp.CallToolRequest,
 	input TestRunInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := enterProject(input.CWD)
+	cleanup, err := enterProject(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -879,7 +886,7 @@ func handleTestAllTool(
 	req *mcp.CallToolRequest,
 	input TestAllInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := enterProject(input.CWD)
+	cleanup, err := enterProject(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -1030,7 +1037,7 @@ func handleConfigValidateTool(
 	req *mcp.CallToolRequest,
 	input ConfigValidateInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -1089,7 +1096,7 @@ func handleDocsListTool(
 	req *mcp.CallToolRequest,
 	input DocsListInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -1161,7 +1168,7 @@ func handleDocsGetTool(
 	req *mcp.CallToolRequest,
 	input DocsGetInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
@@ -1200,7 +1207,7 @@ func handleListTool(
 	req *mcp.CallToolRequest,
 	input ListInput,
 ) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(input.CWD)
+	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{

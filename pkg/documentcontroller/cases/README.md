@@ -73,7 +73,7 @@ The answers are one JSON object. Each key is the name of a case, and each value 
 | string | `write a text, in quotes when it looks like a number` |
 | integer | `write a number without quotes, such as 1` |
 | number | `write a number without quotes, such as 1.5` |
-| boolean | `write true or false` |
+| boolean | `write true or false without quotes` |
 | array | `write a list, each entry starts with a dash` |
 | object | `write keys with values` |
 
@@ -97,6 +97,24 @@ A message prints a word or an address without any change between two quotes, and
 
 A message prints a bound in its shortest decimal form without an exponent, so `1.0` in the document becomes `1`.
 
+## Forms that a reader refuses everywhere
+
+A reader refuses these forms in every place of a file, also below a free key that no schema describes. A reader reports no form at a place that already has another finding.
+
+| Form | Rule | Message |
+|---|---|---|
+| a merge key without quotes | `unknown-key` | `the key "<<" is unknown, no reader merges keys, write the keys of the other object here` |
+| a key that is a map or a list | `wrong-type` | `the value is no string, write a text, in quotes when it looks like a number`, at the first word inside the key |
+| a tag that does not fit its text, such as `!!bool "yes"` | `wrong-type` | the message of `wrong-type` for the type of the tag |
+| `!!null` before a text | `wrong-type` | `the value x is not empty, remove !!null` |
+| a plain value with another meaning in YAML 1.1 | `wrong-type` | `the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 or "0755"` |
+| | | `the value yes is true in YAML 1.1 and a text in YAML 1.2, write true or "yes"` |
+
+- YAML 1.1 reads `y`, `yes` and `on` as true, and `n`, `no` and `off` as false. The words also count with a large first letter or with only large letters.
+- YAML 1.1 reads a number with a leading 0 as octal, reads `0b` as binary, accepts a sign or a large letter before `0x`, and ignores each `_` after the first digit.
+- A value with the same meaning in both versions stays allowed, such as `007` and `08`.
+- The value of a merge key, and the value of a key that is a map or a list, are not checked for forms.
+
 ## Meaning of the words
 
 The readers check `$ref`, `type`, `properties`, `required`, `items`, `enum`, `oneOf`, `allOf`, `discriminator`, `additionalProperties`, `nullable`, `pattern`, `format: engine`, all bounds of the table above, `x-defines`, `x-refers` and `x-spec-of`. The readers accept `title`, `description`, `default`, `example`, `examples`, `deprecated`, `readOnly`, `writeOnly`, `externalDocs`, every other `format` and every other word with `x-`. Every other word is refused.
@@ -108,11 +126,10 @@ The readers check `$ref`, `type`, `properties`, `required`, `items`, `enum`, `on
 - A circle goes through `$ref`, `allOf` and `oneOf`. A reference below `properties` or `items` makes no circle.
 - `type` can be a list of one type and `"null"`, as in OpenAPI 3.1. The list means the same as this type with `nullable: true`. Every other list is refused.
 - An empty value is refused, unless the schema says `nullable: true`. A schema without `type`, `properties` and `items` accepts every value.
-- A plain value follows the core schema of YAML 1.2. `yes` and `2026-12-24` are texts, `1` is an integer and a number, and `1.0` is only a number. `<<` is a normal key.
+- A plain value follows the core schema of YAML 1.2. `yEs` and `2026-12-24` are texts, `1` is an integer and a number, and `1.0` is only a number.
 - An identical finding appears once, for example for an anchor and its aliases. An anchor that contains itself is a finding of the rule `syntax`.
 - The value of a key that stands twice is checked like the value of the first key.
 - Settings with `x-spec-of` are not checked when the address is missing or unknown. An unknown address gives one finding at the address. A document without the schema `Spec` gives the finding `the document of the engine "ADDRESS" has no schema Spec` of the rule `unknown-engine`.
-- A key that is a map or a list gets the finding `the value is no string` at the first word inside the key, and its value is not checked.
 - Each YAML document of a file with several documents is checked. An empty document beside other documents is skipped. A file without any content counts as an empty map.
 - `oneOf` with `discriminator` chooses the schema whose name stands in the key. `mapping` replaces the names. `oneOf` without `discriminator` prefers the schemas whose `type` fits the value, and chooses the first schema with the fewest findings among them. A missing or unknown kind ends the check of the object.
 - `x-defines` on an object defines each free key. `x-defines` on a text defines the text. `x-refers` works at the same two places.

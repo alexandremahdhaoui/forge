@@ -27,3 +27,32 @@ components:
         oapiCodegenVersion:
           type: string
           description: Version of oapi-codegen to use (default v2.3.0)
+        sourceFile:
+          type: string
+          description: Path of the OpenAPI document. Without it, sourceDir, name and version name the document.
+        sourceDir:
+          type: string
+          description: Directory of the document sourceDir/name.version.yaml
+        name:
+          type: string
+          description: Name of the API in the file name of the document
+        version:
+          type: string
+          description: Version of the API in the file name of the document
+        destinationDir:
+          type: string
+          description: Directory of the generated packages (default ./pkg/generated)
+        client:
+          $ref: '#/components/schemas/GeneratedPackage'
+        server:
+          $ref: '#/components/schemas/GeneratedPackage'
+    GeneratedPackage:
+      type: object
+      description: One generated Go package.
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the package is generated
+        packageName:
+          type: string
+          description: Name of the package and of its directory, required when enabled

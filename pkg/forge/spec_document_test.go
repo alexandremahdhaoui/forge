@@ -95,9 +95,21 @@ test:
 		`build[0].engine the value "go-build" does not match the pattern ://, write a text that matches the pattern`,
 		`build[0].platforms[0] the value "linux" does not match the pattern ^[^/]+/[^/]+$, write a text that matches the pattern`,
 		`test[0].needs[0] the artifact "b" is unknown, the artifacts are a`,
-		`test[0].manual the value yes is no boolean, write true or false`,
+		`test[0].manual the value yes is no boolean, write true or false without quotes`,
 	}, places)
 	require.Contains(t, err.Error(), `forge.yaml:3:32: the value "go-build" does not match`)
+}
+
+func TestASettingThatWouldReachTheEngineWithAnotherMeaningIsRefused(t *testing.T) {
+	for setting, repair := range map[string]string{
+		"<<: *base":           `forge.yaml:5:59: the key "<<" is unknown, no reader merges keys`,
+		"mode: 0755":          `forge.yaml:5:65: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 or "0755"`,
+		"cache: no":           `forge.yaml:5:66: the value no is false in YAML 1.1`,
+		"x: { ? [a, b] : c }": `forge.yaml:5:67: the value is no string`,
+	} {
+		text := head + "build:\n  - { name: a, src: ., engine: 'forge://a', spec: &base { a: 1 } }\n  - { name: b, src: ., engine: 'forge://a', spec: { a: 1, " + setting + " } }\n"
+		require.Contains(t, refusalOf(t, text), repair)
+	}
 }
 
 func TestTheSettingsOfAnEngineReachTheSpecWithEveryKey(t *testing.T) {

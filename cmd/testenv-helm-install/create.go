@@ -27,9 +27,12 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"gopkg.in/yaml.v3"
 )
+
+const helmRepoName = "source"
 
 func resolveChartPath(chart ChartSpec, rootDir string) (string, error) {
 	if chart.SourceType != "local" || chart.Path == "" {
@@ -106,13 +109,6 @@ func Create(
 		}
 
 		log.Printf("Installing chart %d/%d: %s (release: %s)", i+1, len(charts), chart.Name, releaseName)
-
-		if chart.SourceType == "helm-repo" && chart.Url != "" {
-			repoName := extractRepoNameFromURL(chart.Url)
-			if err := addHelmRepo(repoName, chart.Url); err != nil {
-				return nil, fmt.Errorf("failed to add helm repo %s: %w", chart.Url, err)
-			}
-		}
 
 		if err := installChart(chart, kubeconfigPath); err != nil {
 			return nil, fmt.Errorf("failed to install chart %s: %w", chart.Name, err)
@@ -204,16 +200,6 @@ func findKubeconfig(tmpDir string, metadata map[string]string) (string, error) {
 	return "", fmt.Errorf("kubeconfig not found in tmpDir or metadata")
 }
 
-func extractRepoNameFromURL(url string) string {
-	url = strings.TrimSuffix(url, "/")
-
-	parts := strings.Split(url, "/")
-	if len(parts) > 0 {
-		return parts[len(parts)-1]
-	}
-	return "repo"
-}
-
 func resolveGitRef(chart ChartSpec) (ref string, refType string, err error) {
 	if chart.GitCommit != "" {
 		if len(chart.GitCommit) < 7 {
@@ -253,9 +239,7 @@ func resolveSemVerTag(repoPath string, semverConstraint string) (string, error) 
 		return "", fmt.Errorf("invalid semver constraint %q: %w", semverConstraint, err)
 	}
 
-	cmd := exec.Command("git", "tag", "-l")
-	cmd.Dir = repoPath
-	output, err := cmd.CombinedOutput()
+	output, err := gitutil.Command(context.Background(), repoPath, "tag", "-l").CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("failed to list git tags: %w, output: %s", err, string(output))
 	}
@@ -363,7 +347,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 	defer cancel()
 
 	args := buildGitCloneCommand(chart.Url, cloneDir, ref, refType)
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := gitutil.Command(ctx, destDir, args...)
 
 	log.Printf("Cloning git repository: %s (ref: %s, type: %s)", chart.Url, ref, refType)
 	startTime := time.Now()
@@ -386,9 +370,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 
 	switch refType {
 	case "commit":
-		checkoutCmd := exec.CommandContext(ctx, "git", "checkout", ref)
-		checkoutCmd.Dir = cloneDir
-		output, err := checkoutCmd.CombinedOutput()
+		output, err := gitutil.Command(ctx, cloneDir, "checkout", ref).CombinedOutput()
 		if err != nil {
 			cleanup()
 			return "", nil, fmt.Errorf(
@@ -402,9 +384,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 			cleanup()
 			return "", nil, fmt.Errorf("failed to resolve semver %s: %w", ref, err)
 		}
-		checkoutCmd := exec.CommandContext(ctx, "git", "checkout", tag)
-		checkoutCmd.Dir = cloneDir
-		output, err := checkoutCmd.CombinedOutput()
+		output, err := gitutil.Command(ctx, cloneDir, "checkout", tag).CombinedOutput()
 		if err != nil {
 			cleanup()
 			return "", nil, fmt.Errorf(
@@ -426,31 +406,29 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 	return chartPath, cleanup, nil
 }
 
-func addHelmRepo(name, repoURL string) error {
-	log.Printf("Adding helm repo: %s -> %s", name, repoURL)
+func privateHelmRepo(repoURL string) (environment []string, cleanup func(), err error) {
+	directory, err := os.MkdirTemp("", "helm-repo-*")
+	if err != nil {
+		return nil, nil, fmt.Errorf("creating directory for helm repository %s: %w", repoURL, err)
+	}
+	cleanup = func() { _ = os.RemoveAll(directory) }
+
+	environment = append(os.Environ(),
+		"HELM_REPOSITORY_CONFIG="+filepath.Join(directory, "repositories.yaml"),
+		"HELM_REPOSITORY_CACHE="+directory)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "helm", "repo", "add", name, repoURL)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			return fmt.Errorf("helm repo add timed out after 2 minutes")
-		}
-		return fmt.Errorf("helm repo add failed: %w, output: %s", err, string(output))
+	cmd := exec.CommandContext(ctx, "helm", "repo", "add", helmRepoName, repoURL)
+	cmd.Env = environment
+
+	if output, err := cmd.CombinedOutput(); err != nil {
+		cleanup()
+		return nil, nil, fmt.Errorf("adding helm repository %s: %w: %s", repoURL, err, strings.TrimSpace(string(output)))
 	}
 
-	cmd = exec.CommandContext(ctx, "helm", "repo", "update")
-	output, err = cmd.CombinedOutput()
-	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			return fmt.Errorf("helm repo update timed out after 2 minutes")
-		}
-		return fmt.Errorf("helm repo update failed: %w, output: %s", err, string(output))
-	}
-
-	return nil
+	return environment, cleanup, nil
 }
 
 func parseYAMLValue(yamlStr string) (interface{}, error) {
@@ -581,6 +559,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 	}
 
 	var chartRef string
+	var helmEnvironment []string
 	var cleanup func()
 
 	switch chart.SourceType {
@@ -591,8 +570,14 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 		if chart.ChartName == "" {
 			return fmt.Errorf("chartName is required when sourceType is helm-repo")
 		}
-		repoName := extractRepoNameFromURL(chart.Url)
-		chartRef = fmt.Sprintf("%s/%s", repoName, chart.ChartName)
+		environment, repoCleanup, err := privateHelmRepo(chart.Url)
+		if err != nil {
+			return err
+		}
+		defer repoCleanup()
+
+		helmEnvironment = environment
+		chartRef = helmRepoName + "/" + chart.ChartName
 
 	case "local":
 		if chart.Path == "" {
@@ -799,6 +784,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "helm", args...)
+	cmd.Env = helmEnvironment
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {

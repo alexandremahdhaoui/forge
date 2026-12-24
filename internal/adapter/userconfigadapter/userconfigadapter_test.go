@@ -34,12 +34,12 @@ func writeConfig(t *testing.T, content string) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "forge", "config.yaml"), []byte(content), 0o644))
 }
 
-func TestTheConfigurationCarriesTheAllowListAndTheTools(t *testing.T) {
-	writeConfig(t, "allow:\n  - example.com/tools\ntools:\n  cu: /bin/cu\n  ws: /bin/ws\n  ui: /bin/ui\n")
+func TestTheConfigurationCarriesTheAllowList(t *testing.T) {
+	writeConfig(t, "allow:\n  - example.com/tools\n")
 
 	config, err := Read()
 	require.NoError(t, err)
-	assert.Equal(t, Config{Allow: []string{"example.com/tools"}, Tools: Tools{CU: "/bin/cu", WS: "/bin/ws", UI: "/bin/ui"}}, config)
+	assert.Equal(t, Config{Allow: []string{"example.com/tools"}}, config)
 }
 
 func TestAMissingFileIsAnEmptyConfiguration(t *testing.T) {
@@ -60,7 +60,7 @@ func TestAMachineWithoutAHomeDirectoryHasAnEmptyConfiguration(t *testing.T) {
 }
 
 func TestABrokenFileAndAnUnknownKeyAreRefused(t *testing.T) {
-	for _, content := range []string{"tools:\n  cu: [broken\n", "alow:\n  - example.com/tools\n"} {
+	for _, content := range []string{"allow: [broken\n", "alow:\n  - example.com/tools\n", "tools:\n  ws: /bin/ws\n"} {
 		writeConfig(t, content)
 
 		_, err := Read()

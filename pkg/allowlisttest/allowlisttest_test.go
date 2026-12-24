@@ -28,9 +28,15 @@ func TestATestAllowsItsTemporaryDirectoryAndNothingElse(t *testing.T) {
 	project, other := t.TempDir(), t.TempDir()
 
 	allowlisttest.Allow(t, project)
-	assert.NoError(t, allowlist.Directory(project))
-	assert.Error(t, allowlist.Directory(other))
+	assert.NoError(t, denialOf(project))
+	assert.Error(t, denialOf(other))
 
 	allowlisttest.Allow(t)
-	assert.Error(t, allowlist.Directory(project))
+	assert.Error(t, denialOf(project))
+}
+
+func denialOf(dir string) error {
+	_, err := allowlist.Directory(dir)
+
+	return err
 }

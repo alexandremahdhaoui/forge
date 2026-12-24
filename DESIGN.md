@@ -93,7 +93,7 @@ resolveWorkspace():
 
   1. Walk up from CWD looking for go.work
   2. If not found: return (no-op)
-  3. Parse use directives (e.g., ./forge, ./forge-station)
+  3. Parse use directives (e.g., ./forge, ./testenv-vm)
   4. If CWD is inside a use directory:
      - Set FORGE_RUN_LOCAL_ENABLED=true
      - Set FORGE_RUN_LOCAL_BASEDIR to forge repo directory
@@ -491,10 +491,12 @@ The tools in `cmd/`, built with Go 1.25.0:
 | lint-license | license-lint | Verify the LICENSE file and the license header of every source file |
 | lint | go-lint | golangci-lint |
 | unit | go-test | Fast Go tests, no external dependencies |
-| integration | go-test + testenv | Kind cluster + TLS registry + Helm charts |
+| unit-nonroot | generic-test-runner | The unit tests as a user who cannot write to `/` |
+| integration | go-test | Tests that start real programs and need no cluster |
 | e2e | go-test | Declared cases for the command line and the MCP server, each in its own small project |
 | e2e-run | go-test | `forge run` with real git repositories, a real factory and a real register |
 | generated | generic-test-runner | A complete build changes no committed file |
+| cluster | go-test + testenv | Kind cluster + TLS registry + Helm charts |
 
 The stage `e2e` reads its cases from the YAML files in `test/e2e/testdata/`. A new test is a new case in a YAML file and needs no Go code. Each case writes a small project into a temporary directory, runs forge there, and declares the expected answer. All cases run in parallel. A command must end with exit code 0 and an MCP tool must accept its call, unless the case declares another answer. An unknown key in a case is an error.
 
@@ -519,7 +521,7 @@ envFile: .envrc
 artifactStorePath: .forge/artifact-store.yaml
 
 engines:
-  - alias: setup-integration
+  - alias: setup-cluster
     type: testenv
     testenv:
       - engine: "forge://testenv-kind"
@@ -553,12 +555,15 @@ test:
     runner: "forge://go-test"
   - name: integration
     runner: "forge://go-test"
-    testenv: "alias://setup-integration"
   - name: e2e
     runner: "forge://go-test"
     spec:
       packages:
         - ./test/e2e/...
+  - name: cluster
+    runner: "forge://go-test"
+    testenv: "alias://setup-cluster"
+    needs: [for-testing-purposes]
 
 build:
   - name: forge

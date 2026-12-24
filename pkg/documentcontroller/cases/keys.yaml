@@ -99,7 +99,7 @@ cases:
   - name: an_anchor_that_contains_itself
     files:
       - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: &all\n  soup: *all\n" }
-  - name: a_merge_key_is_a_normal_key
+  - name: a_merge_key_is_unknown
     files:
       - { path: menu.yaml, document: menu, schema: Menu, text: "dishes:\n  soup: &base { minutes: 1 }\n  stew: { <<: *base, minutes: 2 }\n" }
   - name: a_key_that_is_no_text

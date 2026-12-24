@@ -104,3 +104,22 @@ cases:
       - { path: setup.yaml, document: setup, schema: Setup, text: "newer:\n" }
       - { path: more.yaml, document: setup, schema: Setup, text: "newer: 5\n" }
       - { path: wrong.yaml, document: setup, schema: Setup, text: "newer: many\n" }
+  - name: a_tag_that_does_not_fit_its_text_is_refused
+    files:
+      - { path: empty.yaml, document: setup, schema: Setup, text: "switch: !!bool \"\"\n" }
+      - { path: free.yaml, document: setup, schema: Setup, text: "anything: { a: !!bool \"yes\", b: !!int x, c: !!float x, d: !!null x }\n" }
+      - { path: right.yaml, document: setup, schema: Setup, text: "anything: { a: !!bool True, b: !!int 5, c: !!float 1, d: !!null ~, e: !!str yes }\n" }
+  - name: a_boolean_in_quotes_names_the_quotes
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "switch: \"true\"\n" }
+  - name: a_merge_key_is_refused_in_a_free_place
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "anything:\n  base: &x { a: 1 }\n  b: { <<: *x }\n  c: { \"<<\": 1 }\n" }
+  - name: a_list_as_a_key_is_refused_in_a_free_place
+    files:
+      - { path: setup.yaml, document: setup, schema: Setup, text: "anything: { x: { ? [a, b] : c, ? {} : d } }\n" }
+  - name: a_value_that_changed_its_meaning_after_yaml_1_1_is_refused
+    files:
+      - { path: numbers.yaml, document: setup, schema: Setup, text: "whole: 0755\nanything: [0755, -017, +0755, 1_000, 1_0.5, 0b101, -0b11, 0x1_F, 0X1F, -0x1F, 1_, 0_7]\n" }
+      - { path: booleans.yaml, document: setup, schema: Setup, text: "text: yes\nanything: [y, Y, yes, Yes, YES, on, On, ON, n, N, no, No, NO, off, Off, OFF]\n" }
+      - { path: same.yaml, document: setup, schema: Setup, text: "anything: [007, 08, 0o17, 0x1F, .5, 1e3, _1, 1_a, 1:30, 2026-12-24, yEs, \"yes\", '0755', +1, 0]\n" }

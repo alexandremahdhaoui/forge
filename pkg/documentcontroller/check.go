@@ -70,6 +70,8 @@ type position struct {
 	field    string
 }
 
+var topOfFile = position{keyAbove: place{line: 1, column: 1, end: 1}}
+
 func Check(sources []documenttypes.Source, documents Documents) []documenttypes.Finding {
 	all := &answers{names: map[string]map[string]bool{}}
 
@@ -92,6 +94,7 @@ func Check(sources []documenttypes.Source, documents Documents) []documenttypes.
 
 		for _, root := range roots {
 			c.checkRoot(root, source)
+			c.checkForms(root, topOfFile)
 		}
 	}
 
@@ -129,7 +132,7 @@ func sorted(findings []documenttypes.Finding) []documenttypes.Finding {
 }
 
 func (c *checker) checkRoot(root *yaml.Node, source documenttypes.Source) {
-	at := position{keyAbove: place{line: 1, column: 1, end: 1}}
+	at := topOfFile
 
 	schema, ok := source.Document.Schemas[source.Schema]
 	if !ok {
