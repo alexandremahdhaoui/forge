@@ -35,9 +35,26 @@ Put the entry before the code generators. A new header changes the checksum of a
 | `holder` | Yes | Copyright holder that new headers and a new LICENSE name |
 | `exclude` | No | Files and directories that get no header |
 
-An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path.
+An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path. The engine also refuses an entry that matches every file.
 
-Give license-lint the same `exclude` list. The setting means the same in both engines.
+The setting `exclude` means the same in license-lint. A YAML anchor declares the list once for both engines:
+
+```yaml
+build:
+  - name: license-headers
+    src: .
+    engine: forge://license-header
+    spec:
+      holder: "Your Name"
+      exclude: &foreign
+        - third_party
+
+test:
+  - name: lint-license
+    runner: forge://license-lint
+    spec:
+      exclude: *foreign
+```
 
 ## Which files get a header?
 
@@ -48,13 +65,13 @@ Give license-lint the same `exclude` list. The setting means the same in both en
 | `#` | `.gitignore` and every other ignore list, `.gitattributes`, `.env`, `.envrc`, `.conf`, `.pad`, `.clang-format`, `hosts`, `requirements.txt`, the configuration files of OpenWrt |
 | `--` | Lua, SQL |
 | `/* */` | CSS, C with `.h` files, GNU assembly `.s`, Windows resource scripts `.rc` |
-| `<!-- -->` | HTML, XML, SVG, and every other file that starts with `<?xml` |
+| `<!-- -->` | HTML, XML, SVG |
 | `;` | NASM assembly `.asm` |
 | `%` | LaTeX, BibTeX |
 | `@rem` | Batch files `.bat` and `.cmd` |
 | `{{- /* */ -}}` | YAML template of a Helm chart, and YAML that starts with `{{` |
 
-Helm drops the comment `{{- /* */ -}}`, so the header never reaches the rendered manifest. A chart template is a YAML file below `templates/` beside a `Chart.yaml`.
+Helm drops the comment `{{- /* */ -}}`, so the header never reaches the rendered manifest. A chart template is a YAML file below `templates/` beside a `Chart.yaml`. A chart template without `{{` gets the header with `#`, so kubectl still reads the file.
 
 SCSS and Less drop `//` comments, so the header never reaches the compiled CSS. A LaTeX header is followed by a line with one `%`, because a blank line in LaTeX starts a new paragraph.
 
@@ -62,9 +79,24 @@ The engine reads `a.ts.bak`, `.envrc.example` and `.envrc.sample` like the file 
 
 A script without a file name extension counts when the first line names sh, bash, zsh, dash, ash, ksh, openrc-run, python, node, deno, bun, tsx or lua.
 
-These lines stay above the header: `#!`, a Go build tag, a Python encoding line, `<!DOCTYPE`, `<?xml`, `@charset`, `#cloud-config`, `#compdef`, `#autoload`, the LaTeX lines `%&` and `% !TEX`, and the directives `# syntax=`, `# escape=` and `# check=` of a Dockerfile. A byte order mark stays the first bytes of the file. Line ends and the file mode stay the same.
+The ending of a file decides the language first. A file like `.env` or `nginx.conf` has no clear ending, so the engine reads the content. Such a file gets no header when the content is JSON or XML.
 
-A new header names the year of the run. An existing header keeps its year and its holder, so a second run changes nothing.
+These lines stay above the header: `#!`, a Go build tag, a Python encoding line, a jupytext header, a Jest docblock with `@jest-`, `<!DOCTYPE`, `<?xml`, `@charset`, `## template:`, `#cloud-config`, `#cloud-boothook`, `# yamllint`, `#compdef`, `#autoload`, the LaTeX lines `%&` and `% !TEX`, and the directives `# syntax=`, `# escape=` and `# check=` of a Dockerfile. A byte order mark stays the first bytes of the file. Line ends and the file mode stay the same.
+
+A new header names the year of the run. An existing header keeps its year, so a second run changes nothing.
+
+## What counts as a header?
+
+A header is one of these two texts in the first comments of a file:
+
+- The line `Copyright YEAR HOLDER` and the complete Apache text of the header
+- The line `Copyright YEAR HOLDER` and the line `SPDX-License-Identifier: Apache-2.0`
+
+`HOLDER` is the holder in the LICENSE file. The setting `holder` must name the same holder. The first comments may stand below a template line like `{{- if .Values.enabled }}`.
+
+A foreign mark is a copyright line of another holder, the name of another license, or an incomplete header. A file with a foreign mark and without a header stays untouched, and the engine prints the path and the mark. license-lint fails for such a file until an `exclude` entry names the file. An ordinary comment with the word `copyright` is neither a header nor a foreign mark.
+
+The engine cannot see foreign code without a mark. Name such code in `exclude` before the first run.
 
 ## Which files get no header?
 
@@ -75,11 +107,13 @@ The engine prints a count for each reason in this table after the words `left ou
 | `exclude list` | Files that an `exclude` entry matches |
 | `vendor`, `node_modules`, `target`, `testdata` | Files below a directory with this name |
 | `templates` | Files below a directory with this name, except the YAML templates of a Helm chart. A header in a template would reach every generated file |
-| `generated files` | Files with a name or a directory that starts with `zz_generated`. Files whose first comments hold a line that starts with `Code generated` or `Generated by`, or hold the words `DO NOT EDIT` |
+| `generated files` | Files with a name or a directory that starts with `zz_generated`. Files whose first comments hold the line `Code generated ... DO NOT EDIT.` of Go or a line that starts with `Generated by forge` |
+| `files below another license` | Files below a directory with a `LICENSE`, `LICENSE-MIT`, `LICENSE.md`, `COPYING`, `UNLICENSE` or `NOTICE` that is not the Apache license of the same holder. The engine prints the name of the license file |
+| `files of Ansible Vault` | Files that start with `$ANSIBLE_VAULT`. The engine prints each path |
 | `empty or binary files` | Files without text |
 | `nested git repositories` | Each git repository below the root counts once. A file that both repositories track counts once per file. The engine never enters a nested repository |
 
-The engine prints every other file without a header after the words `unknown language`, with one count for each file name ending. A file without an ending and a lock file count under the full file name. The LICENSE file covers these files:
+The engine prints every other file without a header after the words `unknown language`, with one count for each file name ending. A file without an ending and a lock file count under the full file name. The engine also prints the path of each such file when there are fewer than 20. The LICENSE file covers these files:
 
 - Markdown, MDX, JSON, NDJSON, CSV, TSV, notebooks and lock files
 - `.tmpl`, `.tpl` and `.gotpl` files, because a header in a template would reach every generated file
@@ -88,17 +122,20 @@ The engine prints every other file without a header after the words `unknown lan
 
 The engine does not count symbolic links and files that git ignores.
 
-A file with a foreign header stays untouched. The first comments of such a file hold one of these marks: `Copyright`, `©`, `(c)` with a year, `Licensed under`, `SPDX-License-Identifier`, `@license`, the name of the MIT, BSD, ISC, GPL, MPL or Apache license, or a web address with the word `license`. Foreign code without such a mark belongs in the `exclude` list.
-
 ## What happens to the LICENSE file?
 
 | State of LICENSE | Result |
 |---|---|
 | Missing | The engine writes the text of the Apache License 2.0 with the line `Copyright YEAR HOLDER` |
 | Apache text with the placeholder `[yyyy] [name of copyright owner]` | The engine writes year and holder in the place of the placeholder |
-| Any other Apache text | The file stays untouched |
-| Another license | The engine refuses the repository and changes no file, because an Apache header would contradict the LICENSE file |
-| Missing, but `LICENSE.md` or `COPYING` exists | The engine refuses the repository and names the command that renames the file |
+| Exact Apache text with the line `Copyright YEAR HOLDER` | The file stays untouched |
+| Exact Apache text with another holder than the setting `holder` | The engine refuses the repository and names both holders |
+| Any other text | The engine refuses the repository, because an Apache header would contradict the LICENSE file |
+| Missing, but `LICENSE.md`, `LICENSE-MIT`, `COPYING` or `UNLICENSE` exists | The engine refuses the repository and names the command that renames the file |
+
+The comparison with the Apache text ignores spaces and line ends. Only the copyright line is free.
+
+A second license file beside LICENSE is a problem when the file names another license or another holder. The engine prints the name, and license-lint fails until an `exclude` entry names the file.
 
 ## Which other cases does the engine refuse?
 
@@ -106,5 +143,6 @@ A file with a foreign header stays untouched. The first comments of such a file 
 - A LICENSE file that git ignores
 - A LICENSE that is a symbolic link
 - A `holder` that contains a line end, `*/`, `--` or `}}`
+- A file that the engine cannot open for writing
 
-The engine changes no file when one of these cases exists.
+The engine checks every case before the first change, so a refused repository stays untouched. When a write fails later, for example on a full disk, the message names the changed files and the files without a change.

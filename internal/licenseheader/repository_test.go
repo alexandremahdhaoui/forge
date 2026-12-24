@@ -17,6 +17,7 @@
 package licenseheader
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -93,10 +94,11 @@ func apacheWith(notice string) string {
 }
 
 func TestALintFailureIsRepairedByOneRunAndASecondRunChangesNothing(t *testing.T) {
+	licensed := strings.Replace(slashNotice, "2026", "2023", 1) + "\nfn main() {}\n"
 	root := newRepository(t, map[string]string{
 		"a.go":        "package a\n",
 		"b/run.sh":    "#!/bin/sh\r\nset -eu\r\n",
-		"licensed.rs": "// Copyright 2023 Someone\nfn main() {}\n",
+		"licensed.rs": licensed,
 	})
 
 	assert.Equal(t, []string{
@@ -114,10 +116,10 @@ func TestALintFailureIsRepairedByOneRunAndASecondRunChangesNothing(t *testing.T)
 	first := readTree(t, root)
 	assert.Equal(t, apacheWith("2026 Alexandre Mahdhaoui"), first["LICENSE"])
 	assert.Contains(t, first["LICENSE"], "   Copyright 2026 Alexandre Mahdhaoui\n")
-	assert.Equal(t, "// Copyright 2023 Someone\nfn main() {}\n", first["licensed.rs"])
+	assert.Equal(t, licensed, first["licensed.rs"])
 	assert.Equal(t, LintResult{Checked: 4, LeftOut: Counts{}, UnknownLanguage: Counts{}}, lint(t, root))
 
-	result, err = AddToRepository(t.Context(), root, "Another Holder", nil, testYear+1)
+	result, err = AddToRepository(t.Context(), root, testHolder, nil, testYear+1)
 	require.NoError(t, err)
 	assert.Equal(t, AddResult{Licensed: 3, License: "kept", LeftOut: Counts{}, UnknownLanguage: Counts{}}, result)
 	assert.Equal(t, first, readTree(t, root))
@@ -155,52 +157,13 @@ func TestThePlaceholderOfTheApacheTextGetsYearAndHolder(t *testing.T) {
 }
 
 func TestACompleteApacheLicenseStaysUntouched(t *testing.T) {
-	text := apacheWith("2023 Someone")
+	text := apacheWith("2023 Alexandre Mahdhaoui")
 	root := newRepository(t, map[string]string{"LICENSE": text, "a.go": "package a\n"})
 
 	result, err := add(t, root)
 	require.NoError(t, err)
 	assert.Equal(t, "kept", result.License)
 	assert.Equal(t, text, readTree(t, root)["LICENSE"])
-}
-
-func TestALicenseWithoutAHolderFailsTheLint(t *testing.T) {
-	withoutAppendix, _, _ := strings.Cut(apacheLicense, "APPENDIX")
-
-	tests := map[string]string{
-		withoutAppendix: "LICENSE names no copyright holder. Delete the file, then run: forge build license-headers",
-		"MIT License\n\nCopyright (c) [year] [fullname]\n": "LICENSE names no copyright holder. Write the line by hand: Copyright YEAR HOLDER",
-		"": "LICENSE names no copyright holder. Write the line by hand: Copyright YEAR HOLDER",
-	}
-
-	for text, problem := range tests {
-		root := newRepository(t, map[string]string{"LICENSE": text})
-		assert.Equal(t, []string{problem}, lint(t, root).Problems)
-	}
-}
-
-func TestALicenseWithAHolderPassesTheLint(t *testing.T) {
-	for _, notice := range []string{
-		"Copyright (c) 2020 Someone",
-		"Copyright © 2026 Alexandre Mahdhaoui. All rights reserved.",
-		"Copyright 2019-2024 The Authors",
-		"Copyright The Kubernetes Authors.",
-	} {
-		root := newRepository(t, map[string]string{"LICENSE": "Some License\n\n" + notice + "\n"})
-		assert.Empty(t, lint(t, root).Problems, notice)
-	}
-}
-
-func TestARepositoryWithAnotherLicenseGetsNoApacheHeader(t *testing.T) {
-	root := newRepository(t, map[string]string{"LICENSE": mitLicense, "a.go": "package a\n"})
-	before := readTree(t, root)
-
-	_, err := add(t, root)
-	require.ErrorContains(t, err, "LICENSE is not the Apache License 2.0")
-	assert.Equal(t, before, readTree(t, root))
-	assert.Equal(t, []string{
-		"a.go has no license header. Write the header of your LICENSE by hand, because forge build license-headers writes Apache headers only",
-	}, lint(t, root).Problems)
 }
 
 func TestALicenseUnderAnotherNameIsRefusedByName(t *testing.T) {
@@ -344,8 +307,8 @@ func TestTheDefaultSkipsAreCountedByName(t *testing.T) {
 
 func TestEveryFileOfAnUnknownLanguageIsCountedByItsEnding(t *testing.T) {
 	root := newRepository(t, map[string]string{
-		"LICENSE": apacheWith("2026 Alexandre Mahdhaoui"), "LICENSE-MIT": mitLicense,
-		"a.xyz": "x\n", "b/C.XYZ": "x\n", "b/d.xyz": "\xff\xfex\x00", "notes": "x\n", ".hidden": "x\n",
+		"LICENSE": apacheWith("2026 Alexandre Mahdhaoui"),
+		"a.xyz":   "x\n", "b/C.XYZ": "x\n", "b/d.xyz": "\xff\xfex\x00", "notes": "x\n", ".hidden": "x\n",
 		"pnpm-lock.yaml": "a: 1\n", ".terraform.lock.hcl": "x = 1\n", "Cargo.lock": "x = 1\n",
 		"icon.png": "\x89PNG\x00", "zz_generated.xyz": "x\n", "testdata/a.xyz": "x\n",
 	})
@@ -355,8 +318,18 @@ func TestEveryFileOfAnUnknownLanguageIsCountedByItsEnding(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, readTree(t, root))
 	assert.Equal(t, Counts{
-		".hidden": 1, ".lock": 1, ".terraform.lock.hcl": 1, ".xyz": 3, "LICENSE-MIT": 1, "notes": 1, "pnpm-lock.yaml": 1,
+		".hidden": 1, ".lock": 1, ".terraform.lock.hcl": 1, ".xyz": 3, "notes": 1, "pnpm-lock.yaml": 1,
 	}, result.UnknownLanguage)
+	assert.Equal(t, []string{
+		"no header, unknown language: .hidden",
+		"no header, unknown language: .terraform.lock.hcl",
+		"no header, unknown language: Cargo.lock",
+		"no header, unknown language: a.xyz",
+		"no header, unknown language: b/C.XYZ",
+		"no header, unknown language: b/d.xyz",
+		"no header, unknown language: notes",
+		"no header, unknown language: pnpm-lock.yaml",
+	}, result.Notes)
 	assert.Equal(t, Counts{asEmptyOrBinary: 1, asGenerated: 1, "testdata": 1}, result.LeftOut)
 
 	linted := lint(t, root)
@@ -364,6 +337,52 @@ func TestEveryFileOfAnUnknownLanguageIsCountedByItsEnding(t *testing.T) {
 	assert.Equal(t, 1, linted.Checked)
 	assert.Equal(t, result.UnknownLanguage, linted.UnknownLanguage)
 	assert.Equal(t, result.LeftOut, linted.LeftOut)
+	assert.Equal(t, result.Notes, linted.Notes)
+
+	for number := range unknownOnlyCountedFrom - 9 {
+		writeFile(t, root, fmt.Sprintf("more/%d.xyz", number), "x\n")
+	}
+	assert.Len(t, lint(t, root).Notes, unknownOnlyCountedFrom-1)
+
+	writeFile(t, root, "one-more.xyz", "x\n")
+	assert.Empty(t, lint(t, root).Notes)
+}
+
+func TestTheOutputNamesWhatIsLeftOutForItsContent(t *testing.T) {
+	root := newRepository(t, map[string]string{
+		"LICENSE": apacheWith("2026 Alexandre Mahdhaoui"), "NOTICE": "Copyright 2020 Someone\n",
+		"ported/lib/LICENSE-MIT": mitLicense, "ported/lib/a.go": "package a\n", "ported/lib/b.go": "package a\n",
+		"secrets.yml": ansibleVaultMark + "1.1;AES256\n61\n", "foreign.go": "// Copyright 2020 Someone\npackage a\n",
+	})
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"NOTICE stands beside LICENSE and names another license or another holder. Add NOTICE to exclude after you checked both files",
+		`foreign.go holds the foreign mark "Copyright 2020 Someone" and not the complete Apache header of the holder in LICENSE. ` +
+			"A foreign file belongs into exclude. In your own file, delete the mark and run: forge build license-headers",
+		"left out, another license stands in ported/lib/LICENSE-MIT: ported/lib",
+		"left out, encrypted by Ansible Vault: secrets.yml",
+		"no header, unknown language: NOTICE",
+	}, result.Notes)
+	assert.Equal(t, Counts{asOwnLicense: 3, asAnsibleVault: 1}, result.LeftOut)
+
+	linted := lint(t, root)
+	assert.Equal(t, result.Notes[:2], linted.Problems)
+	assert.Equal(t, result.Notes[2:], linted.Notes)
+}
+
+func TestAWriteThatFailsNamesWhatIsChangedAndWhatIsNot(t *testing.T) {
+	root := t.TempDir()
+
+	err := write(root, []change{
+		{"a.go", []byte("a"), 0o644}, {"gone/b.go", []byte("b"), 0o644}, {"c.go", []byte("c"), 0o644}, {"LICENSE", []byte("d"), 0o644},
+	})
+	require.ErrorContains(t, err, "writing gone/b.go: ")
+	require.ErrorContains(t, err, "Changed: a.go. Not changed: gone/b.go, c.go, LICENSE")
+	assert.Equal(t, map[string]string{"a.go": "a"}, readTree(t, root))
+
+	require.ErrorContains(t, write(root, []change{{"gone/b.go", nil, 0o644}}), "Changed: nothing. Not changed: gone/b.go")
 }
 
 func TestAMakefileGivesTheSameTargetsWithAHeader(t *testing.T) {
@@ -388,14 +407,14 @@ func TestAMakefileGivesTheSameTargetsWithAHeader(t *testing.T) {
 
 func TestTheHeaderOfAChartTemplateNeverReachesTheRenderedOutput(t *testing.T) {
 	root := newRepository(t, map[string]string{
-		"chart/Chart.yaml": "name: x\n", "chart/templates/sub/a.yaml": "kind: ConfigMap\n",
+		"chart/Chart.yaml": "name: x\n", "chart/templates/sub/a.yaml": "kind: {{ .Values.kind }}\n",
 	})
 
 	_, err := add(t, root)
 	require.NoError(t, err)
 
 	tree := readTree(t, root)
-	assert.Equal(t, templateNotice+"\nkind: ConfigMap\n", tree["chart/templates/sub/a.yaml"])
+	assert.Equal(t, templateNotice+"\nkind: {{ .Values.kind }}\n", tree["chart/templates/sub/a.yaml"])
 	assert.Equal(t, hashNotice+"\nname: x\n", tree["chart/Chart.yaml"])
 	assert.Empty(t, lint(t, root).Problems)
 }

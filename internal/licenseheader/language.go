@@ -16,6 +16,8 @@ package licenseheader
 
 import (
 	"bytes"
+	"encoding/json"
+	"encoding/xml"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -43,6 +45,8 @@ type language struct {
 
 const (
 	shebangLine    = `#![^\[\n][^\n]*(?:\n|\z)`
+	jestDocblock   = `/\*\*(?:[^*]|\*+[^*/])*@jest-(?:[^*]|\*+[^*/])*\*+/[^\n]*(?:\n|\z)`
+	jupytextHeader = `# ---\r?\n(?:#[^\n]*\n)*?# ---\r?(?:\n|\z)`
 	xmlDeclaration = `<\?xml[^>]*\?>`
 )
 
@@ -55,6 +59,10 @@ var (
 	cBlockHeader = headerStyle{open: "/*", prefix: " * ", close: " */"}
 	xmlHeader    = headerStyle{open: "<!--", prefix: "  ", close: "-->"}
 	shebangFirst = regexp.MustCompile(`\A` + shebangLine)
+	markersFirst = regexp.MustCompile(
+		`\A(?:##[ \t]*template:[^\n]*(?:\n|\z))?(?:#cloud-[a-z]+\b[^\n]*(?:\n|\z))?` +
+			`(?:` + shebangLine + `|#(?:compdef|autoload|[ \t]*yamllint)\b[^\n]*(?:\n|\z))?`,
+	)
 	charsetFirst = regexp.MustCompile(`\A@charset "[^"\n]*";[ \t]*(?:\r?\n|\z)?`)
 )
 
@@ -63,7 +71,7 @@ var (
 		lineComments:  []string{"//"},
 		blockComments: []delimiters{cBlock},
 		header:        slashHeader,
-		staysFirst:    shebangFirst,
+		staysFirst:    regexp.MustCompile(`\A(?:` + shebangLine + `|` + jestDocblock + `)`),
 	}
 	goLanguage = language{
 		lineComments:  []string{"//"},
@@ -76,14 +84,14 @@ var (
 	shellLanguage = language{
 		lineComments: []string{"#"},
 		header:       hashHeader,
-		staysFirst:   regexp.MustCompile(`\A(?:` + shebangLine + `|#(?:compdef|autoload)\b[^\n]*(?:\n|\z))`),
+		staysFirst:   markersFirst,
 	}
 	pythonLanguage = language{
 		lineComments:  []string{"#"},
 		blockComments: []delimiters{{open: `"""`, close: `"""`}, {open: `'''`, close: `'''`}},
 		header:        hashHeader,
 		staysFirst: regexp.MustCompile(
-			`\A(?:(?:[ \t\f\r]*(?:#[^\n]*)?\n)?[ \t\f]*#[^\n]*?coding[:=][ \t]*[-\w.]+[^\n]*(?:\n|\z)|` + shebangLine + `)`,
+			`\A(?:(?:[ \t\f\r]*(?:#[^\n]*)?\n)?[ \t\f]*#[^\n]*?coding[:=][ \t]*[-\w.]+[^\n]*(?:\n|\z)|` + shebangLine + `|` + jupytextHeader + `)`,
 		),
 	}
 	luaLanguage = language{
@@ -131,7 +139,7 @@ var (
 		lineComments:  []string{"#", "---"},
 		blockComments: []delimiters{{open: "{{/*", close: "}}"}, {open: "{{- /*", close: "}}"}},
 		header:        hashHeader,
-		staysFirst:    regexp.MustCompile(`\A#cloud-config\b[^\n]*(?:\n|\z)`),
+		staysFirst:    markersFirst,
 		goTemplates:   true,
 	}
 	dockerfileLanguage = language{
@@ -248,7 +256,7 @@ var languageByName = []struct {
 }{
 	{regexp.MustCompile(`^go\.(?:mod|work)$`), slashLanguage},
 	{regexp.MustCompile(`^(?:GNUmakefile|[Mm]akefile)$`), hashLanguage},
-	{regexp.MustCompile(`^\.env(?:rc|\..+)?$|\.env$|^\.(?:bashrc|bash_profile|profile|zshrc|zshenv)$`), shellLanguage},
+	{regexp.MustCompile(`^\.env(?:rc|\.(?:local|dev|development|prod|production|test|testing|stage|staging|ci|docker))?$|\.env$|^\.(?:bashrc|bash_profile|profile|zshrc|zshenv)$`), shellLanguage},
 	{regexp.MustCompile(`\.[a-z-]*ignore$|^\.gitattributes$`), hashLanguage},
 	{regexp.MustCompile(`^requirements?(?:[-_.].*)?\.txt$|^(?:etc_)?hosts$`), hashLanguage},
 	{regexp.MustCompile(`^\.clang-(?:format|tidy)$`), yamlLanguage},
@@ -257,11 +265,10 @@ var languageByName = []struct {
 
 var (
 	dockerfileName      = regexp.MustCompile(`^(?:Dockerfile|Containerfile)(?:\.[^.]+)?$`)
-	besideADockerfile   = regexp.MustCompile(`\.(?:dockerignore|containerignore|md)$`)
+	besideADockerfile   = regexp.MustCompile(`\.(?:dockerignore|containerignore|md|json|txt|xml|tmpl|tpl|gotpl)$`)
 	lockFileName        = regexp.MustCompile(`[.-]lock\.(?:ya?ml|toml|hcl)$`)
 	copyOfAFile         = regexp.MustCompile(`(?:\.(?:example|sample|bak))+$`)
 	chezmoiDot          = regexp.MustCompile(`^dot_`)
-	startsAsXML         = regexp.MustCompile(`\A` + xmlDeclaration)
 	openWrtConfig       = regexp.MustCompile(`\A(?:[ \t\r]*(?:#[^\n]*)?\n)*config [\w-]+(?:[ \t]+['"]?[\w-]+['"]?)?[ \t\r]*\n[ \t]+(?:option|list) `)
 	shellInterpreter    = regexp.MustCompile(`\A#![^\n]*\b(?:(?:ba|z|da|k|a)?sh|openrc-run)\b`)
 	pythonInterpreter   = regexp.MustCompile(`\A#![^\n]*\bpython`)
@@ -286,8 +293,8 @@ func languageOf(path string, content []byte) (language, bool) {
 		return found, true
 	}
 
-	if startsAsXML.Match(withoutByteOrderMark(content)) {
-		return xmlLanguage, true
+	if isData(content) {
+		return language{}, false
 	}
 
 	for _, known := range languageByName {
@@ -301,6 +308,15 @@ func languageOf(path string, content []byte) (language, bool) {
 	}
 
 	return languageOfContent(content)
+}
+
+func isData(content []byte) bool {
+	content = bytes.TrimSpace(withoutByteOrderMark(content))
+
+	return bytes.HasPrefix(content, []byte("{")) && json.Valid(content) ||
+		bytes.HasPrefix(content, []byte("[")) && json.Valid(content) ||
+		bytes.HasPrefix(content, []byte("<?xml")) ||
+		bytes.HasPrefix(content, []byte("<")) && xml.Unmarshal(content, new(struct{})) == nil
 }
 
 func extensionOf(name string) string {

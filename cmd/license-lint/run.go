@@ -36,6 +36,9 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 		return nil, fmt.Errorf("checking licenses: %w", err)
 	}
 
+	for _, note := range result.Notes {
+		fmt.Fprintln(os.Stderr, note)
+	}
 	fmt.Fprintf(
 		os.Stderr,
 		"license-lint: %d check(s), %d failed, left out: %s, unknown language: %s\n",

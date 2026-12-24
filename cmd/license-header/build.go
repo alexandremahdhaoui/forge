@@ -38,6 +38,9 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 	for _, path := range result.Added {
 		fmt.Fprintf(os.Stderr, "header added: %s\n", path)
 	}
+	for _, note := range result.Notes {
+		fmt.Fprintln(os.Stderr, note)
+	}
 	fmt.Fprintf(
 		os.Stderr,
 		"license-header: %d file(s) had a header, %d header(s) added, LICENSE %s, left out: %s, unknown language: %s\n",

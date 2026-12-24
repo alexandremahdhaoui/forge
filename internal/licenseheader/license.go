@@ -24,7 +24,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 )
 
 const licenseName = "LICENSE"
@@ -33,26 +32,25 @@ const licenseName = "LICENSE"
 var apacheLicense string
 
 var (
-	apacheTitle       = regexp.MustCompile(`Apache License\s+Version 2\.0, January 2004`)
 	apachePlaceholder = regexp.MustCompile(`\[yyyy\] \[name of copyright owner\]|\{yyyy\} \{name of copyright owner\}`)
-	anyPlaceholder    = regexp.MustCompile(`(?i)[\[{<](?:yyyy|year|name|fullname|owner|copyright)[^\]}>\n]*[\]}>]`)
-	otherLicenseName  = regexp.MustCompile(`(?i)^(?:licen[cs]e|copying)(?:\.(?:md|txt|rst))?$`)
+	holderInLicense   = regexp.MustCompile(
+		`^Copyright (?:(?:\([cC]\)|©) ?)?(?:` + yearsPattern + `,? )?(.*?)\.?(?: All rights reserved\.?)?$`,
+	)
+	otherLicenseName = regexp.MustCompile(
+		`(?i)^(?:un)?licen[cs]e(?:[-_.](?:md|txt|rst|mit|apache|bsd|isc|[al]?gpl|mpl|cc0|cc|by|zlib|boost|\d[\w.]*))*$|^copying(?:[-_.]\w+)*$`,
+	)
+	noticeName = regexp.MustCompile(`(?i)^notice(?:\.(?:md|txt))?$`)
 )
 
 type licenseFile struct {
-	otherName string
-	info      fs.FileInfo
-	text      string
+	info   fs.FileInfo
+	text   string
+	apache bool
+	holder string
 }
 
 func readLicense(root string, paths []string) (licenseFile, error) {
 	var license licenseFile
-
-	if index := slices.IndexFunc(paths, func(path string) bool {
-		return path != licenseName && otherLicenseName.MatchString(path)
-	}); index >= 0 {
-		license.otherName = paths[index]
-	}
 
 	info, err := os.Lstat(filepath.Join(root, licenseName))
 	if errors.Is(err, os.ErrNotExist) {
@@ -77,8 +75,47 @@ func readLicense(root string, paths []string) (licenseFile, error) {
 
 	license.info = info
 	license.text = string(text)
+	license.holder, license.apache = holderOfApacheLicense(license.text)
 
 	return license, nil
+}
+
+func holderOfApacheLicense(text string) (string, bool) {
+	aboveOriginal, belowOriginal, _ := aroundCopyrightLine(apacheLicense, func(string, string) bool { return true })
+
+	_, _, line := aroundCopyrightLine(text, func(above, below string) bool {
+		return above == aboveOriginal && below == belowOriginal
+	})
+	if line == "" {
+		return "", false
+	}
+
+	if apachePlaceholder.MatchString(line) {
+		return "", true
+	}
+
+	holder := holderInLicense.FindStringSubmatch(line)[1]
+
+	return holder, holder != ""
+}
+
+func aroundCopyrightLine(text string, matches func(above, below string) bool) (above, below, line string) {
+	lines := strings.Split(text, "\n")
+
+	for index, candidate := range lines {
+		candidate = strings.Join(strings.Fields(candidate), " ")
+		if !strings.HasPrefix(candidate, "Copyright ") {
+			continue
+		}
+
+		above = strings.Join(strings.Fields(strings.Join(lines[:index], " ")), " ")
+		below = strings.Join(strings.Fields(strings.Join(lines[index+1:], " ")), " ")
+		if matches(above, below) {
+			return above, below, candidate
+		}
+	}
+
+	return "", "", ""
 }
 
 func (l licenseFile) exists() bool {
@@ -93,63 +130,62 @@ func (l licenseFile) mode() fs.FileMode {
 	return 0o644
 }
 
-func (l licenseFile) isApache() bool {
-	return apacheTitle.MatchString(l.text)
-}
-
-func (l licenseFile) completedFor(holder string, year int) ([]byte, error) {
+func (l licenseFile) completedFor(holder string, year int, others []string) ([]byte, error) {
 	text := l.text
 
 	switch {
-	case !l.exists() && l.otherName != "":
-		return nil, errors.New(l.problem())
-	case !l.exists():
+	case l.exists() && l.holder == "" && l.apache:
+	case !l.exists() && len(others) == 0:
 		text = apacheLicense
-	case !l.isApache():
-		return nil, fmt.Errorf("%s is not the Apache License 2.0: the engine writes Apache headers only and changed nothing", licenseName)
-	case !apachePlaceholder.MatchString(text):
+	case !l.exists(), !l.apache:
+		return nil, errors.New(l.problem(others))
+	case l.holder != strings.Join(strings.Fields(holder), " "):
+		return nil, fmt.Errorf("%s names the holder %q and the setting holder names %q: correct one of both names", licenseName, l.holder, holder)
+	default:
 		return nil, nil
 	}
 
 	return []byte(apachePlaceholder.ReplaceAllLiteralString(text, fmt.Sprintf("%d %s", year, holder))), nil
 }
 
-func (l licenseFile) problem() string {
+func (l licenseFile) problem(others []string) string {
 	switch {
-	case !l.exists() && l.otherName != "":
-		return fmt.Sprintf("%s is missing and the license stands in %s. Rename the file: git mv %s %s", licenseName, l.otherName, l.otherName, licenseName)
+	case !l.exists() && len(others) > 0:
+		return fmt.Sprintf(
+			"%s is missing and the license stands in %s. Rename the file: git mv %s %s", licenseName, others[0], others[0], licenseName,
+		)
 	case !l.exists():
 		return licenseName + " is missing. Run: " + RepairCommand
-	case namesAHolder(l.text):
-		return ""
-	case l.isApache() && apachePlaceholder.MatchString(l.text):
+	case !l.apache:
+		return licenseName + " is not the text of the Apache License 2.0 with one line Copyright YEAR HOLDER. " +
+			"Delete " + licenseName + " only when you choose the Apache License 2.0, then run: " + RepairCommand
+	case l.holder == "":
 		return licenseName + " still holds the placeholder of the copyright holder. Run: " + RepairCommand
-	case l.isApache():
-		return licenseName + " names no copyright holder. Delete the file, then run: " + RepairCommand
 	default:
-		return licenseName + " names no copyright holder. Write the line by hand: Copyright YEAR HOLDER"
+		return ""
 	}
 }
 
-func (l licenseFile) missingHeaderProblem(path string) string {
-	if l.exists() && !l.isApache() {
-		return path + " has no license header. Write the header of your " + licenseName + " by hand, because " + RepairCommand + " writes Apache headers only"
+func isAnotherLicense(name, text, holder string) bool {
+	if noticeName.MatchString(name) {
+		return namesAnotherHolder(text, holder)
 	}
 
-	return path + " has no license header. Run: " + RepairCommand
+	if !otherLicenseName.MatchString(name) {
+		return false
+	}
+
+	found, apache := holderOfApacheLicense(text)
+
+	return !apache || found != holder
 }
 
-func namesAHolder(text string) bool {
+func namesAnotherHolder(text, holder string) bool {
+	own := copyrightLineOf(holder)
+
 	for line := range strings.Lines(text) {
-		line = strings.TrimLeftFunc(line, func(r rune) bool { return !unicode.IsLetter(r) })
-
-		rest, found := strings.CutPrefix(line, "Copyright ")
-		if !found || anyPlaceholder.MatchString(rest) {
-			continue
-		}
-
-		rest = strings.TrimPrefix(strings.ToLower(rest), "(c)")
-		if strings.ContainsFunc(rest, unicode.IsLetter) {
+		line = strings.Join(strings.Fields(line), " ")
+		if copyrightMark.MatchString(line) && !own.MatchString(line) {
 			return true
 		}
 	}

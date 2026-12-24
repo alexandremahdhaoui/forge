@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -38,6 +39,11 @@ const (
 	asGenerated      = "generated files"
 	asEmptyOrBinary  = "empty or binary files"
 	asNestedGitRepos = "nested git repositories"
+	asOwnLicense     = "files below another license"
+	asAnsibleVault   = "files of Ansible Vault"
+
+	ansibleVaultMark       = "$ANSIBLE_VAULT;"
+	unknownOnlyCountedFrom = 20
 )
 
 type fileState int
@@ -47,6 +53,7 @@ const (
 	unknownLanguage
 	licensed
 	unlicensed
+	foreign
 	notUTF8
 )
 
@@ -65,6 +72,7 @@ type AddResult struct {
 	Added           []string
 	LeftOut         Counts
 	UnknownLanguage Counts
+	Notes           []string
 	License         string
 }
 
@@ -73,13 +81,22 @@ type LintResult struct {
 	Problems        []string
 	LeftOut         Counts
 	UnknownLanguage Counts
+	Notes           []string
 }
 
 type repository struct {
-	root    string
-	paths   []string
-	license licenseFile
-	files   []sourceFile
+	root          string
+	holder        string
+	paths         []string
+	license       licenseFile
+	otherLicenses map[string]string
+	files         []sourceFile
+}
+
+type change struct {
+	path    string
+	content []byte
+	mode    fs.FileMode
 }
 
 var holderThatBreaksAComment = regexp.MustCompile(`[\r\n]|\*/|--|\}\}`)
@@ -108,71 +125,134 @@ func AddToRepository(ctx context.Context, root, holder string, exclude []string,
 		)
 	}
 
-	repo, err := readRepository(ctx, root, exclude)
+	repo, err := readRepository(ctx, root, holder, exclude)
 	if err != nil {
 		return AddResult{}, err
 	}
 
-	completeLicense, err := repo.license.completedFor(holder, year)
+	completeLicense, err := repo.license.completedFor(holder, year, repo.otherLicensesAtRoot())
 	if err != nil {
 		return AddResult{}, err
 	}
+
+	result := AddResult{
+		LeftOut:         repo.count(leftOut),
+		UnknownLanguage: repo.count(unknownLanguage),
+		Notes:           append(repo.foreignProblems(), repo.notes()...),
+		License:         "kept",
+	}
+
+	var changes []change
+	var added []string
 
 	for _, file := range repo.files {
-		if file.state == notUTF8 {
+		switch file.state {
+		case notUTF8:
 			return AddResult{}, errors.New(notUTF8Problem(file.path))
-		}
-	}
-
-	result := AddResult{LeftOut: repo.count(leftOut), UnknownLanguage: repo.count(unknownLanguage), License: "kept"}
-
-	for _, file := range repo.files {
-		if file.state == licensed {
+		case licensed:
 			result.Licensed++
+		case unlicensed:
+			added = append(added, file.path)
+			changes = append(changes, change{file.path, insertHeader(file.lang, file.content, holder, year), 0o644})
+		case leftOut, unknownLanguage, foreign:
 		}
-		if file.state != unlicensed {
-			continue
-		}
-
-		updated := insertHeader(file.lang, file.content, holder, year)
-		if err := replaceContent(filepath.Join(root, file.path), updated); err != nil {
-			return result, fmt.Errorf("writing header to %s: %w", file.path, err)
-		}
-		result.Added = append(result.Added, file.path)
 	}
 
 	if completeLicense != nil {
-		if err := os.WriteFile(filepath.Join(root, licenseName), completeLicense, repo.license.mode()); err != nil {
-			return result, fmt.Errorf("writing %s: %w", licenseName, err)
-		}
+		changes = append(changes, change{licenseName, completeLicense, repo.license.mode()})
 		result.License = "written"
 	}
+
+	if err := checkWritable(root, changes); err != nil {
+		return AddResult{}, fmt.Errorf("checking every file before the first change, nothing is changed: %w", err)
+	}
+
+	if err := write(root, changes); err != nil {
+		return AddResult{}, err
+	}
+	result.Added = added
 
 	return result, nil
 }
 
+func checkWritable(root string, changes []change) error {
+	for _, change := range changes {
+		file, err := os.OpenFile(filepath.Join(root, change.path), os.O_WRONLY, 0)
+		if errors.Is(err, os.ErrNotExist) {
+			file, err = os.CreateTemp(root, ".license-header-*")
+			if err == nil {
+				defer func() { _ = os.Remove(file.Name()) }()
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("opening %s for writing: %w", change.path, err)
+		}
+
+		if err := file.Close(); err != nil {
+			return fmt.Errorf("closing %s: %w", change.path, err)
+		}
+	}
+
+	return nil
+}
+
+func write(root string, changes []change) error {
+	for index, change := range changes {
+		if err := os.WriteFile(filepath.Join(root, change.path), change.content, change.mode); err != nil {
+			return fmt.Errorf(
+				"writing %s: %w. Changed: %s. Not changed: %s",
+				change.path, err, namesOf(changes[:index]), namesOf(changes[index:]),
+			)
+		}
+	}
+
+	return nil
+}
+
+func namesOf(changes []change) string {
+	if len(changes) == 0 {
+		return "nothing"
+	}
+
+	var names []string
+	for _, change := range changes {
+		names = append(names, change.path)
+	}
+
+	return strings.Join(names, ", ")
+}
+
 func LintRepository(ctx context.Context, root string, exclude []string) (LintResult, error) {
-	repo, err := readRepository(ctx, root, exclude)
+	repo, err := readRepository(ctx, root, "", exclude)
 	if err != nil {
 		return LintResult{}, err
 	}
 
-	result := LintResult{Checked: 1, LeftOut: repo.count(leftOut), UnknownLanguage: repo.count(unknownLanguage)}
-	if problem := repo.license.problem(); problem != "" {
+	result := LintResult{
+		Checked:         1,
+		LeftOut:         repo.count(leftOut),
+		UnknownLanguage: repo.count(unknownLanguage),
+		Notes:           repo.notes(),
+	}
+	if problem := repo.license.problem(repo.otherLicensesAtRoot()); problem != "" {
 		result.Problems = append(result.Problems, problem)
 	}
+
+	foreignProblems := repo.foreignProblems()
+	result.Checked += len(foreignProblems)
+	result.Problems = append(result.Problems, foreignProblems...)
 
 	for _, file := range repo.files {
 		switch file.state {
 		case unlicensed:
 			result.Checked++
-			result.Problems = append(result.Problems, repo.license.missingHeaderProblem(file.path))
+			result.Problems = append(result.Problems, file.path+" has no license header. Run: "+RepairCommand)
 		case notUTF8:
 			result.Checked++
 			result.Problems = append(result.Problems, notUTF8Problem(file.path))
 		case licensed:
 			result.Checked++
-		case leftOut, unknownLanguage:
+		case leftOut, unknownLanguage, foreign:
 		}
 	}
 
@@ -183,8 +263,102 @@ func notUTF8Problem(path string) string {
 	return path + " is UTF-16 text and a header is UTF-8 text. Save the file as UTF-8, then run: " + RepairCommand
 }
 
-func readRepository(ctx context.Context, root string, exclude []string) (repository, error) {
-	repo := repository{root: root}
+func (r repository) otherLicensesAtRoot() []string {
+	var names []string
+
+	for _, file := range slices.Sorted(maps.Keys(r.otherLicenses)) {
+		if path.Dir(file) == "." && !noticeName.MatchString(file) {
+			names = append(names, file)
+		}
+	}
+
+	return names
+}
+
+func (r repository) foreignProblems() []string {
+	var problems []string
+
+	for _, file := range slices.Sorted(maps.Keys(r.otherLicenses)) {
+		if path.Dir(file) == "." && (r.license.exists() || noticeName.MatchString(file)) {
+			problems = append(problems, fmt.Sprintf(
+				"%s stands beside %s and names another license or another holder. Add %s to exclude after you checked both files", file, licenseName, file,
+			))
+		}
+	}
+
+	for _, file := range r.files {
+		if file.state == foreign {
+			problems = append(problems, fmt.Sprintf(
+				"%s holds the foreign mark %q and not the complete Apache header of the holder in %s. A foreign file belongs into exclude. In your own file, delete the mark and run: %s",
+				file.path, file.reason, licenseName, RepairCommand,
+			))
+		}
+	}
+
+	return problems
+}
+
+func (r repository) notes() []string {
+	var notes, unknown []string
+	seen := make(map[string]bool)
+
+	for _, file := range r.files {
+		switch {
+		case file.state == unknownLanguage:
+			unknown = append(unknown, "no header, unknown language: "+file.path)
+		case file.reason == asAnsibleVault:
+			notes = append(notes, "left out, encrypted by Ansible Vault: "+file.path)
+		case file.reason == asOwnLicense && !seen[r.licenseAbove(file.path)]:
+			seen[r.licenseAbove(file.path)] = true
+			notes = append(notes, "left out, another license stands in "+r.licenseAbove(file.path)+": "+path.Dir(r.licenseAbove(file.path)))
+		}
+	}
+
+	if len(unknown) < unknownOnlyCountedFrom {
+		notes = append(notes, unknown...)
+	}
+
+	return notes
+}
+
+func (r repository) licenseAbove(file string) string {
+	for _, license := range slices.Sorted(maps.Keys(r.otherLicenses)) {
+		if dir := path.Dir(license); dir != "." && strings.HasPrefix(file, dir+"/") {
+			return license
+		}
+	}
+
+	return ""
+}
+
+func (r repository) findOtherLicenses(excluded map[string]bool) (map[string]string, error) {
+	found := make(map[string]string)
+
+	for _, file := range r.paths {
+		name := path.Base(file)
+		if file == licenseName || excluded[file] || !otherLicenseName.MatchString(name) && !noticeName.MatchString(name) {
+			continue
+		}
+
+		text, err := os.ReadFile(filepath.Join(r.root, file))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("reading the license file %s: %w", file, err)
+		}
+
+		standsForLicense := file == name && !r.license.exists() && otherLicenseName.MatchString(name)
+		if standsForLicense || isAnotherLicense(name, string(text), r.holder) {
+			found[file] = name
+		}
+	}
+
+	return found, nil
+}
+
+func readRepository(ctx context.Context, root, holder string, exclude []string) (repository, error) {
+	repo := repository{root: root, holder: strings.Join(strings.Fields(holder), " ")}
 
 	var err error
 
@@ -196,8 +370,16 @@ func readRepository(ctx context.Context, root string, exclude []string) (reposit
 		return repo, err
 	}
 
+	if repo.holder == "" {
+		repo.holder = repo.license.holder
+	}
+
 	excluded, err := repo.matchExcludeList(exclude)
 	if err != nil {
+		return repo, err
+	}
+
+	if repo.otherLicenses, err = repo.findOtherLicenses(excluded); err != nil {
 		return repo, err
 	}
 
@@ -259,16 +441,19 @@ func (r repository) matchExcludeList(exclude []string) (map[string]bool, error) 
 			return nil, fmt.Errorf("reading the exclude entry %q: %w", entry, err)
 		}
 
-		matched := false
+		matched := 0
 		for _, path := range r.paths {
 			if pattern.MatchString(path) {
 				excluded[path] = true
-				matched = true
+				matched++
 			}
 		}
 
-		if !matched {
+		if matched == 0 {
 			return nil, fmt.Errorf("the exclude entry %q matches no file of the repository: correct or remove the entry", entry)
+		}
+		if matched == len(r.paths) && pattern.MatchString(licenseName) {
+			return nil, fmt.Errorf("the exclude entry %q matches every file of the repository: name the foreign files only", entry)
 		}
 	}
 
@@ -308,7 +493,7 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 	lang, isKnown := languageOf(path, content)
 
 	inChart := lang.goTemplates && r.isChartTemplate(path)
-	if inChart {
+	if inChart && bytes.Contains(content, []byte("{{")) {
 		lang.header = goTemplateHeader
 	}
 
@@ -316,7 +501,7 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 	file.content = content
 	file.reason = r.reasonToLeaveOut(path, inChart, excluded)
 	if file.reason == "" {
-		file.state, file.reason = stateOf(path, lang, content)
+		file.state, file.reason = r.stateOf(path, lang, content)
 	}
 	if file.state != leftOut && !isKnown {
 		file.state, file.reason = unknownLanguage, endingOf(path)
@@ -365,19 +550,29 @@ func (r repository) reasonToLeaveOut(path string, inChart bool, excluded map[str
 		}
 	}
 
+	if r.licenseAbove(path) != "" {
+		return asOwnLicense
+	}
+
 	return ""
 }
 
-func stateOf(path string, lang language, content []byte) (fileState, string) {
+func (r repository) stateOf(path string, lang language, content []byte) (fileState, string) {
+	mark := foreignMarkOf(lang, content)
+
 	switch {
+	case bytes.HasPrefix(content, []byte(ansibleVaultMark)):
+		return leftOut, asAnsibleVault
 	case bytes.HasPrefix(content, []byte("\xff\xfe")), bytes.HasPrefix(content, []byte("\xfe\xff")):
 		return notUTF8, ""
 	case bytes.IndexByte(content, 0) >= 0, len(bytes.TrimSpace(withoutByteOrderMark(content))) == 0:
 		return leftOut, asEmptyOrBinary
 	case isGenerated(path, lang, content):
 		return leftOut, asGenerated
-	case carriesHeader(lang, content):
+	case carriesHeader(lang, content, r.holder):
 		return licensed, ""
+	case mark != "":
+		return foreign, mark
 	default:
 		return unlicensed, ""
 	}

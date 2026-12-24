@@ -57,7 +57,9 @@ func TestTheReportNamesEveryProblemAndTheCommandThatRepairsIt(t *testing.T) {
 }
 
 func TestTheReportPassesWhenTheExcludeListNamesTheOnlyFileWithoutAHeader(t *testing.T) {
-	report, err := Run(t.Context(), newRepository(t, "Copyright 2020 Someone\n"), &Spec{Exclude: []string{"*.lua"}})
+	license, err := os.ReadFile("../../LICENSE")
+	require.NoError(t, err)
+	report, err := Run(t.Context(), newRepository(t, string(license)), &Spec{Exclude: []string{"*.lua"}})
 	require.NoError(t, err)
 
 	assert.Equal(t, "passed", report.Status)

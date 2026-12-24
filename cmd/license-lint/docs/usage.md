@@ -28,13 +28,15 @@ forge test run lint-license
 |---|---|
 | LICENSE is missing | `forge build license-headers` |
 | LICENSE still holds `[yyyy] [name of copyright owner]` | `forge build license-headers` |
-| The Apache text in LICENSE names no holder | Delete LICENSE, then run `forge build license-headers` |
-| Another license in LICENSE names no holder | Write the line `Copyright YEAR HOLDER` by hand |
-| The license stands in `LICENSE.md` or `COPYING` | `git mv LICENSE.md LICENSE` |
+| LICENSE is not the exact Apache License 2.0 with one line `Copyright YEAR HOLDER` | Delete LICENSE only when you choose the Apache License 2.0, then run `forge build license-headers` |
+| The license stands in `LICENSE.md`, `LICENSE-MIT`, `COPYING` or `UNLICENSE` | `git mv LICENSE.md LICENSE` |
+| A file like `LICENSE-MIT` or `NOTICE` beside LICENSE names another license or another holder | Check both files, then name the file in `exclude` |
 | A source file has no license header | `forge build license-headers` |
-| A source file has no license header and LICENSE is not the Apache License 2.0 | Write the header of your license by hand |
+| A source file holds a foreign mark, for example the copyright line of another holder | Name the file in `exclude` |
+| Your own file holds an incomplete header | Delete the incomplete header, then run `forge build license-headers` |
 | A source file is UTF-16 text | Save the file as UTF-8, then run `forge build license-headers` |
 | An `exclude` entry matches no file | Correct or remove the entry |
+| An `exclude` entry matches every file | Name the foreign files only |
 
 `license-headers` is the build entry of the engine license-header. The document of [license-header](../../license-header/docs/usage.md) shows the entry.
 
@@ -42,7 +44,7 @@ forge test run lint-license
 
 license-lint reads the files that git tracks or would track. Files that git ignores do not matter.
 
-license-lint and license-header share one implementation, so both engines agree on every file. The document of [license-header](../../license-header/docs/usage.md) lists the languages, the files without a header and the marks of a foreign header.
+license-lint and license-header share one implementation, so both engines agree on every file. The document of [license-header](../../license-header/docs/usage.md) lists the languages, the files without a header, the text of a header and the foreign marks.
 
 ## Which settings exist?
 
@@ -52,7 +54,7 @@ license-lint and license-header share one implementation, so both engines agree 
 
 ## How do I see what the stage leaves out?
 
-license-lint prints one line with a count for each reason and for each ending of an unknown language:
+license-lint prints the path of each directory with another license, of each file of Ansible Vault, and of each file of an unknown language when there are fewer than 20 of them. The last line holds a count for each reason and for each ending of an unknown language:
 
 ```
 license-lint: 435 check(s), 0 failed, left out: exclude list 9, generated files 180, testdata 30, unknown language: .json 4, .md 98
