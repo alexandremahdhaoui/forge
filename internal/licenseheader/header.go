@@ -52,19 +52,19 @@ var (
 	)
 	apacheSPDXLine = regexp.MustCompile(`(?m)^SPDX-License-Identifier: Apache-2\.0$`)
 	copyrightMark  = regexp.MustCompile(copyrightPattern)
-	foreignMark    = regexp.MustCompile(
-		copyrightPattern +
-			`|(?i:licen[cs]|copyright|copyleft|public[\s-]+domain|all\s+rights\s+reserved)|©|(?mi:^\(c\))` +
-			`|Permission is hereby granted, free of charge|Redistribution and use in source and binary forms` +
-			`|This (?:program|library|software) is free software`,
+	markInALine    = regexp.MustCompile(
+		copyrightPattern + `|©|&copy;|&#169;|SPDX-(?:License-Identifier|FileCopyrightText)` +
+			`|(?i:\blicen[cs]ed (?:under|to)\b|disclaims copyright|permission is hereby granted)`,
 	)
-	grantMark     = regexp.MustCompile(`(?i)\blicen[cs]ed (?:under|to)\b|disclaims copyright|permission is hereby granted`)
-	harmlessWords = regexp.MustCompile(
-		`(?i)\bcopyright checks\b|\bcopyright of the data\b|\blicen[cs]ed under a wrong name\b|\bhttps?://example\.com/\S*`,
+	markInAComment = regexp.MustCompile(
+		`(?i:licen[cs]|copyright|copyleft|public[\s-]+domain|all\s+rights\s+reserved)|(?mi:^\(c\))` +
+			`|\b(?:MIT|BSD|ISC|[AL]?GPL(?:v?\d[\w.]*)?|MPL|EPL|EUPL|CDDL|WTFPL|CC0|CC[- ]BY|Apache)\b` +
+			`|Redistribution and use in source and binary forms|This (?:program|library|software) is free software`,
 	)
-	commentStart = regexp.MustCompile(`^(?:[\s/*#;%!<:{"'=|-]|@ |@$|(?i:@?rem(?: |$)))*`)
-	commentEnd   = regexp.MustCompile(`[\s*/#}"'>-]*$`)
-	apacheNotice = strings.Join(strings.Fields(noticeAfterHolder), " ")
+	commentStart    = regexp.MustCompile(`^(?:[\s/*#;%!<:{"'=|-]|@ |@$|(?i:@?rem(?: |$)))*`)
+	commentEnd      = regexp.MustCompile(`[\s*/#}"'>-]*$`)
+	beforeNoComment = regexp.MustCompile("^[\\w\"'`*/.:$\\\\-]")
+	apacheNotice    = strings.Join(strings.Fields(noticeAfterHolder), " ")
 )
 
 func carriesHeader(lang language, content []byte, holder string) bool {
@@ -90,11 +90,22 @@ func copyrightLineOf(holder string) *regexp.Regexp {
 }
 
 func foreignMarkOf(lang language, content []byte) string {
-	text := harmlessWords.ReplaceAllString(lang.textAtTop(content), "")
+	var lines []string
+	for line := range strings.Lines(string(withoutByteOrderMark(content))) {
+		lines = append(lines, commentText(line))
+	}
 
-	found := foreignMark.FindStringIndex(text)
+	if mark := lineWith(markInALine, strings.Join(lines, "\n")); mark != "" {
+		return mark
+	}
+
+	return lineWith(markInAComment, lang.textAtTop(content)+"\n"+lang.textOfComments(content))
+}
+
+func lineWith(mark *regexp.Regexp, text string) string {
+	found := mark.FindStringIndex(text)
 	if found == nil {
-		return lang.markBelowTheTop(content)
+		return ""
 	}
 
 	start := strings.LastIndexByte(text[:found[0]], '\n') + 1
@@ -103,21 +114,55 @@ func foreignMarkOf(lang language, content []byte) string {
 	return line
 }
 
-func (l language) markBelowTheTop(content []byte) string {
-	starts := slices.Clone(l.lineComments)
-	for _, block := range l.blockComments {
-		starts = append(starts, block.open, "* ")
-	}
+func (l language) textOfComments(content []byte) string {
+	var lines []string
 
+	blockEnd := ""
 	for line := range strings.Lines(string(content)) {
-		line = strings.TrimSpace(harmlessWords.ReplaceAllString(line, ""))
-		isComment := slices.ContainsFunc(starts, func(start string) bool { return strings.HasPrefix(line, start) })
-		if isComment && copyrightMark.MatchString(line) || grantMark.MatchString(line) {
-			return commentText(line)
+		comment := line
+		if blockEnd != "" {
+			_, afterBlock, isClosed := strings.Cut(line, blockEnd)
+			if isClosed {
+				_, blockEnd = l.commentIn(afterBlock)
+			}
+		} else {
+			comment, blockEnd = l.commentIn(line)
+		}
+
+		if comment != "" {
+			lines = append(lines, commentText(comment))
 		}
 	}
 
-	return ""
+	return strings.Join(lines, "\n")
+}
+
+func (l language) commentIn(line string) (comment, openBlockEnd string) {
+	for index := range line {
+		rest := line[index:]
+		charBefore := line[max(index-1, 0):index]
+
+		for _, block := range l.blockComments {
+			if !strings.HasPrefix(rest, block.open) || block == cBlock && beforeNoComment.MatchString(charBefore) {
+				continue
+			}
+
+			_, afterBlock, isClosed := strings.Cut(rest[len(block.open):], block.close)
+			if !isClosed {
+				return rest, block.close
+			}
+			_, openBlockEnd = l.commentIn(afterBlock)
+
+			return rest, openBlockEnd
+		}
+
+		startsHere := func(start string) bool { return strings.HasPrefix(rest, start) }
+		if slices.ContainsFunc(l.lineComments, startsHere) && !beforeNoComment.MatchString(charBefore) {
+			return rest, ""
+		}
+	}
+
+	return "", ""
 }
 
 func commentText(line string) string {

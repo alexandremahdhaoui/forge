@@ -148,6 +148,67 @@ func TestAGrantBelowTheFirstCodeIsAForeignMark(t *testing.T) {
 	}
 }
 
+func TestTheWholeFileGetsTheSameCheckForForeignMarks(t *testing.T) {
+	block := func(open, text, end string) string { return open + "\n" + text + "\n" + end + "\n" }
+
+	for path, content := range map[string]string{
+		"block.c":         "#ifndef A\n" + block("/*", "Copyright (c) 2020 Someone", "*/") + "#endif\n",
+		"docstring.py":    "x = 1\n\ndef f():\n    \"\"\"Tool.\n\n    Copyright 2020 Someone\n    \"\"\"\n",
+		"block.lua":       "local a = 1\n" + block("--[[", "Released under the MIT license", "]]"),
+		"trailing.go":     "package a\n\nvar a = 1 // Copyright 2020 Someone\n",
+		"trailing2.go":    "package a\n\nvar a = 1 // from a project under the MIT license\n",
+		"string.py":       "__copyright__ = \"Copyright 2011 Someone\"\n",
+		"footer.html":     "<p>text</p>\n<footer>&copy; Someone</footer>\n",
+		"footer2.html":    "<p>text</p>\n<footer>&#169; Someone</footer>\n",
+		"footer3.html":    "<p>text</p>\n<footer>2023 © Someone</footer>\n",
+		"protocol.xml":    "<protocol>\n  <copyright>\n    Copyright © 2008 Someone\n  </copyright>\n</protocol>\n",
+		"mpl.go":          "package a\n\n// This Source Code Form is subject to the terms of the Mozilla Public\n// License, v. 2.0.\n",
+		"bsd.go":          "package a\n\n// Use of this source code is governed by a BSD-style\n// license that can be found in the LICENSE file.\n",
+		"gpl.sh":          "set -eu\n# GNU General Public License\n",
+		"spdx.rs":         "mod a;\n// SPDX-License-Identifier: GPL-2.0\n",
+		"text.rs":         "mod a;\n// SPDX-FileCopyrightText: Someone\n",
+		"ibm.sql":         "SELECT 1;\n-- Copyright IBM Corp. 2020\n",
+		"redistribute.go": "package a\n\n// Redistribution and use in source and binary forms are permitted.\n",
+		"microsoft.cmd":   "@echo off\nrem Copyright Microsoft\n",
+		"domain.js":       "let a = 1;\n/* Released into the public\n   domain. */\n",
+		"minified.js":     "(function(){})();/*! foo.js | example.org/license */\n",
+		"name1.go":        "// This code is GPLv2.\npackage a\n",
+		"name2.go":        "// MIT/X11\npackage a\n",
+		"name3.go":        "// Dual MIT/Apache-2.0\npackage a\n",
+		"name4.css":       "/* Bootstrap, MIT */\na {}\n",
+		"name5.go":        "package a\n\n// Taken from foo, LGPL-2.1.\n",
+		"holder.go":       "// SPDX-FileCopyrightText: 2024 Someone\n// SPDX-License-Identifier: Apache-2.0\npackage a\n",
+	} {
+		root := newLicensedRepository(t, map[string]string{path: content})
+
+		problems := lint(t, root).Problems
+		require.Len(t, problems, 1, path)
+		assert.Contains(t, problems[0], path+" holds the foreign mark ")
+
+		result, err := add(t, root)
+		require.NoError(t, err)
+		assert.Empty(t, result.Added, path)
+	}
+}
+
+func TestCodeThatOnlyNamesALicenseIsNoForeignMark(t *testing.T) {
+	files := map[string]string{
+		"Cargo.toml":     "[package]\nlicense = \"Apache-2.0\"\n",
+		"redocly.yaml":   "rules:\n  info-license: off\n",
+		"a.go":           "package a\n\nvar pattern = \"src/*.go\"\n\nfunc licenseOf() string { return \"MIT\" }\n",
+		"b.py":           "x = f\"\"\"text\"\"\"\nlicense_name = \"none\"\n",
+		"c.sh":           "echo \"${a#b}\" https://example.org\nlicense=1\n",
+		"d.go":           "package a\n\n// The words EXIT and SUBMIT name no terms.\n",
+		"e/openapi.yaml": "info:\n  license:\n    name: Apache 2.0\n",
+	}
+	root := newLicensedRepository(t, files)
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Len(t, result.Added, len(files))
+	assert.Empty(t, lint(t, root).Problems)
+}
+
 func TestAnEmptyLicenseFileIsAProblemAndItsDirectoryIsStillChecked(t *testing.T) {
 	for _, text := range []string{"", " \n\t\n", byteOrderMark} {
 		root := newLicensedRepository(t, map[string]string{"src/LICENSE": text, "src/a.go": "package a\n"})
@@ -186,15 +247,34 @@ func TestAnExcludeListThatLeavesNoSourceFileIsRefused(t *testing.T) {
 	ignoreListOnly := newLicensedRepository(t, map[string]string{"README.md": "text\n", ".gitignore": "out/\n"})
 	assert.Empty(t, lint(t, ignoreListOnly, ".gitignore").Problems)
 
+	program := newLicensedRepository(t, map[string]string{"README.md": "text\n", "deploy.ignore": "#!/bin/sh\nset -eu\n"})
+	_, err = LintRepository(t.Context(), program, []string{"*.ignore"})
+	require.ErrorContains(t, err, "the exclude list leaves no source file to check")
+
 	documents := newLicensedRepository(t, map[string]string{"README.md": "text\n", "vendor/a.go": "package a\n"})
 	assert.Empty(t, lint(t, documents, "README.md", "vendor").Problems)
 }
 
+func TestASentenceWithAWordAboutALicenseIsAForeignMarkAndNoHeader(t *testing.T) {
+	files := map[string]string{
+		"a.go": "// Copyright checks live in this package.\npackage a\n",
+		"b.go": "// See https://example.com/license for the copyright of the data.\npackage a\n",
+		"c.py": "\"\"\"Finds each file that is Licensed under a wrong name.\"\"\"\n",
+	}
+	root := newLicensedRepository(t, files)
+
+	assert.Len(t, lint(t, root).Problems, len(files))
+	for _, problem := range lint(t, root).Problems {
+		assert.Contains(t, problem, " holds the foreign mark ")
+	}
+
+	result, err := add(t, root)
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+}
+
 func TestAnOrdinaryCommentIsNeitherAHeaderNorAForeignMarkNorAGeneratedMark(t *testing.T) {
 	files := map[string]string{
-		"a.go":   "// Copyright checks live in this package.\npackage a\n",
-		"b.go":   "// See https://example.com/license for the copyright of the data.\npackage a\n",
-		"c.py":   "\"\"\"Finds each file that is Licensed under a wrong name.\"\"\"\n",
 		"d.go":   "// DO NOT EDIT\npackage a\n",
 		"e.go":   "// Generated by hand.\npackage a\n",
 		"f.go":   "// Code generated by hand, please edit.\npackage a\n",

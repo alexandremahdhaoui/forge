@@ -415,7 +415,11 @@ func readRepository(ctx context.Context, root, holder string, exclude []string) 
 }
 
 func (f sourceFile) isCheckedSource() bool {
-	return f.state != leftOut && f.state != unknownLanguage && !ignoreListName.MatchString(f.path)
+	return f.state != leftOut && f.state != unknownLanguage && !f.isIgnoreList()
+}
+
+func (f sourceFile) isIgnoreList() bool {
+	return ignoreListName.MatchString(f.path) && !bytes.HasPrefix(f.content, []byte("#!"))
 }
 
 func listFiles(ctx context.Context, root string) ([]string, error) {
@@ -526,7 +530,7 @@ func (r repository) readSourceFile(path string, excluded map[string]bool) (sourc
 		file.state, file.reason = r.stateOf(path, lang, content)
 	case byExcludeList:
 		state, _ := r.stateOf(path, lang, content)
-		file.excludedSource = isKnown && state != leftOut && !ignoreListName.MatchString(path) && r.reasonToLeaveOut(path, inChart, nil) == ""
+		file.excludedSource = isKnown && state != leftOut && !file.isIgnoreList() && r.reasonToLeaveOut(path, inChart, nil) == ""
 	}
 	if file.state != leftOut && !isKnown {
 		file.state, file.reason = unknownLanguage, endingOf(path)
@@ -583,8 +587,6 @@ func (r repository) reasonToLeaveOut(path string, inChart bool, excluded map[str
 }
 
 func (r repository) stateOf(path string, lang language, content []byte) (fileState, string) {
-	mark := foreignMarkOf(lang, content)
-
 	switch {
 	case bytes.HasPrefix(content, []byte(ansibleVaultMark)):
 		return leftOut, asAnsibleVault
@@ -596,11 +598,13 @@ func (r repository) stateOf(path string, lang language, content []byte) (fileSta
 		return leftOut, asGenerated
 	case carriesHeader(lang, content, r.holder):
 		return licensed, ""
-	case mark != "":
-		return foreign, mark
-	default:
-		return unlicensed, ""
 	}
+
+	if mark := foreignMarkOf(lang, content); mark != "" {
+		return foreign, mark
+	}
+
+	return unlicensed, ""
 }
 
 func (r repository) count(state fileState) Counts {

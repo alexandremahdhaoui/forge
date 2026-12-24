@@ -35,7 +35,7 @@ Put the entry before the code generators. A new header changes the checksum of a
 | `holder` | Yes | Copyright holder that new headers and a new LICENSE name |
 | `exclude` | No | Files and directories that get no header |
 
-An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path. The engine also refuses an entry that matches every file, and a list that leaves no source file to check. An ignore list like `.gitignore` does not count as a source file here.
+An `exclude` entry is a path from the repository root. The entry of a directory covers every file below the directory. `*` and `?` match inside one directory name or file name. `**` matches across directories. The engine refuses an entry that matches no file, so the list never holds an old path. The engine also refuses an entry that matches every file, and a list that leaves no source file to check. An ignore list like `.gitignore` does not count as a source file here. The engine accepts an entry like `**/*.go` that matches every file of one language while a source file of another language remains, so check such an entry yourself.
 
 The setting `exclude` means the same in license-lint. A YAML anchor declares the list once for both engines:
 
@@ -94,11 +94,18 @@ A header is one of these two texts in the first comments of a file:
 
 `HOLDER` is the holder in the LICENSE file. The setting `holder` must name the same holder. The first comments may stand below a template line like `{{- if .Values.enabled }}`.
 
-A foreign mark is one of the words `license`, `licence`, `copyright`, `copyleft`, `public domain` or `all rights reserved` in the comments above the first code. A web address with one of these words is a mark too. A line like `Copyright 2020 Someone` is also a mark in every comment below the first code. The words `licensed under`, `licensed to`, `disclaims copyright` and `permission is hereby granted` are a mark in every line of the file.
+A foreign mark is a text that points to the license or the copyright of somebody else. The engine searches the complete file for these marks:
+
+| Place | Mark |
+|---|---|
+| Every line, also inside a string | A line like `Copyright 2020 Someone`, the signs `©`, `&copy;` and `&#169;`, the words `SPDX-License-Identifier`, `SPDX-FileCopyrightText`, `licensed under`, `licensed to`, `disclaims copyright` and `permission is hereby granted` |
+| Every comment and docstring | The words `license`, `licence`, `copyright`, `copyleft`, `public domain` and `all rights reserved`, a web address with one of these words, and the name of a license like `MIT`, `BSD`, `GPLv2`, `MPL` or `Apache` |
+
+The word `license` in code is no mark, so a `Cargo.toml` with `license = "Apache-2.0"` gets a header.
 
 A file with a foreign mark and without a header stays untouched, and the engine prints the path and the mark. license-lint fails for such a file until an `exclude` entry names the file. The rule also stops at your own comment about a license, because naming your file is safer than putting your name on foreign code. Write the complete header by hand above such a comment.
 
-The engine cannot see foreign code without a mark. Name such code in `exclude` before the first run.
+The engine cannot see foreign code without a mark. The texts `@author John Smith` and `Adapted from https://example.org` are no marks. Name such code in `exclude` before the first run.
 
 ## Which files get no header?
 

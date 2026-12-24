@@ -308,10 +308,10 @@ func TestAForeignMarkIsFoundInEveryCommentStyle(t *testing.T) {
 	}
 }
 
-func TestACopyrightLineInsideAStringIsNoForeignMark(t *testing.T) {
+func TestACopyrightLineInsideAStringIsAForeignMark(t *testing.T) {
 	lang, _ := languageOf("a.go", nil)
 
-	assert.Empty(t, foreignMarkOf(lang, []byte("package a\n\nconst a = \"// Copyright 2020 Someone\"\n")))
+	assert.NotEmpty(t, foreignMarkOf(lang, []byte("package a\n\nconst a = \"// Copyright 2020 Someone\"\n")))
 }
 
 func TestACopyrightLineBelowTheFirstCodeIsAForeignMarkAndNoHeader(t *testing.T) {
