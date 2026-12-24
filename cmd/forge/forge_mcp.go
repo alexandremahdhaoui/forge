@@ -15,7 +15,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -51,9 +50,11 @@ func init() {
 func setupCWD(ctx context.Context, cwd string) (func(), error) {
 	oneToolCallAtATime.Lock()
 
-	if err := cmp.Or(ctx.Err(), lifeOfTheServer.Err()); err != nil {
-		oneToolCallAtATime.Unlock()
-		return nil, fmt.Errorf("the call ended before its turn came: %w", err)
+	for _, life := range []context.Context{ctx, lifeOfTheServer} {
+		if err := life.Err(); err != nil {
+			oneToolCallAtATime.Unlock()
+			return nil, fmt.Errorf("the call ended before its turn came: %w", err)
+		}
 	}
 
 	saved, err := workdir.Current()
