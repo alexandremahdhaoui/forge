@@ -43,6 +43,7 @@ func chdirIntoWorkspaceMember(t *testing.T, modulePath string) {
 	t.Cleanup(func() { _ = os.Chdir(cwd) })
 
 	t.Setenv("GOWORK", "")
+	t.Setenv("GOFLAGS", "")
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", "")
 }
