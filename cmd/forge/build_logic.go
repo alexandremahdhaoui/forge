@@ -244,7 +244,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 				// Execute orchestration
 				artifacts, err = orchestrator.Orchestrate(engineConfig.Builder, specs, dirsMap)
 				if err != nil {
-					result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("multi-engine build failed: %v", err))
+					result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("multi-engine build failed: %v", withLineAndColumnOfTheBuild(err, group, &config)))
 					continue
 				}
 			} else {
@@ -257,7 +257,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 				artifacts, err = buildWithSingleEngine(command, args, specs, dirs, engineConfig, frozenBuild)
 				if err != nil {
-					result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("build failed for %s: %v", engineURI, err))
+					result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("build failed for %s: %v", engineURI, withLineAndColumnOfTheBuild(err, group, &config)))
 					continue
 				}
 			}
@@ -271,7 +271,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 			artifacts, err = buildWithSingleEngine(command, args, specs, dirs, nil, frozenBuild)
 			if err != nil {
-				result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("build failed for %s: %v", engineURI, withLineAndColumn(err, group, &config)))
+				result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("build failed for %s: %v", engineURI, withLineAndColumnOfTheBuild(err, group, &config)))
 				continue
 			}
 		}

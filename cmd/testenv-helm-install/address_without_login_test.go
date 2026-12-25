@@ -19,6 +19,8 @@ package main
 import (
 	"bytes"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,17 +92,24 @@ func TestNoMessageAboutAChartShowsTheLoginOfItsAddress(t *testing.T) {
 	}
 }
 
-func TestTheAddressOfABucketIsShownWithoutItsLogin(t *testing.T) {
+func TestTheAnswerOfABucketIsShownWithoutTheLogin(t *testing.T) {
 	t.Setenv("AWS_ACCESS_KEY_ID", "a")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "b")
 	t.Setenv("AWS_MAX_ATTEMPTS", "1")
 
+	bucket := httptest.NewServer(http.HandlerFunc(func(answer http.ResponseWriter, _ *http.Request) {
+		answer.WriteHeader(http.StatusForbidden)
+		_, _ = answer.Write([]byte("<Error><Code>AccessDenied</Code><Message>the login SECRET is wrong</Message></Error>"))
+	}))
+	t.Cleanup(bucket.Close)
+
 	logged := recordedLog(t)
 
 	err := installChart(ChartSpec{
-		Name: "a", SourceType: "s3", Url: "http://SECRET@127.0.0.1:1", S3BucketName: "b", ChartPath: "a.tgz",
+		Name: "a", SourceType: "s3", Url: strings.Replace(bucket.URL, "://", "://SECRET@", 1), S3BucketName: "b", ChartPath: "a.tgz",
 	}, "kubeconfig")
 	require.ErrorContains(t, err, "failed to download chart from S3")
+	require.ErrorContains(t, err, "the login *** is wrong")
 	assert.NotContains(t, err.Error(), "SECRET")
 	assert.NotContains(t, logged.String(), "SECRET")
 }

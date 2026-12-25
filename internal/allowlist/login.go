@@ -140,8 +140,18 @@ func endOfLogin(rest string) int {
 }
 
 func mayBeVersion(before, version string) bool {
-	return !strings.ContainsAny(version, "/:") &&
-		(strings.Contains(before, "/") || numberedVersion.MatchString(version) || !completeHost.MatchString(version))
+	host, _, hasPath := strings.Cut(before, "/")
+	start, _, hasSlash := strings.Cut(version, "/")
+	startsLikeAVersion := numberedVersion.MatchString(start) || !completeHost.MatchString(start)
+
+	switch {
+	case strings.Contains(version, ":"):
+		return false
+	case hasSlash:
+		return hasPath && startsLikeAVersion && completeHost.MatchString(host[strings.LastIndex(host, "@")+1:])
+	default:
+		return hasPath || startsLikeAVersion
+	}
 }
 
 func secretsOf(before, after string) []string {

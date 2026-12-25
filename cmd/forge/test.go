@@ -662,7 +662,7 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 
 	result, err := callTestRunner(runnerCommand, runnerArgs, params, testSpec, testID)
 	if err != nil {
-		return testID, err
+		return testID, withLineAndColumnOfTheTest(err, testSpec.Name, config)
 	}
 
 	// Store test report in artifact store

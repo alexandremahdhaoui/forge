@@ -26,6 +26,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -418,51 +419,12 @@ func TestAMachineWithoutAHomeDirectoryKeepsTheDefault(t *testing.T) {
 func TestARefusedAddressIsPrintedWithoutItsPassword(t *testing.T) {
 	allow(t)
 
-	for address, shown := range map[string]string{
-		"https://user:SECRET@evil.com/a/b.git":          "https://evil.com/a/b.git",
-		"https://SECRET@evil.com/a/b.git":               "https://evil.com/a/b.git",
-		"https://evil.com/a/b.git?token=SECRET":         "https://evil.com/a/b.git",
-		"https://user:SEC/SECRET@evil.com/a/b.git":      "https://evil.com/a/b.git",
-		"https://user:SEC/SECRET":                       "https://",
-		"https://evil.com/user:SECRET@evil.com/a/b.git": "https://evil.com/a/b.git",
-		"https:/user:SECRET@evil.com/a/b.git":           "evil.com/a/b.git",
-		"user:SECRET@evil.com:a/b.git":                  "evil.com:a/b.git",
-		"user:SECRET@evil.com/a/b":                      "evil.com/a/b",
-		"git@evil.com:a/b.git":                          "git@evil.com:a/b.git",
-		"evil.com/a/b/cmd/tool@v1.0.0":                  "evil.com/a/b/cmd/tool@v1.0.0",
-		"forge://evil.com/a/b/cmd/tool@v1.0.0":          "forge://evil.com/a/b/cmd/tool@v1.0.0",
-		"https://evil.com:8443/a/b.git":                 "https://evil.com:8443/a/b.git",
-		"/home/user/a@b":                                "/home/user/a@b",
-		"SECRET@evil.com/a/b":                           "evil.com/a/b",
-		"SECRET@evil.com":                               "evil.com",
-		"SECRET@localhost:8080/a":                       "localhost:8080/a",
-		"SECRET@evil.com:a/b.git":                       "evil.com:a/b.git",
-		"forge://SECRET@evil.com/a/b":                   "forge://evil.com/a/b",
-		"forge://SECRET@evil.com/a/b@v1.0.0":            "forge://evil.com/a/b@v1.0.0",
-		"forge://user%3ASECRET@evil.com/a/b":            "forge://evil.com/a/b",
-		"forge://evil.com/a/b?token=SECRET":             "forge://evil.com/a/b",
-		"evil.com/a/b?token=SECRET":                     "evil.com/a/b",
-		"evil.com/a/b?token=x@SECRET":                   "evil.com/a/b",
-		"evil.com/a/b@v1.0.0?token=SECRET":              "evil.com/a/b@v1.0.0",
-		"https://evil.com/a/b.git#SECRET":               "https://evil.com/a/b.git",
-		"https://evil.com/a/b.git#x?token=SECRET":       "https://evil.com/a/b.git",
-		"https://user:SE?CRET#SECRET@evil.com/a/b":      "https://evil.com/a/b",
-		"https://git:SECRET@evil.com/a/b":               "https://evil.com/a/b",
-		"https://SECRET%40evil.com/a/b":                 "https://",
-		"/https://user:SECRET@evil.com/a/b":             "evil.com/a/b",
-		"//SECRET@evil.com/a/b":                         "evil.com/a/b",
-		"git@evil.com:a/b.git@v1.0.0":                   "git@evil.com:a/b.git@v1.0.0",
-		"ssh://git@evil.com/a/b.git":                    "ssh://git@evil.com/a/b.git",
-		"evil.com:8443/a/b/cmd/tool@v1.0.0":             "evil.com:8443/a/b/cmd/tool@v1.0.0",
-		"forge://evil.com:8443/a/b/cmd/tool@v1.0.0":     "forge://evil.com:8443/a/b/cmd/tool@v1.0.0",
-		"forge://go-build@v1.0.0":                       "forge://go-build@v1.0.0",
-		"forge://go-build@main":                         "forge://go-build@main",
-	} {
-		assert.Equal(t, shown, WithoutLogin(address), address)
+	for _, test := range sharedCases(t).Addresses {
+		assert.Equal(t, test.Shown, WithoutLogin(test.Address), test.Address)
 
-		for _, err := range []error{Address(address), Remote(address)} {
-			require.Error(t, err, address)
-			assert.NotContains(t, err.Error(), "SECRET", address)
+		for _, err := range []error{Address(test.Address), Remote(test.Address)} {
+			require.Error(t, err, test.Address)
+			assert.NotContains(t, err.Error(), "SECRET", test.Address)
 		}
 	}
 
@@ -471,16 +433,26 @@ func TestARefusedAddressIsPrintedWithoutItsPassword(t *testing.T) {
 }
 
 func TestTheAnswerOfAProgramShowsNoPartOfTheLogin(t *testing.T) {
-	const address = "https://us%40er:SEC%2FRET@evil.com/charts?token=TO%2BKEN&plain#FRAGMENT"
-
-	for answer, shown := range map[string]string{
-		"cannot reach " + address:                                   "cannot reach https://evil.com/charts",
-		"cannot reach https://evil.com/charts/index.yaml?token=T0K": "cannot reach https://evil.com/charts/index.yaml",
-		`Get "https://other.com/a?key=T0K": refused`:                `Get "https://other.com/a": refused`,
-		"the password SEC/RET of us@er is wrong":                    "the password *** of *** is wrong",
-		"the token TO+KEN and TO%2BKEN and FRAGMENT":                "the token *** and *** and ***",
-		"no login here": "no login here",
-	} {
-		assert.Equal(t, shown, TextWithoutLogin(answer, address))
+	for _, test := range sharedCases(t).Answers {
+		assert.Equal(t, test.Shown, TextWithoutLogin(test.Answer, test.Address))
 	}
+}
+
+type casesOfAddresses struct {
+	Addresses []struct{ Address, Shown string }
+	Answers   []struct{ Address, Answer, Shown string }
+}
+
+func sharedCases(t *testing.T) casesOfAddresses {
+	t.Helper()
+
+	content, err := os.ReadFile(filepath.Join("testdata", "addresses.yaml"))
+	require.NoError(t, err)
+
+	var cases casesOfAddresses
+	require.NoError(t, yaml.Unmarshal(content, &cases))
+	require.NotEmpty(t, cases.Addresses)
+	require.NotEmpty(t, cases.Answers)
+
+	return cases
 }

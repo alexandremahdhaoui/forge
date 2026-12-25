@@ -85,6 +85,15 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 			wantErr:          false,
 		},
 		{
+			name:             "member form keeps a branch with a slash",
+			engineURI:        "forge://github.com/user/repo/cmd/tool@feature/x",
+			forgeVersion:     "v2.0.0",
+			wantEngineType:   EngineTypeMCP,
+			wantCommand:      "forge-factory",
+			wantArgsContains: "github.com/user/repo/cmd/tool@feature/x",
+			wantErr:          false,
+		},
+		{
 			name:             "member form on any host",
 			engineURI:        "forge://gitlab.com/org/project/cmd/cli",
 			forgeVersion:     "v1.0.0",

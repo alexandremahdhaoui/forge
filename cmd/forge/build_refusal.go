@@ -28,7 +28,29 @@ import (
 
 const refusalOfASpec = "validation failed: "
 
-func withLineAndColumn(err error, group engineGroup, config *forge.Spec) error {
+func withLineAndColumnOfTheBuild(err error, group engineGroup, config *forge.Spec) error {
+	var fields []string
+
+	for i, entry := range config.Build {
+		if slices.ContainsFunc(group.specs, func(spec map[string]any) bool { return spec["name"] == entry.Name }) {
+			fields = append(fields, fmt.Sprintf("build[%d].", i))
+		}
+	}
+
+	return withLineAndColumn(err, config, group.engine, fields)
+}
+
+func withLineAndColumnOfTheTest(err error, stage string, config *forge.Spec) error {
+	for i, entry := range config.Test {
+		if entry.Name == stage {
+			return withLineAndColumn(err, config, entry.Runner, []string{fmt.Sprintf("test[%d].", i)})
+		}
+	}
+
+	return err
+}
+
+func withLineAndColumn(err error, config *forge.Spec, engine string, fields []string) error {
 	if !strings.Contains(err.Error(), refusalOfASpec) {
 		return err
 	}
@@ -40,17 +62,34 @@ func withLineAndColumn(err error, group engineGroup, config *forge.Spec) error {
 		return err
 	}
 
-	onlyThisGroup := forge.Spec{EnvFile: config.EnvFile}
-	var fields []string
+	onlyThisEngine := *config
+	onlyThisEngine.Build = slices.Clone(config.Build)
+	onlyThisEngine.Test = slices.Clone(config.Test)
+	onlyThisEngine.Engines = slices.Clone(config.Engines)
 
-	for i, entry := range config.Build {
-		if entry.Engine == group.engine && slices.ContainsFunc(group.specs, func(spec map[string]any) bool { return spec["name"] == entry.Name }) {
-			onlyThisGroup.Build = append(onlyThisGroup.Build, entry)
-			fields = append(fields, fmt.Sprintf("build[%d].spec", i))
+	for i := range onlyThisEngine.Build {
+		if onlyThisEngine.Build[i].Engine != engine {
+			onlyThisEngine.Build[i].Engine = ""
 		}
 	}
 
-	_, refusal := refuseMistakes(path, string(content), &onlyThisGroup)
+	for i := range onlyThisEngine.Test {
+		onlyThisEngine.Test[i].Testenv = ""
+
+		if onlyThisEngine.Test[i].Runner != engine {
+			onlyThisEngine.Test[i].Runner = ""
+		}
+	}
+
+	for i := range onlyThisEngine.Engines {
+		if alias := &onlyThisEngine.Engines[i]; "alias://"+alias.Alias == engine {
+			fields = append(fields, fmt.Sprintf("engines[%d].", i))
+		} else {
+			alias.Builder, alias.Testenv = nil, nil
+		}
+	}
+
+	_, refusal := refuseMistakes(path, string(content), &onlyThisEngine)
 	mistakes := slices.DeleteFunc(findingsOf(refusal), func(finding documenttypes.Finding) bool {
 		return !slices.ContainsFunc(fields, func(field string) bool { return strings.HasPrefix(finding.Field, field) })
 	})
