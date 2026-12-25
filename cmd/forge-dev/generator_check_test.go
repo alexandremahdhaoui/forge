@@ -489,3 +489,39 @@ func TestAFirstRunWithNoRecordedListRemovesNothing(t *testing.T) {
 	require.FileExists(t, neighbor)
 	require.FileExists(t, filepath.Join(dir, "zz_generated_a.rs"))
 }
+
+func TestAFileThatNoGeneratorMakesAnymoreGoesAfterAFailedBuild(t *testing.T) {
+	first, stale, added := headeredFile("zz_generated_a.rs"), headeredFile("zz_generated_old.rs"), headeredFile("zz_generated_b.rs")
+
+	for name, buildThatFails := range map[string]func(t *testing.T, dir string) error{
+		"a generator refuses the spec": func(t *testing.T, dir string) error {
+			t.Helper()
+
+			return generateCell(t, dir, map[string]interface{}{
+				"refusals": []interface{}{map[string]interface{}{"document": "openapi", "message": "greeting is too short"}},
+			})
+		},
+		"a file cannot be written": func(t *testing.T, dir string) error {
+			t.Helper()
+
+			blocked := filepath.Join(dir, "zz_generated_b.rs")
+			require.NoError(t, os.Mkdir(blocked, 0o755))
+
+			defer func() { require.NoError(t, os.Remove(blocked)) }()
+
+			return generateCell(t, dir, answerFiles(first, added))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeKindFixture(t, dir, customKindYaml())
+
+			require.NoError(t, generateCell(t, dir, answerFiles(first, stale)))
+			require.Error(t, buildThatFails(t, dir))
+			require.NoError(t, generateCell(t, dir, answerFiles(first, added)))
+
+			require.FileExists(t, filepath.Join(dir, "zz_generated_b.rs"))
+			require.NoFileExists(t, filepath.Join(dir, "zz_generated_old.rs"))
+		})
+	}
+}
