@@ -71,22 +71,31 @@ func Runs(processOrNegativeGroup int) bool {
 	descriptions, _ := filepath.Glob("/proc/[0-9]*/stat")
 
 	return len(descriptions) == 0 || slices.ContainsFunc(descriptions, func(description string) bool {
-		process, group, ended := readProcess(description)
+		found := readProcess(description)
 
-		return !ended && (process == processOrNegativeGroup || group == -processOrNegativeGroup)
+		return !found.ended && (found.id == processOrNegativeGroup || found.group == -processOrNegativeGroup)
 	})
 }
 
-func readProcess(description string) (process, group int, ended bool) {
+type process struct {
+	id, parent, group int
+	ended             bool
+}
+
+func readProcess(description string) process {
 	text, err := os.ReadFile(description)
 	if err != nil {
-		return 0, 0, true
+		return process{ended: true}
 	}
 
-	var state string
+	var (
+		read  process
+		state string
+	)
 
-	_, _ = fmt.Sscan(string(text), &process)
-	_, _ = fmt.Sscan(string(text[bytes.LastIndexByte(text, ')')+1:]), &state, new(int), &group)
+	_, _ = fmt.Sscan(string(text), &read.id)
+	_, _ = fmt.Sscan(string(text[bytes.LastIndexByte(text, ')')+1:]), &state, &read.parent, &read.group)
+	read.ended = state == "Z" || state == "X"
 
-	return process, group, state == "Z" || state == "X"
+	return read
 }

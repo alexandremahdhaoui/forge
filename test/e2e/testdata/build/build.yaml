@@ -397,7 +397,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "the platform is declared on the build entry as platforms:"
+              - "the key platforms of the build entry names the platform"
 
   - name: "a program that does not compile fails the build"
     setup:

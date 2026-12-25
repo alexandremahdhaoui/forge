@@ -39,8 +39,22 @@ var (
 	mistakeOfTheFormat = regexp.MustCompile(`\((gci|gofmt|gofumpt|goimports|golines|swaggo)\)$`)
 )
 
-func lint() (mistakes []string, err error) {
-	cmd, err := golangcilint.Command("run", "--fix=false")
+func argumentsOfTheLinter(spec *Spec) []string {
+	arguments := []string{"run"}
+
+	if spec != nil {
+		if spec.Config != "" {
+			arguments = append(arguments, "--config="+spec.Config)
+		}
+
+		arguments = append(arguments, spec.Args...)
+	}
+
+	return append(arguments, "--fix=false")
+}
+
+func lint(spec *Spec) (mistakes []string, err error) {
+	cmd, err := golangcilint.Command(argumentsOfTheLinter(spec)...)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +86,7 @@ func Run(ctx context.Context, input mcptypes.RunInput, spec *Spec) (*forge.TestR
 	log.Printf("Running linter: stage=%s, name=%s", input.Stage, input.Name)
 
 	startTime := time.Now()
-	mistakes, err := lint()
+	mistakes, err := lint(spec)
 	duration := time.Since(startTime)
 
 	status := "passed"

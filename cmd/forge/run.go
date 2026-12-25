@@ -42,7 +42,7 @@ func runRun(args []string) error {
 
 	if forgepath.IsExternalModule(target) {
 		if err := allowlist.Address(target); err != nil {
-			return fmt.Errorf("forge does not run %s: %w", target, err)
+			return fmt.Errorf("forge does not run %s: %w", allowlist.WithoutLogin(target), err)
 		}
 	}
 
@@ -58,7 +58,7 @@ func runRun(args []string) error {
 func runClone(args []string) error {
 	if source, ok := cloneSource(args); ok {
 		if err := allowlist.Remote(source); err != nil {
-			return fmt.Errorf("forge does not clone %s: %w", source, err)
+			return fmt.Errorf("forge does not clone %s: %w", allowlist.WithoutLogin(source), err)
 		}
 	}
 

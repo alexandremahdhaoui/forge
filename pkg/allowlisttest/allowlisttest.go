@@ -58,7 +58,15 @@ func Allow(t *testing.T, entries ...string) string {
 }
 
 func RunWithAllowedFixtures(m *testing.M, addresses ...string) int {
-	configDir, err := os.MkdirTemp("", "forge-allow-list-")
+	program, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	directoryThatGoTestAlwaysDeletes := filepath.Dir(program)
+
+	configDir, err := os.MkdirTemp(directoryThatGoTestAlwaysDeletes, "forge-allow-list-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

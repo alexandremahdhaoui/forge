@@ -24,12 +24,11 @@ import (
 )
 
 func TestConfigValidate_ValidSpec(t *testing.T) {
-	// Valid spec with both args and env
 	spec := map[string]interface{}{
 		"args": []interface{}{"-tags=netgo", "-ldflags=-w -s"},
 		"env": map[string]interface{}{
-			"GOOS":   "linux",
-			"GOARCH": "amd64",
+			"CGO_ENABLED": "0",
+			"GOFLAGS":     "-mod=vendor",
 		},
 	}
 
@@ -108,11 +107,9 @@ func TestConfigValidate_InvalidArgsElement(t *testing.T) {
 }
 
 func TestConfigValidate_InvalidEnvValue(t *testing.T) {
-	// env map contains a non-string value
 	spec := map[string]interface{}{
 		"env": map[string]interface{}{
-			"GOOS":   "linux",
-			"GOARCH": 123, // invalid: number instead of string
+			"CGO_ENABLED": 0,
 		},
 	}
 
@@ -177,4 +174,17 @@ func TestToMap(t *testing.T) {
 
 	assert.Equal(t, []string{"-tags=netgo"}, m["args"])
 	assert.Equal(t, map[string]string{"GOOS": "linux"}, m["env"])
+}
+
+func TestThePlatformInTheEnvironmentIsRefusedBeforeTheBuild(t *testing.T) {
+	for _, key := range []string{"GOOS", "GOARCH"} {
+		for _, value := range []string{"linux", ""} {
+			output := ValidateMap(map[string]any{"env": map[string]any{key: value}})
+
+			assert.False(t, output.Valid)
+			require.Len(t, output.Errors, 1)
+			assert.Equal(t, "spec.env."+key, output.Errors[0].Field)
+			assert.Contains(t, output.Errors[0].Message, "the key platforms of the build entry names the platform")
+		}
+	}
 }

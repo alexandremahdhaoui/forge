@@ -45,7 +45,7 @@ func Address(address string) error {
 	bare = withLowerCaseHost(bare)
 
 	if !isAddress(bare) {
-		return fmt.Errorf("forge denies %q, because it is no complete address such as github.com/NAME/REPOSITORY", address)
+		return fmt.Errorf("forge denies %q, because it is no complete address such as github.com/NAME/REPOSITORY", WithoutLogin(address))
 	}
 
 	if allowed.carriesAddress(bare) {
@@ -64,7 +64,7 @@ func Remote(remote string) error {
 
 	address, ok := addressOfRemote(remote)
 	if !ok {
-		return fmt.Errorf("forge denies %q, because it is neither a complete address of https or ssh nor an absolute directory", remote)
+		return fmt.Errorf("forge denies %q, because it is neither a complete address of https or ssh nor an absolute directory", WithoutLogin(remote))
 	}
 
 	return Address(address)
@@ -211,7 +211,7 @@ func read() (list, error) {
 		case isAddress(address):
 			allowed.addresses = append(allowed.addresses, address)
 		default:
-			return list{}, fmt.Errorf("reading the allow list in %s: %q is neither an address such as github.com/NAME/REPOSITORY nor an absolute directory", location(), entry)
+			return list{}, fmt.Errorf("reading the allow list in %s: %q is neither an address such as github.com/NAME/REPOSITORY nor an absolute directory", location(), WithoutLogin(entry))
 		}
 	}
 

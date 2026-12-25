@@ -171,6 +171,20 @@ func TestAForeignTargetAndAForeignFactoryAreRefused(t *testing.T) {
 	}
 }
 
+func TestARefusedAddressNeverShowsItsPassword(t *testing.T) {
+	directory := plantedRepository{dir: t.TempDir(), configDir: t.TempDir()}
+
+	for _, args := range [][]string{
+		{"clone", "https://user:SECRET@evil.com/a/b.git", "here"},
+		{"run", "user.name:SECRET@evil.com/a/b"},
+	} {
+		output, err := directory.forge(t, "", args...)
+		assert.Error(t, err)
+		assert.Contains(t, output, "evil.com/a/b")
+		assert.NotContains(t, output, "SECRET")
+	}
+}
+
 func TestTheRootOfAWorkspaceStartsOnlyAProgramThatLiesInTheStore(t *testing.T) {
 	repository := plantForeignRepository(t)
 	require.NoError(t, os.RemoveAll(filepath.Join(repository.dir, ".git")))

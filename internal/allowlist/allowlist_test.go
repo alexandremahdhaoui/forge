@@ -414,3 +414,34 @@ func TestAMachineWithoutAHomeDirectoryKeepsTheDefault(t *testing.T) {
 	assert.NoError(t, Address("github.com/alexandremahdhaoui/forge"))
 	assert.ErrorContains(t, Address("evil.example/x"), "no home directory")
 }
+
+func TestARefusedAddressIsPrintedWithoutItsPassword(t *testing.T) {
+	allow(t)
+
+	for address, shown := range map[string]string{
+		"https://user:SECRET@evil.com/a/b.git":          "https://evil.com/a/b.git",
+		"https://SECRET@evil.com/a/b.git":               "https://evil.com/a/b.git",
+		"https://evil.com/a/b.git?token=SECRET":         "https://evil.com/a/b.git",
+		"https://user:SEC/SECRET@evil.com/a/b.git":      "https://evil.com/a/b.git",
+		"https://user:SEC/SECRET":                       "https://",
+		"https://evil.com/user:SECRET@evil.com/a/b.git": "https://evil.com/a/b.git",
+		"https:/user:SECRET@evil.com/a/b.git":           "evil.com/a/b.git",
+		"user:SECRET@evil.com:a/b.git":                  "evil.com:a/b.git",
+		"user:SECRET@evil.com/a/b":                      "evil.com/a/b",
+		"git@evil.com:a/b.git":                          "git@evil.com:a/b.git",
+		"evil.com/a/b/cmd/tool@v1.0.0":                  "evil.com/a/b/cmd/tool@v1.0.0",
+		"forge://evil.com/a/b/cmd/tool@v1.0.0":          "forge://evil.com/a/b/cmd/tool@v1.0.0",
+		"https://evil.com:8443/a/b.git":                 "https://evil.com:8443/a/b.git",
+		"/home/user/a@b":                                "/home/user/a@b",
+	} {
+		assert.Equal(t, shown, WithoutLogin(address), address)
+
+		for _, err := range []error{Address(address), Remote(address)} {
+			require.Error(t, err, address)
+			assert.NotContains(t, err.Error(), "SECRET", address)
+		}
+	}
+
+	allow(t, "https://user:SECRET@evil.com/a/b")
+	assert.NotContains(t, Address("evil.com/a/b").Error(), "SECRET")
+}

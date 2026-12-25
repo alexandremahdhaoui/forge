@@ -154,3 +154,38 @@ func TestAChangedLockfileChecksTheModuleCacheAgain(t *testing.T) {
 
 	require.Equal(t, 2, project.callsWithPrefix(t, "mod verify"))
 }
+
+func TestAFileThatChangesDuringTheBuildIsRecordedWithTheContentThatWasBuilt(t *testing.T) {
+	project := newRecordedProject(t)
+	source := filepath.Join(project.dir, "greet", "greet.go")
+
+	built, err := forge.DigestFile(source)
+	require.NoError(t, err)
+
+	recorder, err := exec.LookPath("go")
+	require.NoError(t, err)
+
+	bin := t.TempDir()
+	changesTheSource := "#!/bin/sh\n'" + recorder + "' \"$@\" || exit 1\n[ \"$1\" != build ] || echo '// later' >> '" + source + "'\n"
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "go"), []byte(changesTheSource), 0o700))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	for _, dependency := range project.build(t, "app")[0].Dependencies {
+		if filepath.Base(dependency.Path) == "greet.go" {
+			require.Equal(t, built, dependency.Digest)
+			return
+		}
+	}
+
+	t.Fatal("the build recorded no greet.go")
+}
+
+func TestAProgramThatDoesNotCompileFailsWithTheMessageOfTheCompiler(t *testing.T) {
+	project := newRecordedProject(t)
+	require.NoError(t, os.WriteFile(filepath.Join(project.dir, "cmd", "app", "main.go"), []byte("package main\n\nfunc main() {\n"), 0o600))
+
+	_, err := Build(context.Background(), mcptypes.BuildInput{
+		Name: "app", Src: "./cmd/app", Platforms: []string{engineframework.HostPlatform()},
+	}, &Spec{})
+	require.ErrorContains(t, err, "go build for ")
+}
