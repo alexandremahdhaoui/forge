@@ -33,7 +33,7 @@ type License struct {
 }
 
 func LicenseAbove(dir string) (License, error) {
-	root, err := repositoryAbove(dir)
+	root, err := RepositoryAbove(dir)
 	if err != nil || root == "" {
 		return License{}, err
 	}
@@ -56,7 +56,7 @@ func LicenseAbove(dir string) (License, error) {
 	}
 }
 
-func repositoryAbove(dir string) (string, error) {
+func RepositoryAbove(dir string) (string, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return "", fmt.Errorf("finding the repository of %s: %w", dir, err)

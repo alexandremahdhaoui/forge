@@ -29,12 +29,41 @@ import (
 func listYAMLFor(t *testing.T, engine string) []byte {
 	t.Helper()
 
-	out, err := GenerateListYAML(&Config{Name: engine}, "sha256:deadbeef")
+	out, err := GenerateListYAML(&Config{Name: engine}, "sha256:deadbeef", "cmd/"+engine+"/docs")
 	if err != nil {
 		t.Fatalf("GenerateListYAML: %v", err)
 	}
 
 	return out
+}
+
+func TestTheListOfDocumentsPointsToTheDirectoryOfTheCellInItsRepository(t *testing.T) {
+	repository := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repository, ".git"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	for cell, want := range map[string]string{
+		".":              "docs",
+		"src/driver/cli": "src/driver/cli/docs",
+		"cmd/go-build":   "cmd/go-build/docs",
+	} {
+		got, err := docsDirectoryInRepository(filepath.Join(repository, cell))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got != want {
+			t.Errorf("the cell %s has its documents in %q, want %q", cell, got, want)
+		}
+	}
+}
+
+func TestACellOutsideOfARepositoryPointsToItsOwnDocuments(t *testing.T) {
+	got, err := docsDirectoryInRepository(t.TempDir())
+	if err != nil || got != "docs" {
+		t.Fatalf("got %q %v, want docs", got, err)
+	}
 }
 
 func TestGenerateListYAMLEmitsAURLForEveryEntry(t *testing.T) {
@@ -134,7 +163,7 @@ func TestGenerateListYAMLUsesTheEngineNameInEveryPath(t *testing.T) {
 }
 
 func TestGenerateListYAMLCarriesTheChecksum(t *testing.T) {
-	out, err := GenerateListYAML(&Config{Name: "go-build"}, "sha256:abc123")
+	out, err := GenerateListYAML(&Config{Name: "go-build"}, "sha256:abc123", "cmd/go-build/docs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +191,7 @@ func TestDocsBaseURLIsOverridable(t *testing.T) {
 		t.Errorf("GetDocsBaseURL() = %q, want the sibling URL", got)
 	}
 
-	out, err := GenerateListYAML(c, "sha256:abc")
+	out, err := GenerateListYAML(c, "sha256:abc", "cmd/ci-state-git/docs")
 	if err != nil {
 		t.Fatal(err)
 	}

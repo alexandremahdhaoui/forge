@@ -16,37 +16,42 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
+	"path/filepath"
+
+	"github.com/alexandremahdhaoui/forge/internal/licenseheader"
 )
 
-// ListYAMLTemplateData contains the data passed to the list.yaml.tmpl template.
 type ListYAMLTemplateData struct {
-	// ChecksumHeader is the checksum header line (as YAML comment).
 	ChecksumHeader string
-	// EngineName is the name of the engine.
-	EngineName string
-	// BaseURL is the base URL for remote docs.
-	BaseURL string
-	// LocalDir is the docs directory relative to the repository root.
-	// Each entry's url is built from it, and enginedocs reads exactly that
-	// field to locate a document.
-	LocalDir string
+	EngineName     string
+	BaseURL        string
+	LocalDir       string
 }
 
-// GenerateListYAML generates the docs/list.yaml file content.
-// It uses the list.yaml.tmpl template to generate the docs registry YAML
-// that lists available documentation files (usage and schema).
-func GenerateListYAML(config *Config, checksum string) ([]byte, error) {
-	// Prepare template data
-	// ChecksumHeader for YAML uses # comment prefix instead of //
+func docsDirectoryInRepository(srcDir string) (string, error) {
+	root, err := licenseheader.RepositoryAbove(srcDir)
+	if err != nil {
+		return "", err
+	}
+
+	inRepository, err := filepath.Rel(cmp.Or(root, srcDir), filepath.Join(srcDir, "docs"))
+	if err != nil {
+		return "", fmt.Errorf("finding the documents of %s in its repository: %w", srcDir, err)
+	}
+
+	return filepath.ToSlash(inRepository), nil
+}
+
+func GenerateListYAML(config *Config, checksum, docsDirectory string) ([]byte, error) {
 	data := ListYAMLTemplateData{
 		ChecksumHeader: "# SourceChecksum: " + checksum,
 		EngineName:     config.Name,
 		BaseURL:        config.GetDocsBaseURL(),
-		LocalDir:       fmt.Sprintf("cmd/%s/docs", config.Name),
+		LocalDir:       docsDirectory,
 	}
 
-	// Parse and execute template
 	tmpl, err := parseTemplate("list.yaml.tmpl")
 	if err != nil {
 		return nil, err
@@ -57,6 +62,5 @@ func GenerateListYAML(config *Config, checksum string) ([]byte, error) {
 		return nil, err
 	}
 
-	// No gofmt needed - it's YAML
 	return buf.Bytes(), nil
 }

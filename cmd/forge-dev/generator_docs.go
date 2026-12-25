@@ -16,7 +16,6 @@ package main
 
 import (
 	"bytes"
-	"fmt"
 	"go/format"
 )
 
@@ -46,16 +45,12 @@ const DefaultDocsBaseURL = "https://raw.githubusercontent.com/alexandremahdhaoui
 // It uses the docs.go.tmpl template to generate Go code with:
 // - docsConfig variable for documentation configuration
 // - RegisterDocsMCPTools function to register docs-list and docs-get MCP tools
-func GenerateDocsFile(config *Config, checksum string) ([]byte, error) {
-	// LocalDir is computed as cmd/<engine-name>/docs
-	localDir := fmt.Sprintf("cmd/%s/docs", config.Name)
-
-	// Prepare template data
+func GenerateDocsFile(config *Config, checksum, docsDirectory string) ([]byte, error) {
 	data := DocsTemplateData{
 		PackageName:    config.Generate.PackageName,
 		ChecksumHeader: ChecksumHeader(checksum),
 		EngineName:     config.Name,
-		LocalDir:       localDir,
+		LocalDir:       docsDirectory,
 		BaseURL:        config.GetDocsBaseURL(),
 		RequiredDocs:   []string{"usage", "schema"},
 	}

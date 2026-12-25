@@ -310,6 +310,10 @@ func TestGenericEngineDocsUseTheConfiguredBaseURL(t *testing.T) {
 	root := t.TempDir()
 	createTestGoMod(t, root, "github.com/test/generic")
 
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
 	engine := writeGenericEngine(t, root)
 
 	if _, err := generate(context.Background(), mcptypes.BuildInput{

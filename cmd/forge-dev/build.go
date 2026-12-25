@@ -161,6 +161,11 @@ func generateCellInto(files *cellFiles, srcDir string) (*generatedCell, error) {
 		log.Printf("forge-dev: %s", license.Note)
 	}
 
+	docsDirectory, err := docsDirectoryInRepository(srcDir)
+	if err != nil {
+		return nil, err
+	}
+
 	configPath := filepath.Join(srcDir, ConfigFileName)
 
 	checksum, err := ComputeSourceChecksum(files, configPath, config.specPaths(srcDir)...)
@@ -243,7 +248,7 @@ func generateCellInto(files *cellFiles, srcDir string) (*generatedCell, error) {
 			return nil, err
 		}
 
-		if err := generateSharedDocs(config, types, checksum, write); err != nil {
+		if err := generateSharedDocs(config, types, checksum, docsDirectory, write); err != nil {
 			return nil, err
 		}
 
@@ -390,7 +395,7 @@ func generateCellInto(files *cellFiles, srcDir string) (*generatedCell, error) {
 
 	write(GeneratedMainFile, mainContent)
 
-	docsContent, err := GenerateDocsFile(config, checksum)
+	docsContent, err := GenerateDocsFile(config, checksum, docsDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("generating docs file: %w", err)
 	}
@@ -404,7 +409,7 @@ func generateCellInto(files *cellFiles, srcDir string) (*generatedCell, error) {
 	return finish()
 }
 
-func generateSharedDocs(config *Config, types []ForgeTypeDefinition, checksum string, write func(name string, content []byte)) error {
+func generateSharedDocs(config *Config, types []ForgeTypeDefinition, checksum, docsDirectory string, write func(name string, content []byte)) error {
 	schema, err := GenerateSchemaMD(ForgeTypesToSpecSchema(types), config)
 	if err != nil {
 		return fmt.Errorf("generating schema.md: %w", err)
@@ -412,7 +417,7 @@ func generateSharedDocs(config *Config, types []ForgeTypeDefinition, checksum st
 
 	write("docs/schema.md", schema)
 
-	list, err := GenerateListYAML(config, checksum)
+	list, err := GenerateListYAML(config, checksum, docsDirectory)
 	if err != nil {
 		return fmt.Errorf("generating list.yaml: %w", err)
 	}
