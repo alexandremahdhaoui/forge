@@ -53,6 +53,24 @@ func EnginesOfMembers(members []string, readFile func(name string) ([]byte, erro
 }
 
 func DeclaredEngines(readFile func(name string) ([]byte, error)) ([]registrytypes.Engine, error) {
+	engines, broken, err := ReadableEngines(readFile)
+	for _, declaration := range broken {
+		err = errors.Join(err, declaration.Err)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return engines, nil
+}
+
+type BrokenDeclaration struct {
+	Name string
+	Err  error
+}
+
+func ReadableEngines(readFile func(name string) ([]byte, error)) ([]registrytypes.Engine, []BrokenDeclaration, error) {
 	var repository struct {
 		Factory struct {
 			Module string `json:"module"`
@@ -63,11 +81,12 @@ func DeclaredEngines(readFile func(name string) ([]byte, error)) ([]registrytype
 	}
 
 	if err := readYAML(readFile, "forge.yaml", &repository); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	var (
 		engines []registrytypes.Engine
+		broken  []BrokenDeclaration
 		seen    = map[string]bool{".": true}
 	)
 
@@ -81,7 +100,7 @@ func DeclaredEngines(readFile func(name string) ([]byte, error)) ([]registrytype
 
 		kind, err := kindOfTheEngineIn(readFile, directory)
 		if err != nil {
-			return nil, err
+			broken = append(broken, BrokenDeclaration{Name: path.Base(directory), Err: err})
 		}
 
 		if kind != "" && repository.Factory.Module != "" {
@@ -98,7 +117,7 @@ func DeclaredEngines(readFile func(name string) ([]byte, error)) ([]registrytype
 		return cmp.Or(cmp.Compare(left.Name, right.Name), cmp.Compare(left.Directory, right.Directory))
 	})
 
-	return engines, nil
+	return engines, broken, nil
 }
 
 func kindOfTheEngineIn(readFile func(name string) ([]byte, error), directory string) (string, error) {

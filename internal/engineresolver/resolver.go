@@ -149,6 +149,10 @@ func locateShortName(engineURI, name, version, forgeVersion string, locateAddres
 		return locateRegistered(name, target, dir, version, locateAddress)
 	}
 
+	if broken := registry().broken[name]; broken != nil {
+		return Engine{}, fmt.Errorf("resolving %s: the declaration of this engine is broken: %w", engineURI, broken)
+	}
+
 	address, found, err := registry().member(name)
 	if err != nil {
 		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)

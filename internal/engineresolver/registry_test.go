@@ -147,3 +147,31 @@ func writeFile(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestABrokenDeclarationStopsOnlyItsOwnEngine(t *testing.T) {
+	repository := t.TempDir()
+	writeFile(t, filepath.Join(repository, "forge.yaml"), "factory:\n  module: example.com/tools\nbuild:\n  - src: ./cmd/probe\n  - src: ./cmd/go-test\n")
+	writeFile(t, filepath.Join(repository, "cmd", "probe", "forge-dev.yaml"), "kind: builder\n")
+	writeFile(t, filepath.Join(repository, "cmd", "go-test", "forge-dev.yaml"), "kind: [\n")
+
+	registry, err := Load(&forge.Spec{}, resolved(t, repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	Use(registry)
+	t.Cleanup(func() { Use(Registry{}) })
+
+	if _, _, ok := registry.Lookup("probe"); !ok {
+		t.Fatal("the engine with a correct declaration must stay")
+	}
+
+	if _, err := Locate("forge://go-build", "v0.59.0"); err != nil {
+		t.Fatalf("an engine of forge must stay: %v", err)
+	}
+
+	_, err = Locate("forge://go-test", "v0.59.0")
+	if err == nil || !strings.Contains(err.Error(), "parsing cmd/go-test/forge-dev.yaml") {
+		t.Fatalf("the broken file must stand in the message, and forge must not start its own go-test instead: %v", err)
+	}
+}

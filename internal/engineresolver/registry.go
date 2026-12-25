@@ -38,6 +38,7 @@ const FactoryEnginesPath = ".forge/engines.yaml"
 type Registry struct {
 	inner    map[string]string
 	innerDir string
+	broken   map[string]error
 	outer    map[string]string
 	outerDir string
 	members  []registrytypes.Engine
@@ -80,7 +81,7 @@ func (r Registry) directoryOf(address string) (string, bool) {
 }
 
 func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
-	r := Registry{innerDir: specDir.Path()}
+	r := Registry{innerDir: specDir.Path(), broken: map[string]error{}}
 
 	if spec != nil {
 		r.inner = spec.Registry()
@@ -112,7 +113,7 @@ func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
 }
 
 func (r Registry) addEnginesOfTheRepository() error {
-	engines, err := engineregistry.DeclaredEngines(func(name string) ([]byte, error) {
+	engines, broken, err := engineregistry.ReadableEngines(func(name string) ([]byte, error) {
 		return os.ReadFile(filepath.Join(r.innerDir, filepath.FromSlash(name)))
 	})
 	if err != nil {
@@ -123,6 +124,10 @@ func (r Registry) addEnginesOfTheRepository() error {
 		if _, replaced := r.inner[engine.Name]; !replaced {
 			r.inner[engine.Name] = "./" + engine.Directory
 		}
+	}
+
+	for _, declaration := range broken {
+		r.broken[declaration.Name] = declaration.Err
 	}
 
 	return nil
