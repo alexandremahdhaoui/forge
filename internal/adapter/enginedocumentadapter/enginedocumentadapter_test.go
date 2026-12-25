@@ -19,11 +19,14 @@ package enginedocumentadapter
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
@@ -49,13 +52,213 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func serve(tool string) {
+const (
+	neverStarts  = "never starts"
+	neverAnswers = "never answers"
+	tooLarge     = "too large"
+)
+
+func serve(behavior string) {
+	tool, answer := behavior, document
+
+	switch behavior {
+	case neverStarts:
+		time.Sleep(time.Hour)
+	case neverAnswers:
+		tool = mcptypes.OpenAPITool
+	case tooLarge:
+		tool, answer = mcptypes.OpenAPITool, document+"# "+strings.Repeat("x", 2<<20)
+	}
+
 	server := mcp.NewServer(&mcp.Implementation{Name: "engine", Version: "v1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: tool}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, mcptypes.OpenAPIOutput, error) {
-		return nil, mcptypes.OpenAPIOutput{Document: document}, nil
+		if behavior == neverAnswers {
+			time.Sleep(time.Hour)
+		}
+
+		return nil, mcptypes.OpenAPIOutput{Document: answer}, nil
 	})
 
 	_ = server.Run(context.Background(), &mcp.StdioTransport{})
+}
+
+func waitAtMost(t *testing.T, start, answer time.Duration) {
+	t.Helper()
+
+	startBefore, answerBefore := longestStart, longestAnswer
+	longestStart, longestAnswer = start, answer
+	t.Cleanup(func() { longestStart, longestAnswer = startBefore, answerBefore })
+}
+
+func startedByABuild(t *testing.T, args ...string) *mcp.ClientSession {
+	t.Helper()
+
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil).
+		Connect(t.Context(), &mcp.CommandTransport{Command: exec.Command("go", args...), TerminateDuration: time.Millisecond}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+
+	return session
+}
+
+func copyOfGoBuild(cache string) string {
+	return filepath.Join(cache, "forge", "documents", "github.com", "alexandremahdhaoui", "forge", "cmd", "go-build@v1.2.3.yaml")
+}
+
+func TestAnEngineThatHangsOrWritesTooMuchIsRefusedWithinTheLimitAndLeavesNoCopy(t *testing.T) {
+	for behavior, limit := range map[string]struct {
+		start, answer time.Duration
+		refusal       string
+	}{
+		neverStarts:  {time.Second, time.Minute, "starting the engine: no answer within 1s"},
+		neverAnswers: {time.Minute, time.Second, "calling the tool openapi: no answer within 1s"},
+		tooLarge:     {time.Minute, time.Minute, "the engine wrote more than 1048576 bytes"},
+	} {
+		t.Run(behavior, func(t *testing.T) {
+			_, cache := releasedEngineWithTool(t, behavior)
+			waitAtMost(t, limit.start, limit.answer)
+
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+
+			_, err := Read(ctx, "forge://go-build", "v1.2.3")
+			require.ErrorContains(t, err, limit.refusal)
+			require.NotErrorIs(t, err, ErrNoDocument)
+			require.NoFileExists(t, copyOfGoBuild(cache))
+		})
+	}
+}
+
+func TestABuildWaitsOnlyShortlyForADocumentAndKeepsNoLargeOne(t *testing.T) {
+	for _, behavior := range []string{neverAnswers, tooLarge} {
+		t.Run(behavior, func(t *testing.T) {
+			_, cache := releasedEngineWithTool(t, behavior)
+			waitAtMost(t, time.Minute, time.Second)
+
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+
+			args := []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"}
+			Keep(ctx, startedByABuild(t, args...), args)
+			require.NoError(t, ctx.Err())
+			require.NoFileExists(t, copyOfGoBuild(cache))
+		})
+	}
+}
+
+func TestADamagedCopyIsReplacedByTheDocumentOfTheEngine(t *testing.T) {
+	starts, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+	file := copyOfGoBuild(cache)
+
+	_, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+	require.NoError(t, err)
+
+	whole, err := os.ReadFile(file)
+	require.NoError(t, err)
+
+	for name, damage := range map[string]string{
+		"empty": "", "a space": " ", "a new line": "\n", "one half": string(whole[:len(whole)/2]), "a cut end": string(whole[:len(whole)-3]),
+		"another document": strings.Replace(string(whole), "object", "string", 1), "the copy of an older forge": document,
+	} {
+		for way, repair := range map[string]func(){
+			"a check": func() { _, _ = Read(t.Context(), "forge://go-build", "v1.2.3") },
+			"a build": func() {
+				args := []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"}
+				Keep(t.Context(), startedByABuild(t, args...), args)
+			},
+		} {
+			t.Run(name+" is repaired by "+way, func(t *testing.T) {
+				require.NoError(t, os.WriteFile(file, []byte(damage), 0o600))
+				repair()
+
+				before := starts()
+				got, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+				require.NoError(t, err)
+				require.Equal(t, document, got)
+				require.Equal(t, before, starts())
+			})
+		}
+	}
+}
+
+func TestACopyThatIsNoFileNeverBlocksAnEditor(t *testing.T) {
+	_, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+	file := copyOfGoBuild(cache)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+	require.NoError(t, syscall.Mkfifo(file, 0o600))
+
+	answered := make(chan string, 1)
+	go func() {
+		got, _ := Read(t.Context(), "forge://go-build", "v1.2.3")
+		answered <- got
+	}()
+
+	select {
+	case got := <-answered:
+		require.Equal(t, document, got)
+	case <-time.After(20 * time.Second):
+		t.Fatal("the named pipe blocks the read")
+	}
+}
+
+func TestAReaderOfAnOldCopyNeverSeesHalfOfTheNewOne(t *testing.T) {
+	_, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+	file := copyOfGoBuild(cache)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+	require.NoError(t, os.WriteFile(file, []byte("old"), 0o600))
+
+	reader, err := os.Open(file)
+	require.NoError(t, err)
+	defer func() { _ = reader.Close() }()
+
+	_, err = Read(t.Context(), "forge://go-build", "v1.2.3")
+	require.NoError(t, err)
+
+	seen, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	require.Equal(t, "old", string(seen))
+
+	entries, err := os.ReadDir(filepath.Dir(file))
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+}
+
+func TestAFailedStartIsNeverRememberedAsAnEngineWithoutTheTool(t *testing.T) {
+	_, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+	program, err := exec.LookPath("go")
+	require.NoError(t, err)
+	working, err := os.ReadFile(program)
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nexit 1\n"), 0o755))
+
+	_, err = Read(t.Context(), "forge://go-build", "v1.2.3")
+	require.Error(t, err)
+	require.NoFileExists(t, copyOfGoBuild(cache))
+
+	require.NoError(t, os.WriteFile(program, working, 0o755))
+
+	got, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+	require.NoError(t, err)
+	require.Equal(t, document, got)
+}
+
+func TestABuildThroughAReleasedForgeFactoryKeepsTheDocumentUnderTheAddressOfTheEngine(t *testing.T) {
+	const factory = "example.com/x/cmd/forge-factory@v0.9.0"
+
+	for engine, kept := range map[string]bool{"example.com/a/cmd/engine@v1.0.0": true, "example.com/a/cmd/engine": false} {
+		t.Run(engine, func(t *testing.T) {
+			_, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
+			args := []string{"run", factory, "run", "--quiet", engine, "--", "--mcp"}
+			Keep(t.Context(), startedByABuild(t, args...), args)
+
+			documents := filepath.Join(cache, "forge", "documents")
+			require.NoFileExists(t, filepath.Join(documents, factory+".yaml"))
+
+			_, err := os.Stat(filepath.Join(documents, engine+".yaml"))
+			require.Equal(t, kept, err == nil)
+		})
+	}
 }
 
 func releasedEngineWithTool(t *testing.T, tool string) (starts func() int, cache string) {
@@ -121,13 +324,17 @@ func TestABuildKeepsTheDocumentOfAReleasedEngineThatItStartedAnyway(t *testing.T
 }
 
 func TestAReleasedEngineWithoutTheToolIsAskedOnlyOnce(t *testing.T) {
-	starts, _ := releasedEngineWithTool(t, "build")
+	starts, cache := releasedEngineWithTool(t, "build")
 
 	for range 2 {
 		_, err := Read(t.Context(), "forge://go-build", "v1.2.3")
 		require.ErrorIs(t, err, ErrNoDocument)
 		require.ErrorContains(t, err, "forge://go-build")
 	}
+
+	kept, err := os.ReadFile(copyOfGoBuild(cache))
+	require.NoError(t, err)
+	require.Contains(t, string(kept), "this version of the engine has no tool openapi")
 
 	require.Equal(t, 1, starts())
 }

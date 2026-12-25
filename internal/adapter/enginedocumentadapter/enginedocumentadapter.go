@@ -15,16 +15,19 @@
 package enginedocumentadapter
 
 import (
-	"bytes"
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"sigs.k8s.io/yaml"
@@ -39,6 +42,16 @@ import (
 var (
 	ErrNoDocument = errors.New("the engine has no OpenAPI document")
 	errNoTool     = fmt.Errorf("%w, because this version has no tool %s", ErrNoDocument, mcptypes.OpenAPITool)
+	errTooLarge   = fmt.Errorf("the engine wrote more than %d bytes", largestOutput)
+
+	longestStart  = 5 * time.Minute
+	longestAnswer = 10 * time.Second
+)
+
+const (
+	largestOutput    = 1 << 20
+	longestLastWords = 4 << 10
+	copyOfNoTool     = "# this version of the engine has no tool " + mcptypes.OpenAPITool + "\n"
 )
 
 func Read(ctx context.Context, address, forgeVersion string) (string, error) {
@@ -62,11 +75,11 @@ func documentOf(ctx context.Context, engine engineresolver.Engine) (string, erro
 
 	file, cached := cacheFileOf(engine.Release)
 	if cached {
-		switch document, err := os.ReadFile(file); {
-		case err == nil && len(document) == 0:
+		switch document, undamaged := readCopy(file); {
+		case undamaged && document == copyOfNoTool:
 			return "", errNoTool
-		case err == nil:
-			return string(document), nil
+		case undamaged:
+			return document, nil
 		}
 	}
 
@@ -79,13 +92,31 @@ func documentOf(ctx context.Context, engine engineresolver.Engine) (string, erro
 }
 
 func keep(release, file, document string, err error) {
-	if err != nil && !errors.Is(err, errNoTool) {
+	switch {
+	case errors.Is(err, errNoTool):
+		document = copyOfNoTool
+	case err != nil:
 		return
 	}
 
-	if err := writeWhole(file, document); err != nil {
+	if err := writeWhole(file, checksumOf(document)+"\n"+document); err != nil {
 		log.Printf("forge keeps no copy of the document of %s: %v", release, err)
 	}
+}
+
+func readCopy(file string) (document string, undamaged bool) {
+	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
+		return "", false
+	}
+
+	content, err := os.ReadFile(file)
+	checksum, document, _ := strings.Cut(string(content), "\n")
+
+	return document, err == nil && checksum == checksumOf(document)
+}
+
+func checksumOf(document string) string {
+	return fmt.Sprintf("# sha256 %x", sha256.Sum256([]byte(document)))
 }
 
 func documentInDirectory(dir string) (string, error) {
@@ -134,43 +165,108 @@ func askEngine(ctx context.Context, engine engineresolver.Engine) (string, error
 		return "", err
 	}
 
+	ctx, end := context.WithCancelCause(ctx)
+
 	cmd := cmdutil.CommandThatEndsWith(ctx, command, append(slices.Clone(args), "--mcp")...)
 	cmd.Dir = dir
 
-	var said bytes.Buffer
+	var said lastWords
 	cmd.Stderr = &said
+
+	stop := func(reason error) {
+		end(reason)
+		_ = cmd.Wait()
+	}
+
+	answers, errOfAnswers := cmd.StdoutPipe()
+	questions, errOfQuestions := cmd.StdinPipe()
+
+	if err := cmp.Or(errOfAnswers, errOfQuestions, cmd.Start()); err != nil {
+		stop(err)
+		return "", fmt.Errorf("starting the engine: %w", err)
+	}
+
+	tooSlow := time.AfterFunc(longestStart, func() { end(noAnswerWithin(longestStart)) })
+	defer tooSlow.Stop()
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "forge", Version: "v1"}, nil)
 
-	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
+	session, err := client.Connect(ctx, &mcp.IOTransport{Reader: &limitedOutput{answers, largestOutput, end}, Writer: questions}, nil)
 	if err != nil {
-		return "", fmt.Errorf("starting the engine: %w: %s", err, strings.TrimSpace(said.String()))
+		stop(err)
+		return "", fmt.Errorf("starting the engine: %w: %s", context.Cause(ctx), strings.TrimSpace(string(said)))
 	}
-	defer func() { _ = session.Close() }()
 
-	return documentFrom(ctx, session)
+	tooSlow.Stop()
+
+	document, err := documentFrom(ctx, session)
+	stop(err)
+
+	return document, err
+}
+
+func noAnswerWithin(limit time.Duration) error {
+	return fmt.Errorf("no answer within %s", limit)
+}
+
+type limitedOutput struct {
+	io.ReadCloser
+	left int
+	end  context.CancelCauseFunc
+}
+
+func (o *limitedOutput) Read(part []byte) (int, error) {
+	n, err := o.ReadCloser.Read(part)
+	if o.left -= n; o.left < 0 {
+		err = errTooLarge
+		o.end(err)
+	}
+
+	return n, err
+}
+
+type lastWords []byte
+
+func (w *lastWords) Write(part []byte) (int, error) {
+	*w = append(*w, part...)
+	*w = (*w)[max(0, len(*w)-longestLastWords):]
+
+	return len(part), nil
 }
 
 func Keep(ctx context.Context, session *mcp.ClientSession, startedWith []string) {
-	for _, argument := range startedWith {
-		file, cached := cacheFileOf(forgepath.EngineStartedBy(argument, "").Release)
-		if !cached {
-			continue
-		}
+	if end := slices.Index(startedWith, "--"); end >= 0 {
+		startedWith = startedWith[:end]
+	}
 
-		if _, err := os.Stat(file); err != nil {
-			document, err := documentFrom(ctx, session)
-			keep(argument, file, document, err)
-		}
-
+	if len(startedWith) == 0 {
 		return
+	}
+
+	release := forgepath.EngineStartedBy(startedWith[len(startedWith)-1], "").Release
+
+	file, cached := cacheFileOf(release)
+	if !cached {
+		return
+	}
+
+	if _, undamaged := readCopy(file); !undamaged {
+		document, err := documentFrom(ctx, session)
+		if err != nil && !errors.Is(err, errNoTool) {
+			log.Printf("forge reads no document of %s: %v", release, err)
+		}
+
+		keep(release, file, document, err)
 	}
 }
 
-func documentFrom(ctx context.Context, session *mcp.ClientSession) (string, error) {
+func documentFrom(ctx context.Context, session *mcp.ClientSession) (document string, err error) {
+	ctx, cancel := context.WithTimeoutCause(ctx, longestAnswer, noAnswerWithin(longestAnswer))
+	defer cancel()
+
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil {
-		return "", fmt.Errorf("asking for the tools: %w", err)
+		return "", fmt.Errorf("asking for the tools: %w", cmp.Or(context.Cause(ctx), err))
 	}
 
 	if !slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return tool.Name == mcptypes.OpenAPITool }) {
@@ -179,7 +275,7 @@ func documentFrom(ctx context.Context, session *mcp.ClientSession) (string, erro
 
 	answer, err := session.CallTool(ctx, &mcp.CallToolParams{Name: mcptypes.OpenAPITool, Arguments: map[string]any{}})
 	if err != nil {
-		return "", fmt.Errorf("calling the tool %s: %w", mcptypes.OpenAPITool, err)
+		return "", fmt.Errorf("calling the tool %s: %w", mcptypes.OpenAPITool, cmp.Or(context.Cause(ctx), err))
 	}
 
 	return documentIn(answer)
@@ -213,6 +309,10 @@ func documentIn(answer *mcp.CallToolResult) (string, error) {
 
 	if answer.IsError || output.Document == "" {
 		return "", fmt.Errorf("the tool %s returned no document", mcptypes.OpenAPITool)
+	}
+
+	if len(output.Document) > largestOutput {
+		return "", errTooLarge
 	}
 
 	return output.Document, nil
