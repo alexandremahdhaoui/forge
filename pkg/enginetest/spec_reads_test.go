@@ -46,4 +46,7 @@ func TestARawReadOfASpecIsFoundAndATypedOneIsNot(t *testing.T) {
 	} {
 		assert.Len(t, rawSpecReads(t, "build.go", "package main\n\n"+function), 1, function)
 	}
+
+	const unused = "package main\n\nfunc Provides(_ mcptypes.ConfigValidateInput, spec *Spec) { for _, service := range spec.Services { read(service) } }\n"
+	assert.Empty(t, rawSpecReads(t, "provides.go", unused), "a parameter with the name _ cannot be read")
 }

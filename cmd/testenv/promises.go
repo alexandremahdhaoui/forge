@@ -74,16 +74,21 @@ func (c *testenvCommands) promisesOf(ctx context.Context, config forge.Spec, sta
 	return promises, errors.Join(refusals...)
 }
 
-func checkOfAnEngine(config *forge.Spec, stage, rootDir string) mcptypes.ConfigValidateInput {
-	return mcptypes.ConfigValidateInput{
-		ForgeSpec:       config,
-		SpecType:        "testenv-subengine",
-		SpecName:        stage,
-		DirectoryParams: &mcptypes.DirectoryParams{RootDir: rootDir},
+type checkOfASpec func(spec map[string]any) mcptypes.ConfigValidateInput
+
+func checkOfAnEngine(config *forge.Spec, stage, rootDir string) checkOfASpec {
+	return func(spec map[string]any) mcptypes.ConfigValidateInput {
+		return mcptypes.ConfigValidateInput{
+			Spec:            specOfTheEngine(spec),
+			ForgeSpec:       config,
+			SpecType:        "testenv-subengine",
+			SpecName:        stage,
+			DirectoryParams: &mcptypes.DirectoryParams{RootDir: rootDir},
+		}
 	}
 }
 
-func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.TestenvEngineSpec, names *promisedNames, input mcptypes.ConfigValidateInput) (promise, error) {
+func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.TestenvEngineSpec, names *promisedNames, check checkOfASpec) (promise, error) {
 	one := promise{engine: subengine.Engine}
 
 	propagation, err := propagationOf(subengine)
@@ -96,9 +101,7 @@ func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.Testenv
 		return one, fmt.Errorf("the spec of %s is wrong, so nothing was created: %w", subengine.Engine, err)
 	}
 
-	input.Spec = specOfTheEngine(spec)
-
-	output, err := c.askForTheCheck(ctx, subengine.Engine, input)
+	output, err := c.askForTheCheck(ctx, subengine.Engine, check(spec))
 	if output == nil || err != nil {
 		names.complete = false
 
@@ -124,7 +127,7 @@ func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.Testenv
 	}
 
 	if isTemplate && !subengine.DeferTemplates {
-		followsAValue, err := c.namesFollowAValue(ctx, subengine, names, input, output.Provides)
+		followsAValue, err := c.namesFollowAValue(ctx, subengine, names, check, output.Provides)
 		if err != nil {
 			return one, err
 		}
@@ -143,7 +146,7 @@ func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.Testenv
 	return one, names.add(one, propagation)
 }
 
-func (c *testenvCommands) namesFollowAValue(ctx context.Context, subengine forge.TestenvEngineSpec, names *promisedNames, input mcptypes.ConfigValidateInput, first []forge.ProvidedName) (bool, error) {
+func (c *testenvCommands) namesFollowAValue(ctx context.Context, subengine forge.TestenvEngineSpec, names *promisedNames, check checkOfASpec, first []forge.ProvidedName) (bool, error) {
 	if !names.complete {
 		return true, nil
 	}
@@ -153,14 +156,12 @@ func (c *testenvCommands) namesFollowAValue(ctx context.Context, subengine forge
 		return false, fmt.Errorf("the spec of %s is wrong, so nothing was created: %w", subengine.Engine, err)
 	}
 
-	input.Spec = specOfTheEngine(spec)
-
-	output, err := c.askForTheCheck(ctx, subengine.Engine, input)
+	output, err := c.askForTheCheck(ctx, subengine.Engine, check(spec))
 
 	return output == nil || !slices.Equal(first, output.Provides), err
 }
 
-func (c *testenvCommands) promiseBeforeTheStart(ctx context.Context, subengine forge.TestenvEngineSpec, spec map[string]any, promises []promise, index int, input mcptypes.ConfigValidateInput) (promise, error) {
+func (c *testenvCommands) promiseBeforeTheStart(ctx context.Context, subengine forge.TestenvEngineSpec, spec map[string]any, promises []promise, index int, check checkOfASpec) (promise, error) {
 	if index >= len(promises) {
 		return promise{engine: subengine.Engine}, nil
 	}
@@ -170,9 +171,7 @@ func (c *testenvCommands) promiseBeforeTheStart(ctx context.Context, subengine f
 		return promises[index], err
 	}
 
-	input.Spec = specOfTheEngine(spec)
-
-	output, err := c.askForTheCheck(ctx, subengine.Engine, input)
+	output, err := c.askForTheCheck(ctx, subengine.Engine, check(spec))
 	if output == nil || err != nil {
 		return promise{engine: subengine.Engine}, err
 	}

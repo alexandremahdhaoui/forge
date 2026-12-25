@@ -69,7 +69,7 @@ func rawSpecReads(t *testing.T, path, text string) []token.Position {
 					for _, name := range parameter.Names {
 						harmless[name] = true
 
-						if isInputOfAnEngine(parameter.Type) {
+						if name.Name != "_" && isInputOfAnEngine(parameter.Type) {
 							inputs = append(inputs, name.Name)
 						}
 					}
