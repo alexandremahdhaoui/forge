@@ -197,7 +197,7 @@ func lintCells(path string, unsaved *string) (LintOutput, error) {
 		}
 
 		for _, finding := range findings {
-			if finding.Path == cell.Path {
+			if resolvedPath(finding.Path) == resolvedPath(path) {
 				finding.Path = path
 			}
 

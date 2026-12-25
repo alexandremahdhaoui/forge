@@ -17,9 +17,12 @@ package mcputil
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+const HeadlineOfBatchErrors = "Batch build completed with errors:"
 
 // HandleBatchBuild is a generic handler for batch build operations.
 // It takes a slice of build specs and a handler function for single builds.
@@ -104,7 +107,7 @@ func FormatBatchResult(operationType string, artifacts []any, errorMsgs []string
 	}
 
 	if len(errorMsgs) > 0 {
-		batchResult.Summary = fmt.Sprintf("Batch build completed with errors: %v", errorMsgs)
+		batchResult.Summary = HeadlineOfBatchErrors + "\n" + strings.Join(errorMsgs, "\n")
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
 				&mcp.TextContent{Text: batchResult.Summary},

@@ -312,6 +312,8 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 	// If there were build errors, return them as an error
 	if len(result.BuildErrors) > 0 {
+		result.BuildErrors = withoutRepeatedMistakes(result.BuildErrors)
+
 		return result, fmt.Errorf("build completed with errors: %v", result.BuildErrors)
 	}
 

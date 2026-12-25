@@ -18,15 +18,47 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 )
 
 const refusalOfASpec = "validation failed: "
+
+var mistakeInAFile = regexp.MustCompile(`(?:^|: )(/.*?:\d+:\d+: .*)$`)
+
+func withoutRepeatedMistakes(failures []string) []string {
+	var kept []string
+
+	shown := map[string]bool{}
+
+	for _, failure := range failures {
+		lines := strings.Split(failure, "\n")
+		newLines := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
+			mistake := mistakeInAFile.FindStringSubmatch(line)
+			if mistake == nil {
+				return false
+			}
+
+			isRepeated := shown[mistake[1]]
+			shown[mistake[1]] = true
+
+			return isRepeated
+		})
+
+		saysMore := func(line string) bool { return !strings.HasSuffix(line, mcputil.HeadlineOfBatchErrors) }
+		if len(newLines) == len(lines) || slices.ContainsFunc(newLines, saysMore) {
+			kept = append(kept, strings.Join(newLines, "\n"))
+		}
+	}
+
+	return kept
+}
 
 func withLineAndColumnOfTheBuild(err error, group engineGroup, config *forge.Spec) error {
 	var fields []string
