@@ -107,7 +107,7 @@ const (
 	validated   = "Spec.Validate refused every address of forge.yaml with a login"
 	located     = "Locate refused the address with a login"
 	refused     = "the caller refused the target with a login"
-	noAddress   = "the value is a directory, a name of an engine or an image of the own registry"
+	noAddress   = "the value is a directory, a name of an engine, an image of the own registry or a port of this machine"
 	ofTheEditor = "the tools documents and check of the editor belong to another change"
 )
 
@@ -139,6 +139,7 @@ var placesBehindACheck = map[string]string{
 	"internal/engineresolver/resolver.go locateThroughForgeFactory":        located,
 	"internal/forgepath/forgepath.go forgeCheckoutNamedBy":                 noAddress,
 	"internal/orchestrate/builder.go Orchestrate":                          validated,
+	"internal/testenvstack/ready.go awaitTCP":                              noAddress,
 	"pkg/enginedocs/validate.go Validate":                                  noAddress,
 	"pkg/engineframework/detector.go ResolveDetector":                      located,
 	"pkg/mcptypes/config_validate.go Location":                             validated,
