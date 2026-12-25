@@ -87,6 +87,13 @@ func TestForgesOwnEngineRunsFromTheForgeModuleDirectory(t *testing.T) {
 	require.NoError(t, err)
 
 	chdirIntoWorkspaceMember(t, "example.com/member")
+	require.NoError(t, os.WriteFile("go.mod", []byte(`module example.com/member
+
+go 1.26
+
+require github.com/alexandremahdhaoui/forge v0.0.0
+
+replace github.com/alexandremahdhaoui/forge => `+forgeRepo+"\n"), 0o600))
 	pinTestenvVersion(t, "v0.58.1")
 
 	engine, err := resolveEngineURI("forge://testenv-stub")
