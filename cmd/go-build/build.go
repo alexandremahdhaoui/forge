@@ -94,6 +94,8 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		}
 	}
 
+	filesBeforeTheBuild, errOfFiles := filesOfTheProgram(input.Src)
+
 	host := engineframework.HostPlatform()
 	artifacts := make([]forge.Artifact, 0, len(input.Platforms))
 
@@ -167,9 +169,14 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 
 		artifact.Digest = digest
 
-		// Detect dependencies if this is a main package
-		if err := detectDependenciesForArtifact(input.Src, artifact); err != nil {
-			return nil, fmt.Errorf("failed to detect dependencies: %w", err)
+		if errOfFiles != nil {
+			return nil, fmt.Errorf("failed to detect dependencies: %w", errOfFiles)
+		}
+
+		if filesBeforeTheBuild != nil {
+			artifact.Dependencies = filesBeforeTheBuild
+			artifact.DependencyDetectorEngine = "forge://go-dependency-detector"
+			artifact.DependencyDetectorSpec = make(map[string]interface{})
 		}
 
 		fmt.Fprintf(os.Stderr, "Built binary: %s for %s (version: %s)\n", input.Name, platform, artifact.Version)
@@ -258,42 +265,29 @@ func distList() (map[string]bool, error) {
 	return distKnown, distErr
 }
 
-// ----------------------------------------------------- DEPENDENCY DETECTION ---------------------------------------- //
-
-func detectDependenciesForArtifact(src string, artifact *forge.Artifact) error {
-	log.Printf("[DEBUG] detectDependenciesForArtifact called for: %s (artifact: %s)", src, artifact.Name)
-
+func filesOfTheProgram(src string) ([]forge.ArtifactDependency, error) {
 	isMain, mainFile, err := findMainPackageFile(src)
 	if err != nil {
-		log.Printf("[DEBUG] findMainPackageFile returned error: %v", err)
-		return fmt.Errorf("failed to detect main package: %w", err)
+		return nil, fmt.Errorf("failed to detect main package: %w", err)
 	}
-
-	log.Printf("[DEBUG] findMainPackageFile result: isMain=%v, mainFile=%s", isMain, mainFile)
 
 	if !isMain {
-		log.Printf("[DEBUG] Not a main package, skipping dependency detection for %s", artifact.Name)
-		return nil
+		return nil, nil
 	}
-
-	log.Printf("Detected main package in %s, attempting dependency detection", mainFile)
 
 	output, err := godeps.DetectDependencies(mcptypes.DetectDependenciesInput{FilePath: mainFile, FuncName: "main"})
 	if err != nil {
-		return fmt.Errorf("listing the files of %s: %w", mainFile, err)
+		return nil, fmt.Errorf("listing the files of %s: %w", mainFile, err)
 	}
 
-	artifact.Dependencies = make([]forge.ArtifactDependency, 0, len(output.Dependencies))
+	files := make([]forge.ArtifactDependency, 0, len(output.Dependencies))
 	for _, file := range output.Dependencies {
-		artifact.Dependencies = append(artifact.Dependencies, forge.ArtifactDependency(file))
+		files = append(files, forge.ArtifactDependency(file))
 	}
 
-	artifact.DependencyDetectorEngine = "forge://go-dependency-detector"
-	artifact.DependencyDetectorSpec = make(map[string]interface{})
+	log.Printf("Detected %d dependencies in %s", len(files), mainFile)
 
-	log.Printf("Detected %d dependencies for %s", len(artifact.Dependencies), artifact.Name)
-
-	return nil
+	return files, nil
 }
 
 // findMainPackageFile checks if src contains a main package with main() function.
