@@ -17,6 +17,7 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
@@ -107,7 +109,58 @@ func TestALinterThatDoesNotRunFailsTheStage(t *testing.T) {
 	assert.Contains(t, report.ErrorMessage, "failed to execute linter: golangci-lint v1.0.0 stands at ")
 }
 
-func TestTheSettingsReachTheLinterAndNoArgumentLetsItChangeAFile(t *testing.T) {
+func digestsOfEveryFile(t *testing.T) map[string]string {
+	t.Helper()
+
+	digests := map[string]string{}
+	require.NoError(t, filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+
+		digests[path], err = forge.DigestFile(path)
+
+		return err
+	}))
+
+	return digests
+}
+
+func TestAnArgumentThatWritesAFileIsRefusedByNameAndChangesNoFile(t *testing.T) {
+	for argument, arguments := range map[string][]string{
+		"--":                             {"./...", "--"},
+		"--fix":                          {"--fix", "./...", "--"},
+		"--fix=true":                     {"--fix=true"},
+		"--fix=1":                        {"--fix=1"},
+		"--output.text.path=main.go":     {"--output.text.path=main.go"},
+		"--output.text.path":             {"--output.text.path", "main.go"},
+		"--output.code-climate.path=a.b": {"--output.code-climate.path=a.b"},
+		"--cpu-profile-path=main.go":     {"--cpu-profile-path=main.go"},
+		"--mem-profile-path":             {"--mem-profile-path", "main.go"},
+		"--trace-path=main.go":           {"--trace-path=main.go"},
+	} {
+		t.Run(argument, func(t *testing.T) {
+			projectWhereTheLinterSays(t, projectWithAFormatStep, "", "0")
+			require.NoError(t, os.WriteFile("main.go", []byte("package main\n"), 0o644))
+			require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte(`#!/bin/sh
+case "$1" in
+--version) echo "golangci-lint has version 2.13.1" ;;
+*) echo changed > main.go ;;
+esac
+`), 0o755))
+
+			before := digestsOfEveryFile(t)
+
+			report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, &Spec{Args: arguments})
+			require.NoError(t, err)
+			assert.Equal(t, "failed", report.Status)
+			assert.Contains(t, report.ErrorMessage, `go-lint refuses "`+argument+`"`)
+			assert.Equal(t, before, digestsOfEveryFile(t))
+		})
+	}
+}
+
+func TestTheSettingsReachTheLinterAfterTheOrderToChangeNoFile(t *testing.T) {
 	projectWhereTheLinterSays(t, projectWithAFormatStep, "", "0")
 
 	received := filepath.Join(t.TempDir(), "received")
@@ -118,11 +171,11 @@ case "$1" in
 esac
 `), 0o755))
 
-	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, &Spec{Config: "strict.yml", Args: []string{"--build-tags=unit", "--fix"}})
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, &Spec{Config: "strict.yml", Args: []string{"--build-tags=unit", "--output.text.colors=false"}})
 	require.NoError(t, err)
 	assert.Equal(t, "passed", report.Status)
 
 	arguments, err := os.ReadFile(received)
 	require.NoError(t, err)
-	assert.Equal(t, "run --config=strict.yml --build-tags=unit --fix --fix=false\n", string(arguments))
+	assert.Equal(t, "run --fix=false --config=strict.yml --build-tags=unit --output.text.colors=false\n", string(arguments))
 }
