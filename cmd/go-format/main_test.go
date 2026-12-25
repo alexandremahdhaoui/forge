@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/internal/golangcilint"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
@@ -34,7 +35,7 @@ func programsThatWriteTheirCalls(t *testing.T) (calls func() string) {
 	written := filepath.Join(programs, "calls")
 
 	for _, name := range []string{"go", "golangci-lint"} {
-		script := "#!/bin/sh\n[ \"$1\" = --version ] && echo 'has version 2.13.1' && exit\necho \"" + name + " $*\" >> " + written + "\n"
+		script := "#!/bin/sh\n[ \"$1\" = --version ] && echo 'has version " + golangcilint.Version + "' && exit\necho \"" + name + " $*\" >> " + written + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(programs, name), []byte(script), 0o755))
 	}
 

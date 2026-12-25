@@ -45,7 +45,7 @@ testCases:
             contains:
               - "2 address(es)"
 
-  - name: "the server checks a text that nobody saved"
+  - name: "the server lints a text that nobody saved"
     setup:
       - command: write-forge-yaml
         input:
@@ -53,13 +53,13 @@ testCases:
           artifactStorePath: .forge/artifact-store.yaml
     steps:
       - mode: mcp
-        tool: check
+        tool: lint
         expected:
           text:
             contains:
               - "Found 0 mistake(s) in forge.yaml"
       - mode: mcp
-        tool: check
+        tool: lint
         input:
           text: "name: small\nartifactStorePath: x\nplanted: 1\n"
         expected:

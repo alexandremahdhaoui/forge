@@ -58,7 +58,7 @@ var askForgeDev = func(cell cellOfFile) (any, error) {
 		return nil, err
 	}
 
-	return callMCPEngine(command, args, "check", cell)
+	return callMCPEngine(command, args, "lint", cell)
 }
 
 func cellsThatRead(path string) ([]cellOfFile, []string) {
@@ -106,10 +106,10 @@ func cellsThatRead(path string) ([]cellOfFile, []string) {
 
 	if beside, err := readCell(dir); err == nil && beside != nil {
 		return []cellOfFile{{Src: dir, generator: beside.Generator}}, append(warnings, fmt.Sprintf(
-			"forge-dev hands no text of %s to the generator, so the check uses the saved file, and a mistake in it stands at the start of another file of the cell", path))
+			"forge-dev hands no text of %s to the generator, so the tool lint uses the saved file, and a mistake in it stands at the start of another file of the cell", path))
 	}
 
-	return nil, append(warnings, fmt.Sprintf("no build entry has a cell that reads %s, so forge checks nothing", path))
+	return nil, append(warnings, fmt.Sprintf("no build entry has a cell that reads %s, so forge lints nothing", path))
 }
 
 func readCell(src string) (*cellDeclaration, error) {
@@ -165,8 +165,8 @@ func resolvedPath(path string) string {
 	return absolute
 }
 
-func checkCells(path string, unsaved *string) (CheckOutput, error) {
-	output := CheckOutput{Findings: []documenttypes.Finding{}}
+func lintCells(path string, unsaved *string) (LintOutput, error) {
+	output := LintOutput{Findings: []documenttypes.Finding{}}
 
 	cells, warnings := cellsThatRead(path)
 	output.Warnings = warnings
@@ -176,7 +176,7 @@ func checkCells(path string, unsaved *string) (CheckOutput, error) {
 	}
 
 	if err := errors.Join(checkEnginesMayStart(path), installEngineRegistry()); err != nil {
-		output.Warnings = append(output.Warnings, fmt.Sprintf("forge starts no engine here, so forge-dev checks nothing: %v", err))
+		output.Warnings = append(output.Warnings, fmt.Sprintf("forge starts no engine here, so forge-dev lints nothing: %v", err))
 
 		return output, nil
 	}
@@ -189,7 +189,7 @@ func checkCells(path string, unsaved *string) (CheckOutput, error) {
 
 		findings, err := findingsOfCell(question)
 		if err != nil {
-			return output, fmt.Errorf("checking the cell %s with forge-dev: %w", cell.Src, err)
+			return output, fmt.Errorf("linting the cell %s with forge-dev: %w", cell.Src, err)
 		}
 
 		for _, finding := range findings {
@@ -217,7 +217,7 @@ func findingsOfCell(cell cellOfFile) ([]documenttypes.Finding, error) {
 		return nil, fmt.Errorf("reading the answer: %w", err)
 	}
 
-	var output CheckOutput
+	var output LintOutput
 	if err := json.Unmarshal(content, &output); err != nil {
 		return nil, fmt.Errorf("reading the answer: %w", err)
 	}

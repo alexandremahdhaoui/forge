@@ -64,8 +64,8 @@ func programOf(tool companion) (toolresolver.Invocation, error) {
 	return program, nil
 }
 
-func checkWithCompanion(verb, path, text string) (CheckOutput, error) {
-	output := CheckOutput{Findings: []documenttypes.Finding{}}
+func lintWithCompanion(verb, path, text string) (LintOutput, error) {
+	output := LintOutput{Findings: []documenttypes.Finding{}}
 
 	tool, args, _ := delegation(verb, []string{"validate", "--config", standardInput, "--root", filepath.Dir(resolvedPath(path))})
 
