@@ -101,6 +101,12 @@ addresses:
     shown: "evil.com/a/b"
   - address: "evil.com/user:SECRET@evil/a/b"
     shown: "evil/a/b"
+  - address: "https://to.ken.SECRET@evil/a/b"
+    shown: "https://evil/a/b"
+  - address: "https://user/SECRET@evil/a/b"
+    shown: "https://evil/a/b"
+  - address: "https://us.er/SECRET@gitserver:80/a/b"
+    shown: "https://gitserver:80/a/b"
 answers:
   - address: "https://us%40er:SEC%2FRET@evil.com/charts?token=TO%2BKEN&plain#FRAGMENT"
     answer: "cannot reach https://us%40er:SEC%2FRET@evil.com/charts?token=TO%2BKEN&plain#FRAGMENT"

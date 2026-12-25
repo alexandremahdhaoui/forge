@@ -48,6 +48,43 @@ func fakeRuntime(t *testing.T, script string) (calls string) {
 	return calls
 }
 
+func stdoutOfANativeBuild(t *testing.T, buildEngine string, isMCPMode bool) string {
+	t.Helper()
+
+	programs := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(programs, buildEngine), []byte("#!/bin/sh\necho "+buildEngine+" builds\n"), 0o755))
+	t.Setenv("PATH", programs)
+
+	stdout, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
+	require.NoError(t, err)
+
+	before := os.Stdout
+	os.Stdout = stdout
+
+	err = buildContainer(Envs{BuildEngine: buildEngine}, forge.BuildSpec{Name: "app", Src: "Containerfile"}, "v1", "", &forge.ArtifactStore{}, isMCPMode, ".")
+	os.Stdout = before
+
+	require.NoError(t, err)
+	require.NoError(t, stdout.Close())
+
+	written, err := os.ReadFile(stdout.Name())
+	require.NoError(t, err)
+
+	return string(written)
+}
+
+func TestABuildStartsTheProgramThatTheVariableNames(t *testing.T) {
+	for _, buildEngine := range []string{"docker", "podman"} {
+		t.Run(buildEngine, func(t *testing.T) {
+			assert.Contains(t, stdoutOfANativeBuild(t, buildEngine, false), buildEngine+" builds\n")
+		})
+	}
+}
+
+func TestABuildForAnMCPClientWritesNothingToStdout(t *testing.T) {
+	assert.Empty(t, stdoutOfANativeBuild(t, "podman", true))
+}
+
 func TestAStopDuringABuildWithKanikoStopsTheContainerAndRemovesItsFile(t *testing.T) {
 	for _, stop := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
 		t.Run(stop.String(), func(t *testing.T) { stopABuildWithKaniko(t, stop) })
