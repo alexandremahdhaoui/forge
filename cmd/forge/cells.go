@@ -150,7 +150,7 @@ func resolvedPath(path string) string {
 	return absolute
 }
 
-func lintCells(path, text string, isFromAnEditor bool) (LintOutput, error) {
+func lintCells(path, text string, isFromAnEditor bool) LintOutput {
 	output := LintOutput{Findings: []documenttypes.Finding{}}
 	nobodyLints := fmt.Sprintf("no build entry and no test stage can lint %s", path)
 	file := resolvedPath(path)
@@ -163,7 +163,7 @@ func lintCells(path, text string, isFromAnEditor bool) (LintOutput, error) {
 		if err != nil {
 			output.Warnings = []string{fmt.Sprintf("forge finds the cell of %s through the build entries, and reading them failed: %v", path, err)}
 
-			return output, nil
+			return output
 		}
 
 		config = &read
@@ -174,20 +174,16 @@ func lintCells(path, text string, isFromAnEditor bool) (LintOutput, error) {
 	if len(cells)+len(stages) == 0 {
 		output.Warnings = append(output.Warnings, nobodyLints)
 
-		return output, nil
+		return output
 	}
 
 	if err := errors.Join(checkEnginesMayStart(path), installEngineRegistry()); err != nil {
 		output.Warnings = append(output.Warnings, fmt.Sprintf("forge starts no engine here, so it lints nothing: %v", err))
 
-		return output, nil
+		return output
 	}
 
-	ofStages, isLintedByAStage, err := findingsOfStages(stages, config, file, text)
-	if err != nil {
-		return output, fmt.Errorf("linting %s with %w", path, err)
-	}
-
+	ofStages, isLintedByAStage := findingsOfStages(stages, config, file, text)
 	if len(cells) == 0 && !isLintedByAStage {
 		output.Warnings = append(output.Warnings, nobodyLints)
 	}
@@ -207,7 +203,7 @@ func lintCells(path, text string, isFromAnEditor bool) (LintOutput, error) {
 
 		findings, err := findingsOfCell(question)
 		if err != nil {
-			return output, fmt.Errorf("linting the cell %s with forge-dev: %w", cell.Src, err)
+			findings = []documenttypes.Finding{failedLint(file, "cell "+cell.Src, err)}
 		}
 
 		output.Findings = append(output.Findings, findings...)
@@ -221,7 +217,7 @@ func lintCells(path, text string, isFromAnEditor bool) (LintOutput, error) {
 
 	output.Findings = documentcontroller.Sorted(output.Findings)
 
-	return output, nil
+	return output
 }
 
 func isSaved(path, text string) bool {

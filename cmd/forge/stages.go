@@ -63,7 +63,7 @@ func containsThePath(value any, file string) bool {
 	return false
 }
 
-func findingsOfStages(stages []forge.TestSpec, config *forge.Spec, file, text string) (findings []documenttypes.Finding, isLinted bool, err error) {
+func findingsOfStages(stages []forge.TestSpec, config *forge.Spec, file, text string) (findings []documenttypes.Finding, isLinted bool) {
 	project := resolvedPath(".")
 
 	for _, stage := range stages {
@@ -72,31 +72,37 @@ func findingsOfStages(stages []forge.TestSpec, config *forge.Spec, file, text st
 			continue
 		}
 
-		found := []documenttypes.Finding{}
+		var found []documenttypes.Finding
 		if err == nil {
 			found, err = findingsIn(answer)
 		}
 
-		if err == nil {
-			err = refuseFindingsOutsideOf(project, stage.Runner, found)
+		if err != nil {
+			found = []documenttypes.Finding{failedLint(file, "test stage "+stage.Name, err)}
 		}
 
-		if err != nil {
-			return nil, false, fmt.Errorf("the test stage %s: %w", stage.Name, err)
+		for i, finding := range found {
+			if !isInTheProject(project, file, finding.Path) {
+				err := fmt.Errorf("the runner %s reports a mistake in %s, which is outside of the project %s", stage.Runner, finding.Path, project)
+				found[i] = failedLint(file, "test stage "+stage.Name, err)
+			}
 		}
 
 		findings, isLinted = append(findings, found...), true
 	}
 
-	return findings, isLinted, nil
+	return findings, isLinted
 }
 
-func refuseFindingsOutsideOf(project, runner string, findings []documenttypes.Finding) error {
-	for _, finding := range findings {
-		if below, err := filepath.Rel(project, resolvedPath(finding.Path)); err != nil || !filepath.IsLocal(below) {
-			return fmt.Errorf("the runner %s reports a mistake in %s, which is outside of the project %s", runner, finding.Path, project)
-		}
-	}
+func isInTheProject(project, lintedFile, path string) bool {
+	resolved := resolvedPath(path)
+	below, err := filepath.Rel(project, resolved)
 
-	return nil
+	return resolved == lintedFile || err == nil && filepath.IsLocal(below)
+}
+
+func failedLint(file, reader string, err error) documenttypes.Finding {
+	return documenttypes.Finding{
+		Path: file, Line: 1, Column: 1, EndColumn: 1, Rule: documenttypes.RuleRefused, Message: fmt.Sprintf("lint failed: the %s: %v", reader, err),
+	}
 }

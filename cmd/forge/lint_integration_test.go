@@ -97,6 +97,16 @@ components:
       type: object
 `
 
+const stageThatWritesAFile = `test:
+  - name: played
+    runner: forge://generic-test-runner
+    spec:
+      command: touch
+      args:
+        - e2e/cases.yaml
+        - the-stage-ran
+`
+
 func writeProjectThatNeedsGenerators(t *testing.T) (dir, envrcRan string) {
 	t.Helper()
 
@@ -143,7 +153,7 @@ generate:
 		build += fmt.Sprintf("  - name: %s\n    src: ./%s\n    engine: forge://forge-dev\n", nameOfCell(cell), cell)
 	}
 
-	files["forge.yaml"] = "name: project\nartifactStorePath: .forge/artifact-store.yaml\nbuild:\n" + build
+	files["forge.yaml"] = "name: project\nartifactStorePath: .forge/artifact-store.yaml\n" + stageThatWritesAFile + "build:\n" + build
 
 	for name, content := range files {
 		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
@@ -167,7 +177,7 @@ func forgeIn(t *testing.T, dir string, args ...string) *exec.Cmd {
 	repoRoot, err := buildForgeOnce()
 	require.NoError(t, err)
 
-	cmd := exec.Command(filepath.Join(repoRoot, "build", "bin", "forge"), args...)
+	cmd := exec.Command(filepath.Join(repoRoot, forgeOfTheLazyTests), args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=", "FORGE_RUN_LOCAL_ENABLED=true", "FORGE_RUN_LOCAL_BASEDIR="+repoRoot)
 
@@ -239,7 +249,7 @@ func TestTheToolLintAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 		{"api/memo.v1.yaml", "rest", specOfTheProject + "top:\n  planted: 2\n", "7:3: the key planted is unknown"},
 		{"api/memo.v1.yaml", "rest", specOfTheProject + "      nott: {}\n", `6:7: unsupported keyword "nott"`},
 		{"src/driver/cli/forge-dev.yaml", "cli", saved("src/driver/cli/forge-dev.yaml") + "  packageNam: x\n", `10:3: unknown key "packageNam"`},
-		{"forge.yaml", "cli", saved("forge.yaml") + "    planted: 1\n", `19:5: unknown key "planted"`},
+		{"forge.yaml", "cli", saved("forge.yaml") + "    planted: 1\n", `27:5: unknown key "planted"`},
 	}
 
 	for _, name := range []string{"wiring.yaml", "e2e/cases.yaml", "api/memo.v1.yaml", "src/driver/cli/forge-dev.yaml", "forge.yaml"} {
@@ -257,7 +267,7 @@ func TestTheToolLintAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 		require.Contains(t, onlyFinding(test.file, linted(test.file, test.text)), test.want, test.file)
 	}
 
-	require.Equal(t, before, namesIn(t, dir), "the tool lint writes nothing")
+	require.Equal(t, before, namesIn(t, dir), "the tool lint writes nothing and never runs a test stage")
 	require.NoFileExists(t, envrcRan, "the tool lint never runs .envrc")
 
 	const wrongByte = "# \xff\n"

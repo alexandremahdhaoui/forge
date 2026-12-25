@@ -124,7 +124,14 @@ layout:
 
 The output has one list, `findings`. Each entry has the keys `path`, `line`,
 `column`, `endColumn`, `rule` and `message`. Every `path` must be inside the
-project. If a build and a test stage report the same mistake, forge shows it once.
+project or the path of the linted file. If a build and a test stage report the
+same mistake, forge shows it once.
+
+If a runner cannot start or returns an error, forge shows this error on line 1 of
+the linted file. forge still shows all mistakes that the other engines found.
+
+A runner gets the unsaved text of the linted file only. If the runner reads other
+files, for example an API document, it reads the saved files.
 
 ## When to use generic-test-runner instead?
 

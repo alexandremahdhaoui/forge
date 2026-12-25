@@ -168,19 +168,66 @@ func TestARunnerFromADeniedAddressDoesNotStart(t *testing.T) {
 	require.ErrorContains(t, err, "allow list")
 }
 
-func TestALintThatCannotRunAndAMistakeOutsideOfTheProjectAreErrors(t *testing.T) {
+func linesShownBy(output LintOutput) []string {
+	messages := make([]string, len(output.Findings))
+	for i, finding := range output.Findings {
+		messages[i] = fmt.Sprintf("%s:%d: %s", finding.Path, finding.Line, finding.Message)
+	}
+
+	return messages
+}
+
+func TestAnEngineThatCannotLintIsAnErrorAndHidesNoKnownMistake(t *testing.T) {
 	dir := writeProjectWithStages(t)
-	outside := filepath.Join(t.TempDir(), "cases.yaml")
+	file := dir + "/both/cases.yaml"
+	ended := errors.New("it ended")
 
-	for want, answer := range map[string]func(questionForARunner) (any, error){
-		"the runner ended": func(questionForARunner) (any, error) { return nil, errors.New("the runner ended") },
-		"the runner forge://plays-cases reports a mistake in " + outside + ", which is outside of the project " + dir: func(questionForARunner) (any, error) { return findingIn(outside), nil },
+	withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(file), nil })
+
+	missing := askRunner
+	askRunner = func(_ string, config *forge.Spec, question questionForARunner) (any, error) {
+		return missing("forge://engine-that-does-not-exist", config, question)
+	}
+
+	t.Cleanup(func() { askRunner = missing })
+
+	messages := linesShownBy(lint(t, LintInput{CWD: dir, Path: "both/cases.yaml"}))
+	require.Len(t, messages, 2)
+	require.Contains(t, messages[0], "both/cases.yaml:1: lint failed: the test stage both: ")
+	require.Contains(t, messages[0], "engine-that-does-not-exist")
+	require.Equal(t, "both/cases.yaml:2: no", messages[1])
+
+	withForgeDev(t, func(cellOfFile) (any, error) { return nil, ended })
+	withRunner(t, func(questionForARunner) (any, error) { return findingIn(file), nil })
+
+	output := lint(t, LintInput{CWD: dir, Path: "both/cases.yaml"})
+	require.Equal(t, []string{
+		"both/cases.yaml:1: lint failed: the cell " + dir + "/both: it ended",
+		"both/cases.yaml:2: no",
+	}, linesShownBy(output))
+	require.Empty(t, output.Warnings)
+}
+
+func TestARunnerMayReportTheLintedFileAndOtherFilesOfTheProject(t *testing.T) {
+	dir := writeProjectWithStages(t)
+	outside, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
+	shared := filepath.Join(outside, "cases.yaml")
+	require.NoError(t, os.WriteFile(shared, []byte("a: {}\n"), 0o600))
+	require.NoError(t, os.Remove(filepath.Join(dir, "both", "cases.yaml")))
+	require.NoError(t, os.Symlink(shared, filepath.Join(dir, "both", "cases.yaml")))
+	withForgeDev(t, func(cellOfFile) (any, error) { return map[string]any{}, nil })
+
+	other := filepath.Join(outside, "other.yaml")
+
+	for reported, want := range map[string]string{
+		shared:                "both/cases.yaml:2: no",
+		dir + "/unit.yaml":    dir + "/unit.yaml:2: no",
+		other:                 "both/cases.yaml:1: lint failed: the test stage both: the runner forge://plays-cases reports a mistake in " + other + ", which is outside of the project " + dir,
+		dir + "/../some.yaml": "both/cases.yaml:1: lint failed: the test stage both: the runner forge://plays-cases reports a mistake in " + dir + "/../some.yaml, which is outside of the project " + dir,
 	} {
-		withRunner(t, answer)
-		t.Chdir(dir)
-
-		_, err := lintFile("e2e/cases.yaml", nil)
-		require.ErrorContains(t, err, "linting e2e/cases.yaml with the test stage cases: ")
-		require.ErrorContains(t, err, want)
+		withRunner(t, func(questionForARunner) (any, error) { return findingIn(reported), nil })
+		require.Equal(t, []string{want}, linesShownBy(lint(t, LintInput{CWD: dir, Path: "both/cases.yaml"})), reported)
 	}
 }
