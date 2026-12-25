@@ -43,7 +43,7 @@ func (t text) wrongTypeMessage(value *yaml.Node, kind string) string {
 func (t text) expectedMessage(value *yaml.Node, kind string, isQuoted bool) string {
 	message := fmt.Sprintf("expected %s but found %s", expectedOf[kind], t.found(value, isQuoted))
 
-	if shown := t.shownText(value); kind == "string" && !isQuoted && shown != "" {
+	if shown := t.shownText(value); kind == "string" && !isQuoted && !hasTag(value) && shown != "" {
 		message += ", add quotes: " + quoted(shown)
 	}
 
@@ -73,8 +73,16 @@ func hasQuotes(value *yaml.Node) bool {
 	return value.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle|yaml.LiteralStyle|yaml.FoldedStyle) != 0
 }
 
+func hasTag(value *yaml.Node) bool {
+	return value.Style&yaml.TaggedStyle != 0
+}
+
 func readsAsText(value *yaml.Node) bool {
-	return hasQuotes(value) || scalarOf(value).Kind == documenttypes.String && plainKind(value.Value) != documenttypes.String
+	if scalarOf(value).Kind != documenttypes.String {
+		return false
+	}
+
+	return hasQuotes(value) || hasTag(value) && value.Tag == "!!str" || plainKind(value.Value) != documenttypes.String
 }
 
 func (t text) shownText(value *yaml.Node) string {

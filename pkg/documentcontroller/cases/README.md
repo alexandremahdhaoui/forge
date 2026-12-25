@@ -101,7 +101,9 @@ A message of `wrong-type` has the form `expected KIND but found VALUE`.
 | an empty value | `no value` |
 | an empty text in quotes, a text over several lines or a text with a line break | `a string` |
 
-The message for a string ends with `, add quotes: "5"` when the value stands in one line without quotes.
+The message for a string ends with `, add quotes: "5"` when the value stands in one line without quotes and without a tag.
+
+A tag that fits its value replaces the quotes of the file. The message shows a value with `!!str` between two quotes, and a value with `!!int`, `!!float`, `!!bool` or `!!null` without quotes. An example is `expected a string but found 5` for `!!int "5"`.
 
 | Case of `document` | Place and message |
 |---|---|
