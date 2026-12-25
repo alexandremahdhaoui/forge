@@ -50,5 +50,13 @@ func TestARefusedForgeYAMLOfAStartedProgramNamesItsRepositoryAndItsVersion(t *te
 
 	output, err = repository.command("build").CombinedOutput()
 	require.Error(t, err)
-	assert.NotContains(t, string(output), "example.com")
+	assert.Contains(t, string(output), "forge.yaml:7:5: ")
+	assert.NotContains(t, string(output), "reading the forge.yaml of")
+
+	t.Chdir(repository.dir)
+	t.Setenv(materializedEnvVar, "")
+
+	err = runLocalTarget("a", nil)
+	require.ErrorContains(t, err, "forge.yaml:7:5: ")
+	assert.NotContains(t, err.Error(), "reading the forge.yaml of")
 }
