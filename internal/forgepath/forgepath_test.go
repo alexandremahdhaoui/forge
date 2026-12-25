@@ -201,29 +201,6 @@ func TestFindForgeRepo_Caching(t *testing.T) {
 	}
 }
 
-// Helper function to set up a fake forge repo for testing
-func setupFakeForgeRepo(t *testing.T, dir string) {
-	t.Helper()
-
-	// Create go.mod
-	goModContent := `module github.com/alexandremahdhaoui/forge
-
-go 1.24
-`
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goModContent), 0o644); err != nil {
-		t.Fatalf("Failed to create go.mod: %v", err)
-	}
-
-	// Create cmd/forge/main.go
-	cmdDir := filepath.Join(dir, "cmd", "forge")
-	if err := os.MkdirAll(cmdDir, 0o755); err != nil {
-		t.Fatalf("Failed to create cmd/forge directory: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(cmdDir, "main.go"), []byte("package main\n"), 0o644); err != nil {
-		t.Fatalf("Failed to create main.go: %v", err)
-	}
-}
-
 func TestIsExternalModule(t *testing.T) {
 	t.Parallel()
 

@@ -60,7 +60,9 @@ func TestTestEnvironment_RegisterCleanup(t *testing.T) {
 	}
 
 	// Call cleanup manually to test
-	env.CleanupFuncs[0]()
+	if err := env.CleanupFuncs[0](); err != nil {
+		t.Fatalf("running the cleanup: %v", err)
+	}
 
 	if !called {
 		t.Fatal("cleanup function was not called")
@@ -69,13 +71,7 @@ func TestTestEnvironment_RegisterCleanup(t *testing.T) {
 
 func TestTestEnvironment_SkipCleanup_NotSet(t *testing.T) {
 	// Ensure SKIP_CLEANUP is not set
-	originalSkip := os.Getenv("SKIP_CLEANUP")
-	os.Unsetenv("SKIP_CLEANUP")
-	defer func() {
-		if originalSkip != "" {
-			os.Setenv("SKIP_CLEANUP", originalSkip)
-		}
-	}()
+	t.Setenv("SKIP_CLEANUP", "")
 
 	env := NewTestEnvironment(t)
 
@@ -86,15 +82,7 @@ func TestTestEnvironment_SkipCleanup_NotSet(t *testing.T) {
 
 func TestTestEnvironment_SkipCleanup_Set(t *testing.T) {
 	// Set SKIP_CLEANUP
-	originalSkip := os.Getenv("SKIP_CLEANUP")
-	os.Setenv("SKIP_CLEANUP", "1")
-	defer func() {
-		if originalSkip == "" {
-			os.Unsetenv("SKIP_CLEANUP")
-		} else {
-			os.Setenv("SKIP_CLEANUP", originalSkip)
-		}
-	}()
+	t.Setenv("SKIP_CLEANUP", "1")
 
 	env := NewTestEnvironment(t)
 
@@ -127,13 +115,7 @@ func TestTestEnvironment_Cleanup_LIFO_Order(t *testing.T) {
 	// Manually call cleanup to test order
 	// (automatic cleanup is already registered via t.Cleanup())
 	// We need to temporarily disable SKIP_CLEANUP
-	originalSkip := os.Getenv("SKIP_CLEANUP")
-	os.Unsetenv("SKIP_CLEANUP")
-	defer func() {
-		if originalSkip != "" {
-			os.Setenv("SKIP_CLEANUP", originalSkip)
-		}
-	}()
+	t.Setenv("SKIP_CLEANUP", "")
 
 	// Call cleanup
 	env.Cleanup()
@@ -158,15 +140,7 @@ func TestTestEnvironment_Cleanup_LIFO_Order(t *testing.T) {
 
 func TestTestEnvironment_Cleanup_RespectsSkipCleanup(t *testing.T) {
 	// Set SKIP_CLEANUP
-	originalSkip := os.Getenv("SKIP_CLEANUP")
-	os.Setenv("SKIP_CLEANUP", "1")
-	defer func() {
-		if originalSkip == "" {
-			os.Unsetenv("SKIP_CLEANUP")
-		} else {
-			os.Setenv("SKIP_CLEANUP", originalSkip)
-		}
-	}()
+	t.Setenv("SKIP_CLEANUP", "1")
 
 	env := NewTestEnvironment(t)
 

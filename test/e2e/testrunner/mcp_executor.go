@@ -152,7 +152,7 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 	}
 
 	// Close stdin and wait for exit.
-	stdin.Close()
+	_ = stdin.Close()
 	_ = cmd.Wait()
 
 	// Check for JSON-RPC error.
@@ -240,6 +240,6 @@ func extractMCPResult(raw json.RawMessage, tool string) (map[string]interface{},
 
 // cleanupProcess closes stdin and waits for the process to exit.
 func cleanupProcess(stdin io.WriteCloser, cmd *exec.Cmd) {
-	stdin.Close()
+	_ = stdin.Close()
 	_ = cmd.Wait()
 }

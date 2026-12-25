@@ -16,6 +16,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -27,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexandremahdhaoui/forge/internal/buildtags"
 	"github.com/alexandremahdhaoui/forge/internal/golangcilint"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
@@ -66,6 +68,35 @@ func lint(spec *Spec) (mistakes []string, err error) {
 		return nil, err
 	}
 
+	config, err := forge.ReadSpec()
+	if err != nil {
+		return nil, fmt.Errorf("reading the build tags of the test stages: %w", err)
+	}
+
+	tagsOfStages, err := buildtags.OfEveryStage(config.Test)
+	if err != nil {
+		return nil, err
+	}
+
+	mistakes, firstFailure := lintOnce(arguments)
+
+	for _, tags := range tagsOfStages {
+		log.Printf("Running the linter again with the build tags %s", tags)
+
+		found, err := lintOnce(append(slices.Clip(arguments), "--build-tags="+tags))
+		firstFailure = cmp.Or(firstFailure, err)
+
+		for _, mistake := range found {
+			if !slices.Contains(mistakes, mistake) {
+				mistakes = append(mistakes, mistake)
+			}
+		}
+	}
+
+	return mistakes, firstFailure
+}
+
+func lintOnce(arguments []string) (mistakes []string, err error) {
 	cmd, err := golangcilint.Command(arguments...)
 	if err != nil {
 		return nil, err

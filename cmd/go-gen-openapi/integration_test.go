@@ -132,7 +132,7 @@ build:
 	if err := buildGoGenOpenAPI.Run(); err != nil {
 		t.Fatalf("Failed to build go-gen-openapi binary: %v", err)
 	}
-	defer os.Remove(filepath.Join(originalDir, "go-gen-openapi"))
+	defer func() { _ = os.Remove(filepath.Join(originalDir, "go-gen-openapi")) }()
 
 	// Get forge repo root (go up from cmd/go-gen-openapi to repo root)
 	forgeRepoRoot, err := filepath.Abs(filepath.Join(originalDir, "../.."))

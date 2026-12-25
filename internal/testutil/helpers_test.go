@@ -124,18 +124,7 @@ func TestFindForgeRepository(t *testing.T) {
 }
 
 func TestVerifyClusterExists_NoKind(t *testing.T) {
-	// Save original KIND_BINARY
-	originalKind := os.Getenv("KIND_BINARY")
-	defer func() {
-		if originalKind == "" {
-			os.Unsetenv("KIND_BINARY")
-		} else {
-			os.Setenv("KIND_BINARY", originalKind)
-		}
-	}()
-
-	// Set KIND_BINARY to a non-existent command
-	os.Setenv("KIND_BINARY", "nonexistent-kind-binary-12345")
+	t.Setenv("KIND_BINARY", "nonexistent-kind-binary-12345")
 
 	err := VerifyClusterExists("test-integration-20251115-12345678")
 	if err == nil {

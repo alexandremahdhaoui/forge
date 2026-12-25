@@ -118,12 +118,13 @@ func TestAssertNoError_Failure(t *testing.T) {
 
 func TestAssertFileExists_Success(t *testing.T) {
 	// Create a temporary file
-	tmpFile, err := os.CreateTemp("", "testutil-*")
+	tmpFile, err := os.CreateTemp(t.TempDir(), "testutil-*")
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
-	defer os.Remove(tmpFile.Name())
-	tmpFile.Close()
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("closing the temporary file: %v", err)
+	}
 
 	// Should not fail
 	AssertFileExists(t, tmpFile.Name())
@@ -145,12 +146,13 @@ func TestAssertFileNotExists_Success(t *testing.T) {
 
 func TestAssertFileNotExists_Failure(t *testing.T) {
 	// Create a temporary file
-	tmpFile, err := os.CreateTemp("", "testutil-*")
+	tmpFile, err := os.CreateTemp(t.TempDir(), "testutil-*")
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
-	defer os.Remove(tmpFile.Name())
-	tmpFile.Close()
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("closing the temporary file: %v", err)
+	}
 
 	mockT := &mockTestingT{t: t}
 	AssertFileNotExists(mockT, tmpFile.Name())

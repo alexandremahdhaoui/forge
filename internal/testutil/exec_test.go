@@ -69,15 +69,7 @@ func TestRunCommand_CommandNotFound(t *testing.T) {
 
 func TestRunCommand_Timeout(t *testing.T) {
 	// Set a very short timeout for this test
-	originalTimeout := os.Getenv("TEST_TIMEOUT")
-	os.Setenv("TEST_TIMEOUT", "100ms")
-	defer func() {
-		if originalTimeout == "" {
-			os.Unsetenv("TEST_TIMEOUT")
-		} else {
-			os.Setenv("TEST_TIMEOUT", originalTimeout)
-		}
-	}()
+	t.Setenv("TEST_TIMEOUT", "100ms")
 
 	result := RunCommand(t, "sleep", "10")
 
@@ -223,13 +215,7 @@ func TestExpectFailure_UnexpectedSuccess(t *testing.T) {
 
 func TestGetTestTimeout_Default(t *testing.T) {
 	// Ensure TEST_TIMEOUT is not set
-	originalTimeout := os.Getenv("TEST_TIMEOUT")
-	os.Unsetenv("TEST_TIMEOUT")
-	defer func() {
-		if originalTimeout != "" {
-			os.Setenv("TEST_TIMEOUT", originalTimeout)
-		}
-	}()
+	t.Setenv("TEST_TIMEOUT", "")
 
 	timeout := getTestTimeout()
 	if timeout != 2*time.Second {
@@ -238,15 +224,7 @@ func TestGetTestTimeout_Default(t *testing.T) {
 }
 
 func TestGetTestTimeout_CustomValid(t *testing.T) {
-	originalTimeout := os.Getenv("TEST_TIMEOUT")
-	os.Setenv("TEST_TIMEOUT", "5s")
-	defer func() {
-		if originalTimeout == "" {
-			os.Unsetenv("TEST_TIMEOUT")
-		} else {
-			os.Setenv("TEST_TIMEOUT", originalTimeout)
-		}
-	}()
+	t.Setenv("TEST_TIMEOUT", "5s")
 
 	timeout := getTestTimeout()
 	if timeout != 5*time.Second {
@@ -255,15 +233,7 @@ func TestGetTestTimeout_CustomValid(t *testing.T) {
 }
 
 func TestGetTestTimeout_InvalidFallsBackToDefault(t *testing.T) {
-	originalTimeout := os.Getenv("TEST_TIMEOUT")
-	os.Setenv("TEST_TIMEOUT", "invalid")
-	defer func() {
-		if originalTimeout == "" {
-			os.Unsetenv("TEST_TIMEOUT")
-		} else {
-			os.Setenv("TEST_TIMEOUT", originalTimeout)
-		}
-	}()
+	t.Setenv("TEST_TIMEOUT", "invalid")
 
 	timeout := getTestTimeout()
 	if timeout != 2*time.Second {

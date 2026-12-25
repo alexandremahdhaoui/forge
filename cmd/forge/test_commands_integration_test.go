@@ -32,12 +32,6 @@ import (
 func TestTestReportWorkflow(t *testing.T) {
 	// Setup: Create temporary directory with forge.yaml
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -50,9 +44,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	// Step 1: Run tests to create a test report
 	t.Log("Step 1: Running tests...")
@@ -161,12 +153,6 @@ test:
 // TestListEnvShowsDefaultForTestReport verifies list-env shows synthetic "default"
 func TestListEnvShowsDefaultForTestReport(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -179,9 +165,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -211,12 +195,6 @@ test:
 // TestGetEnvShowsDetailsForTestReport verifies get-env shows synthetic details
 func TestGetEnvShowsDetailsForTestReport(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -229,9 +207,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -256,12 +232,6 @@ test:
 // TestCreateEnvFailsForTestReport verifies create-env rejects test-report stages
 func TestCreateEnvFailsForTestReport(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -274,9 +244,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -309,12 +277,6 @@ test:
 // TestDeleteEnvFailsForTestReport verifies delete-env rejects test-report stages
 func TestDeleteEnvFailsForTestReport(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -327,9 +289,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -362,12 +322,6 @@ test:
 // TestOutputFormats tests all output formats work correctly
 func TestOutputFormats(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -380,9 +334,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -411,7 +363,9 @@ test:
 	}
 
 	forge.AddOrUpdateTestReport(&store, testReport)
-	forge.WriteArtifactStore(artifactStorePath, store)
+	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
+		t.Fatalf("writing the artifact store: %v", err)
+	}
 
 	// Test JSON format
 	t.Log("Testing JSON output format...")
@@ -440,12 +394,6 @@ test:
 // TestListReportsWithNoReports tests list behavior when no reports exist
 func TestListReportsWithNoReports(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -458,9 +406,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -475,7 +421,9 @@ test:
 	// Create empty artifact store so list doesn't fail
 	artifactStorePath, _ := forge.GetArtifactStorePath(config.ArtifactStorePath)
 	store, _ := forge.ReadOrCreateArtifactStore(artifactStorePath)
-	forge.WriteArtifactStore(artifactStorePath, store)
+	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
+		t.Fatalf("writing the artifact store: %v", err)
+	}
 
 	// List should work even with no reports
 	t.Log("Testing list with no reports...")
@@ -490,12 +438,6 @@ test:
 // TestGetNonExistentReport tests error handling for missing reports
 func TestGetNonExistentReport(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -508,9 +450,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -525,7 +465,9 @@ test:
 	// Create empty artifact store so get can check for non-existent report
 	artifactStorePath, _ := forge.GetArtifactStorePath(config.ArtifactStorePath)
 	store, _ := forge.ReadOrCreateArtifactStore(artifactStorePath)
-	forge.WriteArtifactStore(artifactStorePath, store)
+	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
+		t.Fatalf("writing the artifact store: %v", err)
+	}
 
 	// Get non-existent report should fail
 	t.Log("Testing get with non-existent report...")
@@ -544,12 +486,6 @@ test:
 // TestMCPHandlerListReturnsReports tests that MCP handler returns test reports
 func TestMCPHandlerListReturnsReports(t *testing.T) {
 	tmpDir := t.TempDir()
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(oldWd)
-
 	forgeYaml := filepath.Join(tmpDir, "forge.yaml")
 	content := `name: test-project
 artifactStorePath: .ignore.artifact-store.yaml
@@ -562,9 +498,7 @@ test:
 		t.Fatalf("Failed to create test forge.yaml: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	config, err := loadConfig()
 	if err != nil {
@@ -588,7 +522,9 @@ test:
 	}
 
 	forge.AddOrUpdateTestReport(&store, testReport)
-	forge.WriteArtifactStore(artifactStorePath, store)
+	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
+		t.Fatalf("writing the artifact store: %v", err)
+	}
 
 	// Test MCP handler behavior
 	t.Log("Testing MCP handler returns test reports...")

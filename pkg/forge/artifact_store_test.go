@@ -713,16 +713,7 @@ func TestWriteArtifactStore_AutomaticPruning(t *testing.T) {
 
 func TestGetArtifactStorePath_WithConfiguredPath(t *testing.T) {
 	// Create temporary directory
-	tmpDir := t.TempDir()
-	originalDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(originalDir)
-
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(t.TempDir())
 
 	// Create forge.yaml with custom artifact store path
 	if err := os.WriteFile("forge.yaml", []byte("name: test-project\nartifactStorePath: /custom/path/artifacts.yaml\n"), 0o644); err != nil {
@@ -742,16 +733,7 @@ func TestGetArtifactStorePath_WithConfiguredPath(t *testing.T) {
 
 func TestGetArtifactStorePath_WithDefaultPath(t *testing.T) {
 	// Create temporary directory
-	tmpDir := t.TempDir()
-	originalDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(originalDir)
-
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(t.TempDir())
 
 	// Create forge.yaml without artifact store path
 	if err := os.WriteFile("forge.yaml", []byte("name: test-project\nartifactStorePath: .forge/artifacts.yaml\n"), 0o644); err != nil {
@@ -771,20 +753,10 @@ func TestGetArtifactStorePath_WithDefaultPath(t *testing.T) {
 
 func TestGetArtifactStorePath_NoForgeYaml(t *testing.T) {
 	// Create temporary directory without forge.yaml
-	tmpDir := t.TempDir()
-	originalDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(originalDir)
-
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
+	t.Chdir(t.TempDir())
 
 	// Test GetArtifactStorePath - should return error
-	_, err = GetArtifactStorePath(".forge/artifacts.yaml")
-	if err == nil {
+	if _, err := GetArtifactStorePath(".forge/artifacts.yaml"); err == nil {
 		t.Error("Expected error when forge.yaml doesn't exist, got nil")
 	}
 }

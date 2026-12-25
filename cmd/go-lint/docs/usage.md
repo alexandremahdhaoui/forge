@@ -37,6 +37,36 @@ forge test run lint
 |---------------------|-------------|---------|
 | `GOLANGCI_LINT_VERSION` | Version of golangci-lint to use | The version in the next section |
 
+## Which files does go-lint read?
+
+go-lint reads all Go files that your project compiles, with the test files of every stage. A test file often starts with a build tag such as `//go:build unit`, and golangci-lint skips this file without the tag. go-lint therefore takes the tags from the stages in `forge.yaml` that run `forge://go-test`:
+
+```yaml
+test:
+  - name: lint
+    runner: forge://go-lint
+
+  - name: unit
+    runner: forge://go-test
+
+  - name: slow
+    runner: forge://go-test
+    spec:
+      tags:
+        - e2e
+        - postgres
+```
+
+| Run of golangci-lint | Build tags |
+|---|---|
+| 1 | none, as in `go build` |
+| 2 | `unit`, the name of the stage |
+| 3 | `e2e` and `postgres`, the tags of the stage `slow` |
+
+Each run compiles the files like its stage, so two files with the same function and different tags never meet. A mistake that several runs find appears once in the report. Tags in `run.build-tags` of your settings file count in every run.
+
+go-lint refuses a directory without `forge.yaml`, because nobody names the tags there.
+
 ## Which version of golangci-lint runs?
 
 go-lint runs golangci-lint v2.16.0. Two machines with the same go-lint therefore find the same problems.

@@ -156,7 +156,7 @@ func TestTemplateExpansionInOrchestration(t *testing.T) {
 			if err := os.MkdirAll(env.TmpDir, 0o755); err != nil {
 				t.Fatalf("Failed to create tmpDir: %v", err)
 			}
-			defer os.RemoveAll(env.TmpDir)
+			defer func() { _ = os.RemoveAll(env.TmpDir) }()
 
 			err = newTestenvCommands().orchestrateCreate(t.Context(), tt.config, tt.setupAlias, nil, env)
 
@@ -461,7 +461,7 @@ func TestDeferTemplatesInOrchestration(t *testing.T) {
 			if err := os.MkdirAll(env.TmpDir, 0o755); err != nil {
 				t.Fatalf("Failed to create tmpDir: %v", err)
 			}
-			defer os.RemoveAll(env.TmpDir)
+			defer func() { _ = os.RemoveAll(env.TmpDir) }()
 
 			err = newTestenvCommands().orchestrateCreate(t.Context(), tt.config, tt.setupAlias, nil, env)
 

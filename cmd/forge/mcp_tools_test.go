@@ -136,7 +136,7 @@ testReports: []
 			}
 
 			// Verify Content field exists
-			if result.Content == nil || len(result.Content) == 0 {
+			if len(result.Content) == 0 {
 				t.Errorf("%s returned empty Content field", tt.toolName)
 			}
 

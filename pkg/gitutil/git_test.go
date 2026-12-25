@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -96,30 +97,16 @@ func TestGetCurrentCommitSHA_InGitRepo(t *testing.T) {
 
 	// SHA should only contain hex characters
 	for _, c := range sha {
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+		if !strings.ContainsRune("0123456789abcdef", c) {
 			t.Errorf("SHA contains invalid character: %c (SHA: %s)", c, sha)
 		}
 	}
 }
 
 func TestGetCurrentCommitSHA_NotInGitRepo(t *testing.T) {
-	// Create a temporary directory that's not a git repo
-	tmpDir := t.TempDir()
+	t.Chdir(t.TempDir())
 
-	// Change to temp directory
-	originalDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(originalDir)
-
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("Failed to change to temp directory: %v", err)
-	}
-
-	// Should return error when not in a git repo
-	_, err = GetCurrentCommitSHA()
-	if err == nil {
+	if _, err := GetCurrentCommitSHA(); err == nil {
 		t.Error("Expected error when not in a git repository, got nil")
 	}
 }
@@ -166,40 +153,21 @@ func TestGetCurrentCommitSHA_MatchesGitCommand(t *testing.T) {
 }
 
 func TestGetCurrentCommitSHA_InSubdirectory(t *testing.T) {
-	// Create a subdirectory and test from there
-	// Git should still work from subdirectories
-	tmpSubDir := filepath.Join(t.TempDir(), "subdir")
-	if err := os.MkdirAll(tmpSubDir, 0o755); err != nil {
-		t.Fatalf("Failed to create subdirectory: %v", err)
-	}
+	t.Chdir(filepath.Join("..", ".."))
 
-	// Get SHA from current directory
-	sha1, err := GetCurrentCommitSHA()
+	atRoot, err := GetCurrentCommitSHA()
 	if err != nil {
 		t.Fatalf("GetCurrentCommitSHA from root failed: %v", err)
 	}
 
-	// Change to subdirectory within the git repo
-	// We need to create a subdirectory in the actual git repo, not temp dir
-	actualSubDir := filepath.Join(".", "pkg", "forge") // Use existing directory
-	originalDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get working directory: %v", err)
-	}
-	defer os.Chdir(originalDir)
+	t.Chdir(filepath.Join("pkg", "forge"))
 
-	if err := os.Chdir(actualSubDir); err != nil {
-		t.Skipf("Could not change to subdirectory %s: %v", actualSubDir, err)
-	}
-
-	// Get SHA from subdirectory
-	sha2, err := GetCurrentCommitSHA()
+	inSubdirectory, err := GetCurrentCommitSHA()
 	if err != nil {
 		t.Fatalf("GetCurrentCommitSHA from subdirectory failed: %v", err)
 	}
 
-	// Should be the same SHA
-	if sha1 != sha2 {
-		t.Errorf("SHA differs when called from subdirectory: root=%s, subdir=%s", sha1, sha2)
+	if atRoot != inSubdirectory {
+		t.Errorf("SHA differs when called from subdirectory: root=%s, subdir=%s", atRoot, inSubdirectory)
 	}
 }

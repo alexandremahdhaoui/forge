@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexandremahdhaoui/forge/internal/buildtags"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/google/uuid"
 )
@@ -46,11 +47,12 @@ func runTests(stage, name, tmpDir string, spec *Spec, testEnv map[string]string)
 		"--",
 	}
 
-	// Tags: spec.Tags overrides default (stage name)
-	tags := stage
-	if spec != nil && len(spec.Tags) > 0 {
-		tags = strings.Join(spec.Tags, ",")
+	var declaredTags []string
+	if spec != nil {
+		declaredTags = spec.Tags
 	}
+
+	tags := buildtags.OfStage(stage, declaredTags)
 	args = append(args, "-tags", tags)
 
 	// Race: always enabled (default behavior, no way to opt-out with current spec schema)

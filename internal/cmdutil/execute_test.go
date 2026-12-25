@@ -187,8 +187,7 @@ func TestExecuteCommand_EnvFileTakesPrecedenceOverSystem(t *testing.T) {
 	envFile := filepath.Join(tmpDir, "test.env")
 
 	// Set a system env var
-	os.Setenv("CMDUTIL_TEST_VAR", "system_value")
-	defer os.Unsetenv("CMDUTIL_TEST_VAR")
+	t.Setenv("CMDUTIL_TEST_VAR", "system_value")
 
 	// Override in env file
 	envContent := `CMDUTIL_TEST_VAR=file_value

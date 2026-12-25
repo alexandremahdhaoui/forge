@@ -92,6 +92,47 @@ func TestAWrongFormatIsReportedWithFileLineAndTheCommandThatRepairsIt(t *testing
 	}
 }
 
+func TestTheLinterReadsTheFilesOfEveryTestStageAndReportsAMistakeOnce(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithoutAFormatStep+`test:
+  - name: lint
+    runner: forge://go-lint
+  - name: unit
+    runner: forge://go-test
+  - name: all
+    runner: forge://go-test
+    spec:
+      tags:
+        - e2e
+        - slow
+`, "", "0")
+	require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte(`#!/bin/sh
+case "$*" in
+--version) echo "golangci-lint has version `+golangcilint.Version+`" ;;
+"run --fix=false") ;;
+"run --fix=false --build-tags=unit") echo "a_test.go:1:1: from unit (errcheck)"; echo "b.go:1:1: from both (unused)"; exit 1 ;;
+"run --fix=false --build-tags=e2e,slow") echo "b.go:1:1: from both (unused)"; echo "c_test.go:1:1: from e2e (errcheck)"; exit 1 ;;
+*) echo "wrong arguments $*"; exit 9 ;;
+esac
+`), 0o755))
+
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "failed", report.Status)
+	assert.Equal(t, "linting failed with exit code 1\na_test.go:1:1: from unit (errcheck)\nb.go:1:1: from both (unused)\nc_test.go:1:1: from e2e (errcheck)", report.ErrorMessage)
+	assert.Equal(t, 3, report.TestStats.Total)
+}
+
+func TestAProjectWithoutForgeYamlIsRefusedBecauseNobodyKnowsItsBuildTags(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "0 issues.\n", "0")
+	require.NoError(t, os.Remove("forge.yaml"))
+
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "failed", report.Status)
+	assert.Contains(t, report.ErrorMessage, "reading the build tags of the test stages")
+	assert.Contains(t, report.ErrorMessage, "forge.yaml")
+}
+
 func TestAMistakeThatIsNoFormatNamesNoBuildStep(t *testing.T) {
 	projectWhereTheLinterSays(t, projectWithAFormatStep, "b.go:12:7: var b is unused (unused)\n", "1")
 

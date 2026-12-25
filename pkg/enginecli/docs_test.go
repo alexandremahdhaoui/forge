@@ -17,7 +17,6 @@
 package enginecli
 
 import (
-	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -74,16 +73,18 @@ func captureOutput(t *testing.T, fn func()) (string, string) {
 	fn()
 
 	// Restore and read output
-	stdoutW.Close()
-	stderrW.Close()
 	os.Stdout = oldStdout
 	os.Stderr = oldStderr
+	require.NoError(t, stdoutW.Close())
+	require.NoError(t, stderrW.Close())
 
-	var stdoutBuf, stderrBuf bytes.Buffer
-	io.Copy(&stdoutBuf, stdoutR)
-	io.Copy(&stderrBuf, stderrR)
+	stdout, err := io.ReadAll(stdoutR)
+	require.NoError(t, err)
 
-	return stdoutBuf.String(), stderrBuf.String()
+	stderr, err := io.ReadAll(stderrR)
+	require.NoError(t, err)
+
+	return string(stdout), string(stderr)
 }
 
 // setupTestWithCwd creates a temp directory and changes to it

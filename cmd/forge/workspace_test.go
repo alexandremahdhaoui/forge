@@ -44,29 +44,19 @@ func makeForgeRepo(t *testing.T, dir string) {
 }
 
 func TestResolveWorkspace_NoGoWork(t *testing.T) {
-	savedDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = os.Chdir(savedDir)
-		skipWorkspaceResolution = false
-	})
+	t.Cleanup(func() { skipWorkspaceResolution = false })
 
 	// Use an isolated temp directory with no go.work anywhere above it
-	tmpDir := t.TempDir()
-	tmpDir, err = filepath.EvalSymlinks(tmpDir)
+	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("failed to eval symlinks: %v", err)
 	}
 
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("failed to chdir to tmpDir: %v", err)
-	}
+	t.Chdir(tmpDir)
 
 	// Clear any workspace env vars that might be set
-	os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-	os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", "")
 
 	err = resolveWorkspace()
 	if err != nil {
@@ -89,22 +79,12 @@ func TestResolveWorkspace_NoGoWork(t *testing.T) {
 }
 
 func TestResolveWorkspace_CWDInsideUseDir(t *testing.T) {
-	savedDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = os.Chdir(savedDir)
-		skipWorkspaceResolution = false
-		os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-		os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
-	})
+	t.Cleanup(func() { skipWorkspaceResolution = false })
 
 	// Create workspace structure:
 	//   tmpDir/go.work         -> use ./forge-repo
 	//   tmpDir/forge-repo/     -> forge repo (go.mod + cmd/forge/main.go)
-	tmpDir := t.TempDir()
-	tmpDir, err = filepath.EvalSymlinks(tmpDir)
+	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("failed to eval symlinks: %v", err)
 	}
@@ -121,12 +101,10 @@ func TestResolveWorkspace_CWDInsideUseDir(t *testing.T) {
 	}
 
 	// CWD is inside the use directory
-	if err := os.Chdir(forgeDir); err != nil {
-		t.Fatalf("failed to chdir to forge-repo: %v", err)
-	}
+	t.Chdir(forgeDir)
 
-	os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-	os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", "")
 
 	err = resolveWorkspace()
 	if err != nil {
@@ -153,23 +131,13 @@ func requireNoLocalModeFlag(t *testing.T) {
 }
 
 func TestResolveWorkspace_CWDIsWorkspaceRoot(t *testing.T) {
-	savedDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = os.Chdir(savedDir)
-		skipWorkspaceResolution = false
-		os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-		os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
-	})
+	t.Cleanup(func() { skipWorkspaceResolution = false })
 
 	// Create workspace structure:
 	//   tmpDir/go.work          -> use ./other-repo \n use ./forge-repo
 	//   tmpDir/other-repo/      -> non-forge repo (just go.mod)
 	//   tmpDir/forge-repo/      -> forge repo (go.mod + cmd/forge/main.go)
-	tmpDir := t.TempDir()
-	tmpDir, err = filepath.EvalSymlinks(tmpDir)
+	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("failed to eval symlinks: %v", err)
 	}
@@ -197,12 +165,10 @@ func TestResolveWorkspace_CWDIsWorkspaceRoot(t *testing.T) {
 	}
 
 	// CWD is the workspace root
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("failed to chdir to workspace root: %v", err)
-	}
+	t.Chdir(tmpDir)
 
-	os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-	os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", "")
 
 	err = resolveWorkspace()
 	if err != nil {
@@ -218,17 +184,9 @@ func TestResolveWorkspace_CWDIsWorkspaceRoot(t *testing.T) {
 }
 
 func TestARepoOutsideGoWorkKeepsItsOwnForgeYamlWhenTheWorkspaceCarriesForge(t *testing.T) {
-	savedDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = os.Chdir(savedDir)
-		skipWorkspaceResolution = false
-	})
+	t.Cleanup(func() { skipWorkspaceResolution = false })
 
-	tmpDir := t.TempDir()
-	tmpDir, err = filepath.EvalSymlinks(tmpDir)
+	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("failed to eval symlinks: %v", err)
 	}
@@ -252,9 +210,7 @@ func TestARepoOutsideGoWorkKeepsItsOwnForgeYamlWhenTheWorkspaceCarriesForge(t *t
 		t.Fatalf("failed to write go.work: %v", err)
 	}
 
-	if err := os.Chdir(rustRepo); err != nil {
-		t.Fatalf("failed to chdir to rust-repo: %v", err)
-	}
+	t.Chdir(rustRepo)
 
 	if err := resolveWorkspace(); err != nil {
 		t.Fatalf("resolveWorkspace() unexpected error: %v", err)
@@ -267,20 +223,10 @@ func TestARepoOutsideGoWorkKeepsItsOwnForgeYamlWhenTheWorkspaceCarriesForge(t *t
 }
 
 func TestResolveWorkspace_SkipFlag(t *testing.T) {
-	savedDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = os.Chdir(savedDir)
-		skipWorkspaceResolution = false
-		os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-		os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
-	})
+	t.Cleanup(func() { skipWorkspaceResolution = false })
 
 	// Create workspace structure that would normally trigger resolution
-	tmpDir := t.TempDir()
-	tmpDir, err = filepath.EvalSymlinks(tmpDir)
+	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("failed to eval symlinks: %v", err)
 	}
@@ -297,12 +243,10 @@ func TestResolveWorkspace_SkipFlag(t *testing.T) {
 	}
 
 	// CWD is the workspace root (would normally chdir to forge-repo)
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatalf("failed to chdir to workspace root: %v", err)
-	}
+	t.Chdir(tmpDir)
 
-	os.Unsetenv("FORGE_RUN_LOCAL_ENABLED")
-	os.Unsetenv("FORGE_RUN_LOCAL_BASEDIR")
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", "")
 
 	// Set the skip flag
 	skipWorkspaceResolution = true

@@ -514,10 +514,10 @@ func main() {
 		if !strings.HasPrefix(dep.Digest, forge.DigestPrefix) {
 			t.Errorf("Expected a content digest, got %q", dep.Digest)
 		}
-		baseName := filepath.Base(dep.Path)
-		if baseName == "b.go" {
+		switch filepath.Base(dep.Path) {
+		case "b.go":
 			foundB = true
-		} else if baseName == "c.go" {
+		case "c.go":
 			foundC = true
 		}
 	}

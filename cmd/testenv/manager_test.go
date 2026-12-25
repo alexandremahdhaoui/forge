@@ -105,9 +105,7 @@ test:
 	}
 
 	// Change to temp directory
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	os.Chdir(tmpDir)
+	t.Chdir(tmpDir)
 
 	testID, err := newTestenvCommands().cmdCreate(t.Context(), "integration")
 	if err != nil {
@@ -202,9 +200,7 @@ artifactStorePath: ` + artifactStorePath
 	}
 
 	// Change to temp directory
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	os.Chdir(tmpDir)
+	t.Chdir(tmpDir)
 
 	err = newTestenvCommands().cmdDelete(testEnv.ID)
 	if err != nil {
@@ -250,9 +246,7 @@ artifactStorePath: ` + artifactStorePath
 	}
 
 	// Change to temp directory
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	os.Chdir(tmpDir)
+	t.Chdir(tmpDir)
 
 	err = newTestenvCommands().cmdDelete("nonexistent-id")
 	if err == nil {

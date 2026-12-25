@@ -28,7 +28,7 @@ func TestChangeToProjectDir_EmptyConfigPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	configPath = ""
 	if err := changeToProjectDir(); err != nil {
@@ -49,7 +49,7 @@ func TestChangeToProjectDir_BareFilename(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	configPath = "forge.yaml"
 	if err := changeToProjectDir(); err != nil {
@@ -70,7 +70,7 @@ func TestChangeToProjectDir_RelativeSubdirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	tmpDir := t.TempDir()
 	subdir := filepath.Join(tmpDir, "subdir")
@@ -101,7 +101,7 @@ func TestChangeToProjectDir_AbsolutePath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	tmpDir := t.TempDir()
 	// Resolve symlinks so comparisons work on systems where /tmp is a symlink.
@@ -129,7 +129,7 @@ func TestChangeToProjectDir_DotslashPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	tmpDir := t.TempDir()
 	subdir := filepath.Join(tmpDir, "subdir")
@@ -160,7 +160,7 @@ func TestChangeToProjectDir_NonexistentDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	configPath = "nonexistent/forge.yaml"
 	err = changeToProjectDir()
@@ -180,7 +180,7 @@ func TestChangeToProjectDir_VerifyCWDSideEffect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get working directory: %v", err)
 	}
-	defer os.Chdir(savedDir)
+	t.Chdir(savedDir)
 
 	tmpDir := t.TempDir()
 	tmpDir, err = filepath.EvalSymlinks(tmpDir)

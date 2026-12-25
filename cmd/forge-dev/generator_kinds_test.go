@@ -597,7 +597,7 @@ func NewRESTHandlers() RESTHandlers {
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		body := make([]byte, 256)
 		n, _ := resp.Body.Read(body)

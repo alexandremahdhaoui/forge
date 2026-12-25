@@ -282,7 +282,7 @@ func TestAllocate_NewPort(t *testing.T) {
 	if err := a.Open(); err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	portStr, err := a.Allocate("127.0.0.1", "test-api")
 	if err != nil {
@@ -325,7 +325,7 @@ func TestAllocate_Idempotent(t *testing.T) {
 	if err := a.Open(); err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	port1, err := a.Allocate("127.0.0.1", "test-api")
 	if err != nil {
@@ -350,7 +350,7 @@ func TestAllocate_DifferentIDs(t *testing.T) {
 	if err := a.Open(); err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	port1, err := a.Allocate("127.0.0.1", "api")
 	if err != nil {
@@ -379,7 +379,7 @@ func TestAllocate_InvalidAddr(t *testing.T) {
 	if err := a.Open(); err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	_, err := a.Allocate("not-an-ip", "test")
 	if err == nil {
@@ -398,7 +398,7 @@ func TestAllocate_InvalidID(t *testing.T) {
 	if err := a.Open(); err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	// Test with slash in identifier.
 	_, err := a.Allocate("127.0.0.1", "bad/id")
@@ -433,7 +433,7 @@ func TestAllocate_IPv6(t *testing.T) {
 	if err := a.Open(); err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	portStr, err := a.Allocate("::1", "test")
 	if err != nil {
@@ -490,7 +490,7 @@ func TestAllocate_PersistsAcrossOpenClose(t *testing.T) {
 	if err := a2.Open(); err != nil {
 		t.Fatalf("second Open failed: %v", err)
 	}
-	defer a2.Close()
+	defer func() { _ = a2.Close() }()
 
 	port2, err := a2.Allocate("127.0.0.1", "persist-test")
 	if err != nil {

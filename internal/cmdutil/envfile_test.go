@@ -182,10 +182,12 @@ func TestSourceEnvFile_ImportsWhatASourcedFileExports(t *testing.T) {
 	}
 
 	t.Chdir(dir)
-	t.Setenv("FROM_SOURCED_FILE", "")
-	os.Unsetenv("FROM_SOURCED_FILE")
-	t.Setenv("DIRECT", "")
-	os.Unsetenv("DIRECT")
+	for _, name := range []string{"FROM_SOURCED_FILE", "DIRECT"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatalf("removing the variable %s: %v", name, err)
+		}
+	}
 
 	if err := SourceEnvFile(t.Context(), "envrc"); err != nil {
 		t.Fatalf("SourceEnvFile failed: %v", err)
