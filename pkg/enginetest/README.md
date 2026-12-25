@@ -29,6 +29,18 @@ The second argument is the root of the repository. Run `forge build` first, beca
 | A build refuses a wrong platform and a platform that the engine does not declare | kind `builder` |
 | A build never writes `go.mod` or `go.sum` | kind `builder` |
 
+## Examples in the guides
+
+`TestEveryGuide` reads each YAML example in each Markdown file of the repository. Write the test with the build tag `unit`:
+
+```go
+func TestForgeAcceptsEveryKeyThatAGuideShows(t *testing.T) {
+	enginetest.TestEveryGuide(t, "..")
+}
+```
+
+The test fails when an example shows a key that forge or the engine refuses, or an engine that forge no longer has. The test knows the engines of the repository and the engines of forge. The settings of any other engine stay unchecked.
+
 ## Engines that declare `frozen`
 
 A frozen build refuses a lockfile that misses an entry. `TestAFrozenBuild` tests one engine that declares `frozen: true`. The function needs the spec that makes the engine compile a Go module, so the caller passes this spec.
