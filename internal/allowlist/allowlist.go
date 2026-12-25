@@ -41,6 +41,10 @@ func Address(address string) error {
 		return err
 	}
 
+	if err := RefuseLogin(address); err != nil {
+		return fmt.Errorf("forge denies it: %w", err)
+	}
+
 	bare, _, _ := strings.Cut(address, "@")
 	bare = withLowerCaseHost(bare)
 
@@ -57,6 +61,10 @@ func Address(address string) error {
 
 func Remote(remote string) error {
 	if filepath.IsAbs(remote) {
+		if err := RefuseLogin(remote); err != nil {
+			return fmt.Errorf("forge denies it: %w", err)
+		}
+
 		_, err := Directory(remote)
 
 		return err

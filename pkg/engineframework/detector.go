@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 )
@@ -40,16 +41,18 @@ import (
 //	// cmd = "go"
 //	// args = ["run", "github.com/alexandremahdhaoui/forge/cmd/go-dependency-detector@v0.9.0"]
 func ResolveDetector(detectorURI, forgeVersion string) (cmd string, args []string, err error) {
+	if err := allowlist.RefuseLogin(detectorURI); err != nil {
+		return "", nil, err
+	}
+
 	if strings.HasPrefix(detectorURI, "go://") {
 		return "", nil, fmt.Errorf("%s: %s", detectorURI, engineresolver.GoSchemeError)
 	}
 
-	// Validate URI starts with forge://
 	if !strings.HasPrefix(detectorURI, "forge://") {
 		return "", nil, fmt.Errorf("unsupported detector protocol: %s (must start with forge://)", detectorURI)
 	}
 
-	// Extract detector name from URI
 	detectorName := strings.TrimPrefix(detectorURI, "forge://")
 	if detectorName == "" {
 		return "", nil, fmt.Errorf("empty detector name after forge://")

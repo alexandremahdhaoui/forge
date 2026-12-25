@@ -433,6 +433,30 @@ func TestARefusedAddressIsPrintedWithoutItsPassword(t *testing.T) {
 		"forge://evil.com/a/b/cmd/tool@v1.0.0":          "forge://evil.com/a/b/cmd/tool@v1.0.0",
 		"https://evil.com:8443/a/b.git":                 "https://evil.com:8443/a/b.git",
 		"/home/user/a@b":                                "/home/user/a@b",
+		"SECRET@evil.com/a/b":                           "evil.com/a/b",
+		"SECRET@evil.com":                               "evil.com",
+		"SECRET@localhost:8080/a":                       "localhost:8080/a",
+		"SECRET@evil.com:a/b.git":                       "evil.com:a/b.git",
+		"forge://SECRET@evil.com/a/b":                   "forge://evil.com/a/b",
+		"forge://SECRET@evil.com/a/b@v1.0.0":            "forge://evil.com/a/b@v1.0.0",
+		"forge://user%3ASECRET@evil.com/a/b":            "forge://evil.com/a/b",
+		"forge://evil.com/a/b?token=SECRET":             "forge://evil.com/a/b",
+		"evil.com/a/b?token=SECRET":                     "evil.com/a/b",
+		"evil.com/a/b?token=x@SECRET":                   "evil.com/a/b",
+		"evil.com/a/b@v1.0.0?token=SECRET":              "evil.com/a/b@v1.0.0",
+		"https://evil.com/a/b.git#SECRET":               "https://evil.com/a/b.git",
+		"https://evil.com/a/b.git#x?token=SECRET":       "https://evil.com/a/b.git",
+		"https://user:SE?CRET#SECRET@evil.com/a/b":      "https://evil.com/a/b",
+		"https://git:SECRET@evil.com/a/b":               "https://evil.com/a/b",
+		"https://SECRET%40evil.com/a/b":                 "https://",
+		"/https://user:SECRET@evil.com/a/b":             "evil.com/a/b",
+		"//SECRET@evil.com/a/b":                         "evil.com/a/b",
+		"git@evil.com:a/b.git@v1.0.0":                   "git@evil.com:a/b.git@v1.0.0",
+		"ssh://git@evil.com/a/b.git":                    "ssh://git@evil.com/a/b.git",
+		"evil.com:8443/a/b/cmd/tool@v1.0.0":             "evil.com:8443/a/b/cmd/tool@v1.0.0",
+		"forge://evil.com:8443/a/b/cmd/tool@v1.0.0":     "forge://evil.com:8443/a/b/cmd/tool@v1.0.0",
+		"forge://go-build@v1.0.0":                       "forge://go-build@v1.0.0",
+		"forge://go-build@main":                         "forge://go-build@main",
 	} {
 		assert.Equal(t, shown, WithoutLogin(address), address)
 
@@ -444,4 +468,19 @@ func TestARefusedAddressIsPrintedWithoutItsPassword(t *testing.T) {
 
 	allow(t, "https://user:SECRET@evil.com/a/b")
 	assert.NotContains(t, Address("evil.com/a/b").Error(), "SECRET")
+}
+
+func TestTheAnswerOfAProgramShowsNoPartOfTheLogin(t *testing.T) {
+	const address = "https://us%40er:SEC%2FRET@evil.com/charts?token=TO%2BKEN&plain#FRAGMENT"
+
+	for answer, shown := range map[string]string{
+		"cannot reach " + address:                                   "cannot reach https://evil.com/charts",
+		"cannot reach https://evil.com/charts/index.yaml?token=T0K": "cannot reach https://evil.com/charts/index.yaml",
+		`Get "https://other.com/a?key=T0K": refused`:                `Get "https://other.com/a": refused`,
+		"the password SEC/RET of us@er is wrong":                    "the password *** of *** is wrong",
+		"the token TO+KEN and TO%2BKEN and FRAGMENT":                "the token *** and *** and ***",
+		"no login here": "no login here",
+	} {
+		assert.Equal(t, shown, TextWithoutLogin(answer, address))
+	}
 }

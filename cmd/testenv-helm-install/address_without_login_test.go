@@ -21,29 +21,86 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestTheAddressOfAChartIsPrintedWithoutItsPassword(t *testing.T) {
-	const address = "https://user:SECRET@127.0.0.1:1/charts"
+const programThatRepeatsTheAddress = `#!/bin/sh
+for argument in "$@"; do
+	case "$argument" in
+	*://*)
+		echo "cannot reach $argument"
+		echo "cannot reach $(echo "$argument" | sed 's|?|/index.yaml?|')"
+		echo "the login SECRET is wrong"
+		;;
+	esac
+done
+exit 1
+`
 
-	directory := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(directory, "helm"), []byte("#!/bin/sh\necho \"cannot reach $4\"\nexit 1\n"), 0o755))
-	t.Setenv("PATH", directory+":"+os.Getenv("PATH"))
+func recordedLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
 
 	var logged bytes.Buffer
 	log.SetOutput(&logged)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 
-	_, _, err := privateHelmRepo(address)
-	require.ErrorContains(t, err, "cannot reach https://127.0.0.1:1/charts")
-	assert.NotContains(t, err.Error(), "SECRET")
+	return &logged
+}
 
-	_, _, err = cloneGitRepository(ChartSpec{Url: address, GitBranch: "main", ChartPath: "a"}, t.TempDir())
-	require.ErrorContains(t, err, "failed to clone git repository https://127.0.0.1:1/charts")
+func TestNoMessageAboutAChartShowsTheLoginOfItsAddress(t *testing.T) {
+	directory := t.TempDir()
+	for _, program := range []string{"helm", "git"} {
+		require.NoError(t, os.WriteFile(filepath.Join(directory, program), []byte(programThatRepeatsTheAddress), 0o755))
+	}
+
+	t.Setenv("PATH", directory+":"+os.Getenv("PATH"))
+
+	for _, address := range []string{
+		"https://user:SECRET@127.0.0.1:1/charts/app",
+		"https://SECRET@127.0.0.1:1/charts/app",
+		"https://127.0.0.1:1/charts/app?token=SECRET",
+		"https://127.0.0.1:1/charts/app#SECRET",
+	} {
+		oci := strings.Replace(address, "https://", "oci://", 1)
+
+		for name, chart := range map[string]ChartSpec{
+			"helm-repo": {Name: "a", SourceType: "helm-repo", Url: address, ChartName: "a"},
+			"git":       {Name: "a", SourceType: "git", Url: address, GitBranch: "main", ChartPath: "a"},
+			"oci":       {Name: "a", SourceType: "oci", Url: oci},
+		} {
+			t.Run(name+" "+address, func(t *testing.T) {
+				logged := recordedLog(t)
+
+				err := installChart(chart, "kubeconfig")
+				if name == "oci" && strings.Contains(address, "@") {
+					require.ErrorContains(t, err, "invalid OCI URL")
+				} else {
+					require.ErrorContains(t, err, "cannot reach ")
+					assert.Contains(t, err.Error(), "://127.0.0.1:1/charts/app")
+				}
+
+				assert.NotContains(t, err.Error(), "SECRET")
+				assert.NotContains(t, logged.String(), "SECRET")
+			})
+		}
+	}
+}
+
+func TestTheAddressOfABucketIsShownWithoutItsLogin(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "a")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "b")
+	t.Setenv("AWS_MAX_ATTEMPTS", "1")
+
+	logged := recordedLog(t)
+
+	err := installChart(ChartSpec{
+		Name: "a", SourceType: "s3", Url: "http://SECRET@127.0.0.1:1", S3BucketName: "b", ChartPath: "a.tgz",
+	}, "kubeconfig")
+	require.ErrorContains(t, err, "failed to download chart from S3")
 	assert.NotContains(t, err.Error(), "SECRET")
 	assert.NotContains(t, logged.String(), "SECRET")
 }
