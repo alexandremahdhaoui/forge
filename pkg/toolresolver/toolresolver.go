@@ -22,11 +22,12 @@
 //     a store exists)
 //  4. PATH
 //  5. `go run module@version` - and the version is always a pin: the ref's
-//     own, the running binary's recorded dependency on the module, or a
-//     companion pin stamped at release time. Never latest.
+//     own, the running binary's recorded dependency on the module, or for
+//     forge-factory the release of the running forge. Never latest.
 package toolresolver
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -39,6 +40,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
+	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 )
 
 // Sources name where an invocation came from, for logs and doctor output.
@@ -108,15 +110,7 @@ func WorkspaceToolInStore(dir workdir.Directory, name string) (string, bool) {
 // ForgeFactoryModule is the main package forge delegates workspace verbs to.
 const ForgeFactoryModule = "github.com/alexandremahdhaoui/forge-factory/cmd/forge-factory"
 
-// companionForgeFactory pins the forge-factory this forge build ships with -
-// a commit sha, because forge-factory publishes no tags. The release
-// pipeline overrides it with
-//
-//	-ldflags "-X github.com/alexandremahdhaoui/forge/pkg/toolresolver.companionForgeFactory=<sha>"
-//
-// and until then the source carries the last sha the workspace pipeline
-// proved against this forge.
-var companionForgeFactory = "d37002e4281fa6b29203c830da9d52dd5cd14edf"
+const forgeFactoryOfAnUnknownForge = "v0.61.0"
 
 // CompanionRevision is the distribution revision id a released binary
 // shipped with. Empty on dev builds; release builds stamp it with -ldflags.
@@ -232,23 +226,24 @@ func (r Resolver) Resolve(ref Ref) (Invocation, error) {
 	return Invocation{Path: "go", Args: []string{"run", ref.Module + "@" + version}, Source: SourceGoRun}, nil
 }
 
-// ForgeFactory resolves the forge-factory companion for delegation: the
-// workspace copy in local mode, then the pinned store view a released
-// binary ships with, then PATH, then go run at the pinned companion sha -
-// never latest.
 func ForgeFactory() (Invocation, error) {
-	r := Resolver{
-		StoreLookup: DefaultStoreLookup,
-		PinVersion: func(module string) string {
-			if v := DepVersion(module); v != "" {
-				return v
-			}
+	return resolveForgeFactory(Resolver{StoreLookup: DefaultStoreLookup}, engineversion.OfForge("dev"))
+}
 
-			return companionForgeFactory
-		},
+func resolveForgeFactory(r Resolver, versionOfForge string) (Invocation, error) {
+	r.PinVersion = func(module string) string {
+		return cmp.Or(DepVersion(module), forgeFactoryReleasedWith(versionOfForge))
 	}
 
 	return r.Resolve(Ref{Name: "forge-factory", Module: ForgeFactoryModule})
+}
+
+func forgeFactoryReleasedWith(versionOfForge string) string {
+	if release, released := forgepath.ReleaseBefore(versionOfForge); released {
+		return release
+	}
+
+	return forgeFactoryOfAnUnknownForge
 }
 
 // StoreDir answers the store root: FORGE_STORE_DIR, else the user cache's
