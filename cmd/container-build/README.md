@@ -16,8 +16,8 @@ and each of them fails silently rather than loudly.
 - **It needs a container engine.** `CONTAINER_BUILD_ENGINE` is required, and
   it is docker, podman or kaniko-in-docker. There is no daemonless path.
 
-Its only use in this repo today is `for-testing-purposes`, which builds
-`FROM alpine:latest` and one `RUN echo test`.
+The repository forge-testenv uses the engine for `for-testing-purposes`, the
+small image of its cluster tests. No build of forge itself uses the engine.
 
 ## Use container-build-simple instead when there are no RUN steps
 
