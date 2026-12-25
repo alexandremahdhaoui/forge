@@ -397,6 +397,7 @@ The tools in `cmd/`, built with Go 1.25.0:
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
+| testenv-stack | `cmd/testenv-stack` | Test Environment | `create`, `delete` |
 | testenv-stub | `cmd/testenv-stub` | Test Environment | `create`, `get`, `list`, `delete` |
 | go-test | `cmd/go-test` | Test Runner | `run` |
 | go-lint-tags | `cmd/go-lint-tags` | Test Runner | `run` |

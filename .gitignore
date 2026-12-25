@@ -36,6 +36,7 @@ tmp/
 /go-gen-protobuf
 /go-gen-bpf
 /testenv-stub
+/testenv-stack
 /go-verify-license
 /go-test
 /generic-test-runner

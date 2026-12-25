@@ -65,6 +65,39 @@ engines:
     engine: ./cmd/license-header
   - alias: license-lint
     engine: ./cmd/license-lint
+  - alias: testenv-stack
+    engine: ./cmd/testenv-stack
+
+  - alias: demo-stack
+    type: testenv
+    testenv:
+      - engine: forge://testenv-stack
+        spec:
+          services:
+            - name: demo
+              binary: ./build/bin/demo-stack
+              args:
+                - serve
+                - --listen
+                - "127.0.0.1:@port.main@"
+              addrEnv: DEMO_ADDR
+              ports:
+                - main
+              ready:
+                kind: tcp
+                port: main
+              readyTimeoutSeconds: 15
+              after:
+                - command: ./build/bin/demo-stack
+                  args:
+                    - token
+                  export: DEMO_TOKEN_ID
+                  jsonPath: token.id
+                - command: ./build/bin/demo-stack
+                  args:
+                    - token
+                  export: DEMO_TOKEN_LINE
+                  regex: '"id":"([^"]+)"'
 
 # -- test defines the test stages and their configuration
 # The CLI as a first class run target. Every toolchain runnable declares
@@ -121,6 +154,19 @@ test:
       packages:
         - ./test/e2erun/...
 
+  - name: demo-testenv-stack
+    runner: forge://generic-test-runner
+    testenv: alias://demo-stack
+    needs:
+      - demo-stack
+    spec:
+      command: ./build/bin/demo-stack
+      args:
+        - check
+        - DEMO_ADDR_MAIN
+        - DEMO_TOKEN_ID=demo-token
+        - DEMO_TOKEN_LINE=demo-token
+
 # -- build defines the artifacts to build
 
   # Generated code is committed and read straight from the repo, and nothing
@@ -169,6 +215,17 @@ build:
     platforms:
       - linux/amd64
       - linux/arm64
+  - name: testenv-stack
+    src: ./cmd/testenv-stack
+    dest: ./build/bin
+    engine: forge://go-build
+    platforms:
+      - linux/amd64
+      - linux/arm64
+  - name: demo-stack
+    src: ./demo/testenv-stack
+    dest: ./build/bin
+    engine: forge://go-build
   - name: go-test
     src: ./cmd/go-test
     dest: ./build/bin
@@ -340,6 +397,9 @@ build:
     engine: forge://forge-dev
   - name: gen-testenv-stub
     src: ./cmd/testenv-stub
+    engine: forge://forge-dev
+  - name: gen-testenv-stack
+    src: ./cmd/testenv-stack
     engine: forge://forge-dev
   - name: gen-testenv
     src: ./cmd/testenv

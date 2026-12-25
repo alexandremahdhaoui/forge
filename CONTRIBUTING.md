@@ -74,6 +74,7 @@ go run ./cmd/forge test run unit-nonroot     # Run unit tests as a user who cann
 go run ./cmd/forge test run integration      # Run tests that start real programs and need no cluster
 go run ./cmd/forge test run e2e              # Run the cases in test/e2e/testdata
 go run ./cmd/forge test run e2e-run          # Run the tests of forge run
+go run ./cmd/forge test run demo-testenv-stack # Start a program with testenv-stack and check its address
 go run ./cmd/forge test run generated        # Verify that a build changes no committed file
 ```
 
@@ -116,11 +117,12 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `go-build` | Builds Go binaries with git version injection via ldflags. |
 | `generic-builder` | Wraps any shell command as a build step. |
 
-**Test Environment (2):**
+**Test Environment (3):**
 
 | Tool | Purpose |
 |---|---|
 | `testenv` | Testenv chain orchestrator. Runs sub-engines sequentially, propagating env vars. |
+| `testenv-stack` | Starts several programs on free ports for a test and passes their addresses to the test. |
 | `testenv-stub` | Stub testenv for fast testing without real resources. |
 
 **Test Runners (3):**
