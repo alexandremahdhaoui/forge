@@ -18,7 +18,7 @@ package main
 
 import (
 	"os/exec"
-	"slices"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -29,6 +29,8 @@ import (
 )
 
 const kanikoImage = "gcr.io/kaniko-project/executor:latest"
+
+var anImageDisappearedDuringTheRemoval = regexp.MustCompile(`reading image \\?"[0-9a-f]{64}\\?": locating image with ID \\?"[0-9a-f]{64}\\?": image not known`)
 
 func (b *trialBuild) skipWithoutRuntime(t *testing.T) {
 	t.Helper()
@@ -44,18 +46,6 @@ func (b *trialBuild) skipWithoutRuntime(t *testing.T) {
 	if answer, err := exec.Command(b.runtime, "pull", kanikoImage).CombinedOutput(); err != nil {
 		t.Skipf("the image of kaniko is not available: %s", answer)
 	}
-}
-
-func (b *trialBuild) lines(t *testing.T, args ...string) []string {
-	t.Helper()
-
-	output, err := exec.Command(b.runtime, args...).Output()
-	require.NoError(t, err)
-
-	lines := strings.Fields(string(output))
-	slices.Sort(lines)
-
-	return slices.Compact(lines)
 }
 
 func (b *trialBuild) images(t *testing.T) []string {
@@ -82,9 +72,21 @@ func (b *trialBuild) containers(t *testing.T) []string {
 func (b *trialBuild) deleteImages(t *testing.T) {
 	t.Helper()
 
-	for _, tag := range b.tags(t) {
-		answer, err := exec.Command(b.runtime, "rmi", tag).CombinedOutput()
+	parentsMayStay := false
+
+	remove := func(images ...string) {
+		answer, err := exec.Command(b.runtime, append([]string{"rmi"}, images...)...).CombinedOutput()
 		assert.NoError(t, err, string(answer))
+
+		parentsMayStay = parentsMayStay || anImageDisappearedDuringTheRemoval.Match(answer)
+	}
+
+	for _, tag := range b.tags(t) {
+		remove(tag)
+	}
+
+	if parents := b.images(t); parentsMayStay && len(parents) > 0 {
+		remove(parents...)
 	}
 
 	assert.Empty(t, b.images(t))
