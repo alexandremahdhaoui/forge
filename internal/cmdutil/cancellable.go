@@ -15,8 +15,13 @@
 package cmdutil
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -48,12 +53,40 @@ func endProcessGroup(leader int) error {
 	}
 
 	for limit := time.Now().Add(timeToEndAfterACancel); time.Now().Before(limit); time.Sleep(pauseBetweenTwoLooks) {
-		if syscall.Kill(-leader, 0) != nil {
-			return nil
+		if !Runs(-leader) {
+			break
 		}
 	}
 
 	_ = syscall.Kill(-leader, syscall.SIGKILL)
 
 	return nil
+}
+
+func Runs(processOrNegativeGroup int) bool {
+	if syscall.Kill(processOrNegativeGroup, 0) != nil {
+		return false
+	}
+
+	descriptions, _ := filepath.Glob("/proc/[0-9]*/stat")
+
+	return len(descriptions) == 0 || slices.ContainsFunc(descriptions, func(description string) bool {
+		process, group, ended := readProcess(description)
+
+		return !ended && (process == processOrNegativeGroup || group == -processOrNegativeGroup)
+	})
+}
+
+func readProcess(description string) (process, group int, ended bool) {
+	text, err := os.ReadFile(description)
+	if err != nil {
+		return 0, 0, true
+	}
+
+	var state string
+
+	_, _ = fmt.Sscan(string(text), &process)
+	_, _ = fmt.Sscan(string(text[bytes.LastIndexByte(text, ')')+1:]), &state, new(int), &group)
+
+	return process, group, state == "Z" || state == "X"
 }

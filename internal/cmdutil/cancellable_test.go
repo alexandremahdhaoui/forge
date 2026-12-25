@@ -18,8 +18,8 @@ package cmdutil
 
 import (
 	"context"
-	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -61,9 +61,33 @@ func runs(t *testing.T, directory string) bool {
 	pid, err := strconv.Atoi(strings.TrimSpace(string(text)))
 	require.NoError(t, err)
 
-	state, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	return Runs(pid)
+}
 
-	return err == nil && !strings.Contains(string(state), ") Z ")
+func TestAGroupWithOnlyAZombieHasEnded(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	leader := CommandThatEndsWith(ctx, "sleep", "300")
+	require.NoError(t, leader.Start())
+
+	zombie := exec.Command("sleep", "300")
+	zombie.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: leader.Process.Pid}
+	require.NoError(t, zombie.Start())
+	t.Cleanup(func() {
+		_ = zombie.Process.Kill()
+		_ = zombie.Wait()
+	})
+
+	assert.True(t, Runs(zombie.Process.Pid))
+	assert.True(t, Runs(-leader.Process.Pid))
+
+	cancelled := time.Now()
+	cancel()
+	require.Error(t, leader.Wait())
+	assert.Less(t, time.Since(cancelled), timeToEndAfterACancel)
+
+	assert.NoError(t, syscall.Kill(zombie.Process.Pid, 0), "the process is no zombie, so the test proves nothing")
+	assert.False(t, Runs(zombie.Process.Pid))
+	assert.False(t, Runs(-leader.Process.Pid))
 }
 
 func TestACancelAsksEveryProcessOfTheGroupToEnd(t *testing.T) {
