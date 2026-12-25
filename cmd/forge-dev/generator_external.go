@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/mcpcaller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"gopkg.in/yaml.v3"
@@ -119,7 +120,7 @@ type cellPaths struct {
 }
 
 func generateExternal(call externalCall) (*cellPaths, error) {
-	srcDir, config, generatorURI := call.srcDir, call.config, call.generator
+	srcDir, config, generatorURI := call.srcDir, call.config, allowlist.WithoutLogin(call.generator)
 
 	model := GeneratorModel{
 		Name:        config.Name,
@@ -157,7 +158,7 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 
 	caller := newGeneratorCaller()
 
-	command, args, err := caller.ResolveEngine(generatorURI)
+	command, args, err := caller.ResolveEngine(call.generator)
 	if err != nil {
 		return nil, call.refuseTheGenerator(fmt.Errorf("resolving generator %s: %w", generatorURI, err))
 	}

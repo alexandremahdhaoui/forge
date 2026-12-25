@@ -21,6 +21,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
@@ -44,7 +45,7 @@ func (t text) shownText(value *yaml.Node) string {
 		return ""
 	}
 
-	return value.Value
+	return allowlist.WithoutLogin(value.Value)
 }
 
 func withSpace(word string) string {

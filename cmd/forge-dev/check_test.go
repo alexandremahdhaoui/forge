@@ -326,6 +326,21 @@ func TestAGeneratorOutsideOfTheAllowListIsMarkedAtItsKeyAndNeverStarts(t *testin
 	require.Contains(t, found[0], dir+"/forge-dev.yaml:3:1: generator: resolving generator forge://example.com/org/gui-gen/engines/gui-gen: forge does not start")
 }
 
+func TestNoRefusalShowsTheLoginInTheAddressOfAGenerator(t *testing.T) {
+	for _, scheme := range []string{"forge://", "https://"} {
+		dir := writeCellWithEveryDocument(t)
+		path := filepath.Join(dir, "forge-dev.yaml")
+		text := strings.Replace(cellWithEveryDocument, "forge://example.com", scheme+"user:SECRET@example.com", 1)
+		require.NoError(t, os.WriteFile(path, []byte(text), 0o600))
+
+		found := checkCell(t, CheckInput{Src: dir})
+
+		require.Len(t, found, 1)
+		require.Contains(t, found[0], scheme+"example.com/org/gui-gen/engines/gui-gen")
+		require.NotContains(t, found[0], "SECRET")
+	}
+}
+
 func TestACheckStartsNoGeneratorInADirectoryOutsideOfTheAllowList(t *testing.T) {
 	dir := writeCellWithEveryDocument(t)
 	allowlisttest.Allow(t, "example.com")
