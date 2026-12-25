@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/internal/golangcilint"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -52,7 +53,7 @@ func projectWhereTheLinterSays(t *testing.T, forgeYAML, answer string, exitCode 
 	require.NoError(t, os.WriteFile(filepath.Join(programs, "answer"), []byte(answer), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(programs, "golangci-lint"), []byte(`#!/bin/sh
 case "$*" in
---version) echo "golangci-lint has version 2.13.1" ;;
+--version) echo "golangci-lint has version `+golangcilint.Version+`" ;;
 "run --fix=false") while IFS= read -r line; do echo "$line"; done < `+programs+`/answer; exit `+exitCode+` ;;
 *) echo "wrong arguments $*"; exit 9 ;;
 esac
@@ -144,7 +145,7 @@ func TestAnArgumentThatWritesAFileIsRefusedByNameAndChangesNoFile(t *testing.T) 
 			require.NoError(t, os.WriteFile("main.go", []byte("package main\n"), 0o644))
 			require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte(`#!/bin/sh
 case "$1" in
---version) echo "golangci-lint has version 2.13.1" ;;
+--version) echo "golangci-lint has version `+golangcilint.Version+`" ;;
 *) echo changed > main.go ;;
 esac
 `), 0o755))
@@ -166,7 +167,7 @@ func TestTheSettingsReachTheLinterAfterTheOrderToChangeNoFile(t *testing.T) {
 	received := filepath.Join(t.TempDir(), "received")
 	require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte(`#!/bin/sh
 case "$1" in
---version) echo "golangci-lint has version 2.13.1" ;;
+--version) echo "golangci-lint has version `+golangcilint.Version+`" ;;
 *) echo "$*" > `+received+` ;;
 esac
 `), 0o755))

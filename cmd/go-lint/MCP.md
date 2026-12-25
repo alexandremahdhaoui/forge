@@ -94,7 +94,7 @@ forge test-all
 
 ## Environment Variables
 
-- **GOLANGCI_LINT_VERSION**: Version of golangci-lint to use (default: `v2.13.1`)
+- **GOLANGCI_LINT_VERSION**: Version of golangci-lint to use. The default stands in [Which version of golangci-lint runs?](docs/usage.md#which-version-of-golangci-lint-runs)
 
 ## Exit Behavior
 

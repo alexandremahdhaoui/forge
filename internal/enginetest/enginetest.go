@@ -83,7 +83,6 @@ func TestVersionCommand(t *testing.T, engine Engine) {
 	}
 }
 
-// TestMCPMode tests that the engine supports MCP mode (if applicable).
 func TestMCPMode(t *testing.T, engine Engine) {
 	t.Helper()
 
@@ -101,7 +100,6 @@ func TestMCPMode(t *testing.T, engine Engine) {
 
 		cmd := exec.CommandContext(ctx, engine.BinaryPath, "--mcp")
 
-		// MCP servers should communicate via stdin/stdout
 		stdin, err := cmd.StdinPipe()
 		if err != nil {
 			t.Fatalf("Failed to create stdin pipe: %v", err)
@@ -116,19 +114,16 @@ func TestMCPMode(t *testing.T, engine Engine) {
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 
-		// Start the MCP server
 		if err := cmd.Start(); err != nil {
 			t.Fatalf("Failed to start MCP server: %v", err)
 		}
 
-		// Send a simple MCP initialize request (JSON-RPC 2.0)
 		initRequest := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0.0"}}}` + "\n"
 
 		if _, err := stdin.Write([]byte(initRequest)); err != nil {
 			t.Fatalf("Failed to write to stdin: %v", err)
 		}
 
-		// Read response (with timeout)
 		responseChan := make(chan string, 1)
 		go func() {
 			buf := make([]byte, 4096)
@@ -140,33 +135,28 @@ func TestMCPMode(t *testing.T, engine Engine) {
 
 		select {
 		case response := <-responseChan:
-			// Check that we got a JSON-RPC response
 			if !strings.Contains(response, "jsonrpc") {
 				t.Errorf("Expected JSON-RPC response, got: %s", response)
 			}
 		case <-time.After(2 * time.Second):
-			// It's okay if we don't get a response immediately
-			// Just verify the process started without error
 			t.Log("No immediate response from MCP server (this is okay)")
 		}
 
-		// Clean up
 		_ = stdin.Close()
 
-		// Wait for process to exit or kill it
-		done := make(chan error, 1)
+		ended := make(chan struct{})
 		go func() {
-			done <- cmd.Wait()
+			defer close(ended)
+			_ = cmd.Wait()
 		}()
 
 		select {
-		case <-done:
+		case <-ended:
 		case <-time.After(1 * time.Second):
 			_ = cmd.Process.Kill()
-			<-done
+			<-ended
 		}
 
-		// Check stderr for obvious errors
 		stderrOutput := stderr.String()
 		if strings.Contains(stderrOutput, "panic") {
 			t.Errorf("MCP server panicked: %s", stderrOutput)

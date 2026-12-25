@@ -24,8 +24,9 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 )
 
+const Version = "v2.16.0"
+
 const (
-	defaultVersion  = "v2.13.1"
 	versionVariable = "GOLANGCI_LINT_VERSION"
 	module          = "github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
 )
@@ -34,7 +35,7 @@ var writtenVersion = regexp.MustCompile(`has version v?(\S+)`)
 
 func Command(args ...string) (*exec.Cmd, error) {
 	wanted := os.Getenv(versionVariable)
-	download := exec.Command("go", append([]string{"run", module + "@" + cmp.Or(wanted, defaultVersion)}, args...)...)
+	download := exec.Command("go", append([]string{"run", module + "@" + cmp.Or(wanted, Version)}, args...)...)
 
 	path, err := exec.LookPath("golangci-lint")
 	if err != nil {
@@ -47,13 +48,13 @@ func Command(args ...string) (*exec.Cmd, error) {
 	}
 
 	switch {
-	case found == cmp.Or(wanted, defaultVersion):
+	case found == cmp.Or(wanted, Version):
 		return exec.Command(path, args...), nil
 	case wanted != "":
 		return download, nil
 	default:
 		return nil, fmt.Errorf("golangci-lint %s stands at %s and forge runs %s, install %s with \"go install %s@%s\", or set %s=%s to keep your version",
-			found, path, defaultVersion, defaultVersion, module, defaultVersion, versionVariable, found)
+			found, path, Version, Version, module, Version, versionVariable, found)
 	}
 }
 
