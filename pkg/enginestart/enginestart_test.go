@@ -17,6 +17,7 @@
 package enginestart
 
 import (
+	"debug/buildinfo"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,12 +53,22 @@ func install(t *testing.T, bin, module, name string) *debug.BuildInfo {
 	require.NoError(t, os.WriteFile(filepath.Join(source, "go.mod"), []byte("module "+module+"\n\ngo 1.26\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(source, "cmd", name, "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o600))
 
-	build := exec.Command("go", "build", "-o", filepath.Join(bin, name), "./cmd/"+name)
-	build.Dir = source
-	output, err := build.CombinedOutput()
-	require.NoError(t, err, string(output))
+	for _, command := range [][]string{
+		{"git", "init", "-q"},
+		{"git", "add", "-A"},
+		{"git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x"},
+		{"go", "build", "-buildvcs=true", "-o", filepath.Join(bin, name), "./cmd/" + name},
+	} {
+		step := exec.Command(command[0], command[1:]...)
+		step.Dir = source
+		output, err := step.CombinedOutput()
+		require.NoError(t, err, string(output))
+	}
 
-	return &debug.BuildInfo{Main: debug.Module{Path: module, Version: "(devel)"}}
+	program, err := buildinfo.ReadFile(filepath.Join(bin, name))
+	require.NoError(t, err)
+
+	return program
 }
 
 func TestAProgramOfAnotherRepositoryWithTheSameLastWordOnPATHIsNeverStarted(t *testing.T) {
@@ -73,26 +84,43 @@ func TestAnInstalledProgramOfTheSameBuildIsStarted(t *testing.T) {
 	bin := outsideOfEveryWorkspace(t)
 	self := install(t, bin, "github.com/a/tools", "ci-state-git")
 
-	for _, version := range []string{"dev", "v0.59.0", "v0.59.0-dirty"} {
-		start, err := resolve("forge://github.com/a/tools/cmd/ci-state-git", version, self)
-		require.NoError(t, err)
-		require.Equal(t, Program{Path: filepath.Join(bin, "ci-state-git")}, start)
+	for _, address := range []string{
+		"forge://ci-state-git",
+		"forge://github.com/a/tools/cmd/ci-state-git",
+		"forge://github.com/a/tools/cmd/ci-state-git@" + self.Main.Version,
+	} {
+		for _, version := range []string{"dev", self.Main.Version, self.Main.Version + "+dirty"} {
+			start, err := resolve(address, version, self)
+			require.NoError(t, err)
+			require.Equal(t, Program{Path: filepath.Join(bin, "ci-state-git")}, start)
+		}
 	}
 }
 
 func TestAnInstalledProgramOfAnotherBuildIsNeverStarted(t *testing.T) {
 	bin := outsideOfEveryWorkspace(t)
 	self := install(t, bin, "github.com/a/tools", "ci-state-git")
-	self.Settings = []debug.BuildSetting{{Key: "vcs.revision", Value: "736271613b35"}}
 
-	start, err := resolve("forge://github.com/a/tools/cmd/ci-state-git", "v0.59.0", self)
-	require.NoError(t, err)
-	require.Equal(t, "go", start.Path)
+	for _, settings := range [][]debug.BuildSetting{{{Key: "vcs.revision", Value: "736271613b35"}}, nil} {
+		self.Settings = settings
 
-	self.Settings = nil
-	start, err = resolve("forge://github.com/a/tools/cmd/ci-state-git@v0.57.0", "v0.59.0", self)
-	require.NoError(t, err)
-	require.Equal(t, []string{"run", "github.com/a/tools/cmd/ci-state-git@v0.57.0"}, start.Args)
+		_, err := resolve("forge://github.com/a/tools/cmd/ci-state-git", "dev", self)
+		require.ErrorIs(t, err, ErrNoVersion)
+	}
+}
+
+func TestAnInstalledProgramNeverStartsForAReleasedVersion(t *testing.T) {
+	bin := outsideOfEveryWorkspace(t)
+	self := install(t, bin, "github.com/a/tools", "ci-state-git")
+
+	for address, version := range map[string]string{
+		"forge://github.com/a/tools/cmd/ci-state-git":         "v0.59.0",
+		"forge://github.com/a/tools/cmd/ci-state-git@v0.57.0": "v0.57.0",
+	} {
+		start, err := resolve(address, "v0.59.0", self)
+		require.NoError(t, err)
+		require.Equal(t, []string{"run", "github.com/a/tools/cmd/ci-state-git@" + version}, start.Args)
+	}
 }
 
 func TestAnEngineOfAnotherRepositoryGetsTheReleaseBeforeTheBuildOfTheTool(t *testing.T) {

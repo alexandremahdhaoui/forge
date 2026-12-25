@@ -74,7 +74,7 @@ func TestAnUnregisteredShortNameFallsThroughToForge(t *testing.T) {
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 	Use(Registry{})
 
-	inv, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	inv, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestARegistryEntryMayNotNameAnotherShortName(t *testing.T) {
 	Use(Registry{inner: map[string]string{"mine": "forge://go-build"}, innerDir: t.TempDir()})
 	t.Cleanup(func() { Use(Registry{}) })
 
-	_, err := ResolveForgeURI("forge://mine", "v1.2.3")
+	_, err := ResolveForgeURI("forge://mine", "v0.60.0")
 	if err == nil || !strings.Contains(err.Error(), "mine") || !strings.Contains(err.Error(), "short name") {
 		t.Fatalf("expected a refusal naming the entry, got %v", err)
 	}
@@ -145,5 +145,33 @@ func writeFile(t *testing.T, path, content string) {
 
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestABrokenDeclarationStopsOnlyItsOwnEngine(t *testing.T) {
+	repository := t.TempDir()
+	writeFile(t, filepath.Join(repository, "forge.yaml"), "factory:\n  module: example.com/tools\nbuild:\n  - src: ./cmd/probe\n  - src: ./cmd/go-test\n")
+	writeFile(t, filepath.Join(repository, "cmd", "probe", "forge-dev.yaml"), "kind: builder\n")
+	writeFile(t, filepath.Join(repository, "cmd", "go-test", "forge-dev.yaml"), "kind: [\n")
+
+	registry, err := Load(&forge.Spec{}, resolved(t, repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	Use(registry)
+	t.Cleanup(func() { Use(Registry{}) })
+
+	if _, _, ok := registry.Lookup("probe"); !ok {
+		t.Fatal("the engine with a correct declaration must stay")
+	}
+
+	if _, err := Locate("forge://go-build", "v0.58.1"); err != nil {
+		t.Fatalf("an engine of forge must stay: %v", err)
+	}
+
+	_, err = Locate("forge://go-test", "v0.58.1")
+	if err == nil || !strings.Contains(err.Error(), "parsing cmd/go-test/forge-dev.yaml") {
+		t.Fatalf("the broken file must stand in the message, and forge must not start its own go-test instead: %v", err)
 	}
 }

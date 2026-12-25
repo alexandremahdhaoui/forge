@@ -38,6 +38,7 @@ const FactoryEnginesPath = ".forge/engines.yaml"
 type Registry struct {
 	inner    map[string]string
 	innerDir string
+	broken   map[string]error
 	outer    map[string]string
 	outerDir string
 	members  []registrytypes.Engine
@@ -53,6 +54,13 @@ func (r Registry) Lookup(alias string) (target, dir string, ok bool) {
 	}
 
 	return "", "", false
+}
+
+func (r Registry) declares(name string) bool {
+	_, _, mapped := r.Lookup(name)
+	isMember := slices.ContainsFunc(r.members, func(member registrytypes.Engine) bool { return member.Name == name })
+
+	return mapped || isMember || r.broken[name] != nil
 }
 
 func (r Registry) member(name string) (address string, found bool, err error) {
@@ -80,7 +88,7 @@ func (r Registry) directoryOf(address string) (string, bool) {
 }
 
 func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
-	r := Registry{innerDir: specDir.Path()}
+	r := Registry{innerDir: specDir.Path(), broken: map[string]error{}}
 
 	if spec != nil {
 		r.inner = spec.Registry()
@@ -112,17 +120,29 @@ func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
 }
 
 func (r Registry) addEnginesOfTheRepository() error {
-	engines, err := engineregistry.DeclaredEngines(func(name string) ([]byte, error) {
+	engines, broken, err := engineregistry.ReadableEngines(func(name string) ([]byte, error) {
 		return os.ReadFile(filepath.Join(r.innerDir, filepath.FromSlash(name)))
 	})
 	if err != nil {
 		return fmt.Errorf("listing the engines of the repository %s: %w", r.innerDir, err)
 	}
 
+	owner := map[string]string{}
+
 	for _, engine := range engines {
-		if _, replaced := r.inner[engine.Name]; !replaced {
-			r.inner[engine.Name] = "./" + engine.Directory
+		_, mapped := r.inner[engine.Name]
+
+		switch other := owner[engine.Name]; {
+		case other != "":
+			delete(r.inner, engine.Name)
+			r.broken[engine.Name] = fmt.Errorf("%s and %s have the same last word. Write the complete address of one engine", other, engine.Directory)
+		case !mapped:
+			r.inner[engine.Name], owner[engine.Name] = "./"+engine.Directory, engine.Directory
 		}
+	}
+
+	for _, declaration := range broken {
+		r.broken[declaration.Name] = declaration.Err
 	}
 
 	return nil
@@ -226,7 +246,7 @@ func EnginesOfTheToolchain(forgeVersion string) (engines []registrytypes.Engine,
 	engines = slices.Clone(own)
 
 	release, released := forgepath.ReleaseBefore(forgeVersion)
-	if err != nil || !released {
+	if err != nil || !released || !engineregistry.HasRegistry(release) {
 		return engines, "", err
 	}
 

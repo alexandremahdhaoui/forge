@@ -26,9 +26,9 @@ import (
 )
 
 func TestNewCaller(t *testing.T) {
-	caller := NewCaller("v1.0.0")
+	caller := NewCaller("v0.58.1")
 	require.NotNil(t, caller)
-	assert.Equal(t, "v1.0.0", caller.forgeVersion)
+	assert.Equal(t, "v0.58.1", caller.forgeVersion)
 }
 
 func TestCaller_ResolveEngine_GoURI(t *testing.T) {
@@ -36,7 +36,7 @@ func TestCaller_ResolveEngine_GoURI(t *testing.T) {
 	// mode a developer .envrc enables must not leak in.
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 
-	caller := NewCaller("v1.0.0")
+	caller := NewCaller("v0.58.1")
 
 	// Test resolving a forge:// URI
 	command, args, err := caller.ResolveEngine("forge://go-build")
@@ -48,7 +48,7 @@ func TestCaller_ResolveEngine_GoURI(t *testing.T) {
 }
 
 func TestCaller_ResolveEngine_AliasURI_NotSupported(t *testing.T) {
-	caller := NewCaller("v1.0.0")
+	caller := NewCaller("v0.58.1")
 
 	// Test that alias:// URIs are not supported
 	_, _, err := caller.ResolveEngine("alias://my-alias")
@@ -57,7 +57,7 @@ func TestCaller_ResolveEngine_AliasURI_NotSupported(t *testing.T) {
 }
 
 func TestCaller_ResolveEngine_InvalidURI(t *testing.T) {
-	caller := NewCaller("v1.0.0")
+	caller := NewCaller("v0.58.1")
 
 	// Test that invalid URIs return an error
 	_, _, err := caller.ResolveEngine("invalid://something")
@@ -66,7 +66,7 @@ func TestCaller_ResolveEngine_InvalidURI(t *testing.T) {
 }
 
 func TestCaller_ResolveEngine_EmptyGoPath(t *testing.T) {
-	caller := NewCaller("v1.0.0")
+	caller := NewCaller("v0.58.1")
 
 	// Test that empty forge:// path returns an error
 	_, _, err := caller.ResolveEngine("forge://")
@@ -152,7 +152,7 @@ func TestTheCallerRunsAWorkspaceMemberEngineAtTheVersionTheFactoryDeclaresForIts
 	t.Setenv("GOWORK", "")
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 
-	command, args, err := NewCaller("v1.0.0").ResolveEngine("forge://" + engine)
+	command, args, err := NewCaller("v0.58.1").ResolveEngine("forge://" + engine)
 	require.NoError(t, err)
 
 	assert.Equal(t, "go", command)

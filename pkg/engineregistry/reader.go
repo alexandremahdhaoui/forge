@@ -44,15 +44,15 @@ const (
 	IndexFile     = "index.json"
 	SignatureFile = "index.json.sig"
 	MirrorEnv     = "FORGE_DIST_MIRROR"
+	FirstRelease  = "v0.60.0"
 
-	markerOfNoRegistry = "no-registry"
-	largestIndex       = 16 << 20
-	largestProgram     = 1 << 30
-	longestDownload    = 5 * time.Minute
+	largestIndex    = 16 << 20
+	largestProgram  = 1 << 30
+	longestDownload = 5 * time.Minute
 )
 
 var (
-	ErrNoRegistry = errors.New("this release has no signed registry of engines")
+	ErrNoRegistry = errors.New("this version has no registry of engines")
 
 	errAbsent = errors.New("the source has no such file")
 
@@ -101,8 +101,8 @@ func (r Reader) read(ctx context.Context, version string) (registrytypes.Index, 
 		return registrytypes.Index{}, err
 	}
 
-	if !semver.IsValid(version) {
-		return registrytypes.Index{}, fmt.Errorf("%w, because %q is no version of a release", ErrNoRegistry, version)
+	if !HasRegistry(version) {
+		return registrytypes.Index{}, fmt.Errorf("%w. The first release with a registry is %s", ErrNoRegistry, FirstRelease)
 	}
 
 	directory := filepath.Join(r.Cache, filepath.FromSlash(r.Address), version)
@@ -111,22 +111,11 @@ func (r Reader) read(ctx context.Context, version string) (registrytypes.Index, 
 		return index, nil
 	}
 
-	index, err := r.download(ctx, directory, version)
-	if err == nil {
-		return index, nil
-	}
+	return r.download(ctx, directory, version)
+}
 
-	marker := filepath.Join(directory, markerOfNoRegistry)
-
-	if errors.Is(err, ErrNoRegistry) {
-		return registrytypes.Index{}, errors.Join(err, writeWhole(marker, nil, 0o644))
-	}
-
-	if _, errOfMarker := os.Stat(marker); errOfMarker == nil && !errors.Is(err, ErrUnproven) {
-		return registrytypes.Index{}, fmt.Errorf("%w: %w", ErrNoRegistry, err)
-	}
-
-	return registrytypes.Index{}, err
+func HasRegistry(version string) bool {
+	return semver.Canonical(version) == version && semver.Prerelease(version) == "" && semver.Compare(version, FirstRelease) >= 0
 }
 
 func (r Reader) keptIn(directory, version string) (registrytypes.Index, error) {
@@ -141,7 +130,20 @@ func (r Reader) keptIn(directory, version string) (registrytypes.Index, error) {
 }
 
 func (r Reader) open(text, signature []byte, version string) (registrytypes.Index, error) {
-	if err := verify(text, signature, r.Keys); err != nil {
+	index, err := Open(text, signature, r.Keys)
+	if err != nil {
+		return registrytypes.Index{}, err
+	}
+
+	if index.Release.Repo != r.Address || index.Release.Tag != version {
+		return registrytypes.Index{}, fmt.Errorf("%w, because its source answers with the registry %s %s", ErrUnproven, index.Release.Repo, index.Release.Tag)
+	}
+
+	return index, nil
+}
+
+func Open(text, signature []byte, known []ed25519.PublicKey) (registrytypes.Index, error) {
+	if err := verify(text, signature, known); err != nil {
 		return registrytypes.Index{}, err
 	}
 
@@ -150,17 +152,13 @@ func (r Reader) open(text, signature []byte, version string) (registrytypes.Inde
 		return registrytypes.Index{}, fmt.Errorf("parsing %s: %w", IndexFile, err)
 	}
 
-	if index.Release.Repo != r.Address || index.Release.Tag != version {
-		return registrytypes.Index{}, fmt.Errorf("%w. Its source answers with the registry %s %s", ErrNoRegistry, index.Release.Repo, index.Release.Tag)
-	}
-
 	return index, nil
 }
 
 func (r Reader) download(ctx context.Context, directory, version string) (registrytypes.Index, error) {
 	signature, err := r.fetch(ctx, version, SignatureFile, largestIndex)
 	if errors.Is(err, errAbsent) {
-		return registrytypes.Index{}, fmt.Errorf("%w: %w", ErrNoRegistry, err)
+		return registrytypes.Index{}, fmt.Errorf("%w, because its signature %s is missing: %w", ErrUnproven, SignatureFile, err)
 	}
 
 	if err != nil {

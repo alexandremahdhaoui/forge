@@ -40,7 +40,7 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 		{
 			name:             "short name go-build",
 			engineURI:        "forge://go-build",
-			forgeVersion:     "v1.0.0",
+			forgeVersion:     "v0.60.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "go",
 			wantArgsContains: "go-build",
@@ -58,7 +58,7 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 		{
 			name:             "member form delegates to forge-factory run",
 			engineURI:        "forge://github.com/user/repo/cmd/mytool",
-			forgeVersion:     "v1.2.3",
+			forgeVersion:     "v0.60.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "forge-factory",
 			wantArgsContains: "run --quiet github.com/user/repo/cmd/mytool -- --mcp",
@@ -66,17 +66,17 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 		},
 		{
 			name:             "the version of the address wins over the version of forge",
-			engineURI:        "forge://go-test@v1.0.0",
-			forgeVersion:     "v2.0.0",
+			engineURI:        "forge://go-test@v0.57.0",
+			forgeVersion:     "v0.60.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "go",
-			wantArgsContains: "go-test@v1.0.0",
+			wantArgsContains: "go-test@v0.57.0",
 			wantErr:          false,
 		},
 		{
 			name:             "member form keeps an explicit dev rev",
 			engineURI:        "forge://github.com/user/repo/cmd/tool@v1.0.0",
-			forgeVersion:     "v2.0.0",
+			forgeVersion:     "v0.60.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "forge-factory",
 			wantArgsContains: "github.com/user/repo/cmd/tool@v1.0.0",
@@ -85,7 +85,7 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 		{
 			name:             "member form keeps a branch with a slash",
 			engineURI:        "forge://github.com/user/repo/cmd/tool@feature/x",
-			forgeVersion:     "v2.0.0",
+			forgeVersion:     "v0.60.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "forge-factory",
 			wantArgsContains: "github.com/user/repo/cmd/tool@feature/x",
@@ -94,7 +94,7 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 		{
 			name:             "member form on any host",
 			engineURI:        "forge://gitlab.com/org/project/cmd/cli",
-			forgeVersion:     "v1.0.0",
+			forgeVersion:     "v0.60.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "forge-factory",
 			wantArgsContains: "gitlab.com/org/project/cmd/cli",
@@ -103,14 +103,14 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 		{
 			name:            "the removed go scheme fails with the migration message",
 			engineURI:       "go://go-build",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErr:         true,
 			wantErrContains: "the go:// scheme is removed; use forge://",
 		},
 		{
 			name:            "empty path after forge://",
 			engineURI:       "forge://",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErr:         true,
 			wantErrContains: "empty engine path",
 		},
@@ -229,7 +229,7 @@ func TestParseEngineURI_AliasProtocol(t *testing.T) {
 		{
 			name:           "valid alias",
 			engineURI:      "alias://my-engine",
-			forgeVersion:   "v1.0.0",
+			forgeVersion:   "v0.60.0",
 			wantEngineType: EngineTypeAlias,
 			wantCommand:    "my-engine",
 			wantArgs:       nil,
@@ -238,7 +238,7 @@ func TestParseEngineURI_AliasProtocol(t *testing.T) {
 		{
 			name:           "alias with dashes",
 			engineURI:      "alias://my-custom-build-engine",
-			forgeVersion:   "v1.0.0",
+			forgeVersion:   "v0.60.0",
 			wantEngineType: EngineTypeAlias,
 			wantCommand:    "my-custom-build-engine",
 			wantArgs:       nil,
@@ -247,7 +247,7 @@ func TestParseEngineURI_AliasProtocol(t *testing.T) {
 		{
 			name:            "empty alias name",
 			engineURI:       "alias://",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErr:         true,
 			wantErrContains: "empty alias name",
 		},
@@ -299,25 +299,25 @@ func TestParseEngineURI_UnsupportedProtocol(t *testing.T) {
 		{
 			name:            "http protocol",
 			engineURI:       "http://example.com/engine",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErrContains: "unsupported engine protocol",
 		},
 		{
 			name:            "https protocol",
 			engineURI:       "https://example.com/engine",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErrContains: "unsupported engine protocol",
 		},
 		{
 			name:            "no protocol",
 			engineURI:       "my-engine",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErrContains: "unsupported engine protocol",
 		},
 		{
 			name:            "docker protocol",
 			engineURI:       "docker://myimage:latest",
-			forgeVersion:    "v1.0.0",
+			forgeVersion:    "v0.60.0",
 			wantErrContains: "unsupported engine protocol",
 		},
 	}

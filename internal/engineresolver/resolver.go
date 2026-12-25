@@ -15,13 +15,17 @@
 package engineresolver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
+
+	"golang.org/x/mod/semver"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
@@ -149,6 +153,10 @@ func locateShortName(engineURI, name, version, forgeVersion string, locateAddres
 		return locateRegistered(name, target, dir, version, locateAddress)
 	}
 
+	if broken := registry().broken[name]; broken != nil {
+		return Engine{}, fmt.Errorf("resolving %s: the declaration of this engine is broken: %w", engineURI, broken)
+	}
+
 	address, found, err := registry().member(name)
 	if err != nil {
 		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
@@ -178,18 +186,21 @@ func locateInRegistry(engineURI, name, version, forgeVersion string) (Engine, er
 	if version == "" {
 		release, ok := forgepath.ReleaseBefore(forgeVersion)
 		if !ok {
-			return Engine{}, fmt.Errorf("resolving %s: forge has the version %q, which belongs to no release, so no registry fits. Name a version, for example %s@v0.59.0", engineURI, forgeVersion, engineURI)
+			return Engine{}, fmt.Errorf("resolving %s: forge has the version %q, which belongs to no release, so no registry fits. Name a version, for example %s@%s", engineURI, forgeVersion, engineURI, engineregistry.FirstRelease)
 		}
 
 		version = release
 	}
 
-	reader, err := newReader()
-	if err != nil {
+	if err := refuseMovingVersion(version); err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	index, err := readRegistry(version)
+	if errors.Is(err, engineregistry.ErrNoRegistry) {
 		return Engine{}, fmt.Errorf("resolving %s: %w. Write the complete address of the engine", engineURI, err)
 	}
 
-	index, err := reader.Read(context.Background(), version)
 	if err != nil {
 		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
 	}
@@ -207,7 +218,7 @@ func locateInRegistry(engineURI, name, version, forgeVersion string) (Engine, er
 		return checkout, nil
 	}
 
-	return releasedEngine(tool.Address, version), nil
+	return releasedEngine(tool.Address, version)
 }
 
 func locateMember(engineURI, bare, version, forgeVersion string) (Engine, error) {
@@ -227,7 +238,12 @@ func locateMember(engineURI, bare, version, forgeVersion string) (Engine, error)
 	}
 
 	if version != "" {
-		return releasedEngine(bare, version), nil
+		engine, err := engineOfVersion(bare, version, forgeVersion)
+		if err != nil {
+			return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+		}
+
+		return engine, nil
 	}
 
 	workDir, err := workdir.Current()
@@ -248,7 +264,12 @@ func locateMember(engineURI, bare, version, forgeVersion string) (Engine, error)
 	}
 
 	if declared != "" {
-		return releasedEngine(bare, declared), nil
+		engine, err := engineOfVersion(bare, declared, forgeVersion)
+		if err != nil {
+			return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+		}
+
+		return engine, nil
 	}
 
 	return Engine{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, which declares no version: "+
@@ -294,22 +315,26 @@ func ownRepository(workDir workdir.Directory, address string) (string, bool) {
 }
 
 func locateForeignEngine(engineURI, bare, version, forgeVersion string) (Engine, error) {
-	if release, ok := forgepath.ReleaseBefore(forgeVersion); ok {
-		index, err := readRegistry(release)
-		if err != nil {
-			return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
-		}
-
-		if _, listed := engineregistry.FindAddress(index, bare); listed {
-			if version == "" {
-				version = release
-			}
-
-			return releasedEngine(bare, version), nil
-		}
+	release, released := forgepath.ReleaseBefore(forgeVersion)
+	if !released || !engineregistry.HasRegistry(release) {
+		return locateThroughForgeFactory(engineURI, bare, version)
 	}
 
-	return locateThroughForgeFactory(engineURI, bare, version)
+	index, err := readRegistry(release)
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	if _, listed := engineregistry.FindAddress(index, bare); !listed {
+		return locateThroughForgeFactory(engineURI, bare, version)
+	}
+
+	engine, err := releasedEngine(bare, cmp.Or(version, release))
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	return engine, nil
 }
 
 func locateThroughForgeFactory(engineURI, path, version string) (Engine, error) {
@@ -331,7 +356,12 @@ func locateBuiltin(engineURI, bare, version, forgeVersion string) (Engine, error
 	name := path.Base(bare)
 
 	if version != "" && !forgepath.RunLocal() {
-		return releasedEngine(forgepath.AddressOfEngine(name), version), nil
+		engine, err := releasedEngine(forgepath.AddressOfEngine(name), version)
+		if err != nil {
+			return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+		}
+
+		return engine, nil
 	}
 
 	own, err := isOwnEngine(name)
@@ -353,7 +383,11 @@ func locateBuiltin(engineURI, bare, version, forgeVersion string) (Engine, error
 	engine := Engine{Engine: located}
 
 	if address, release, isReleased := strings.Cut(located.Release, "@"); isReleased {
-		engine = releasedEngine(address, release)
+		engine, err = releasedEngine(address, release)
+	}
+
+	if err != nil {
+		return Engine{}, fmt.Errorf("%s: %w", action, err)
 	}
 
 	engine.action, engine.builtin = action, true
@@ -383,23 +417,45 @@ var newReader = engineregistry.NewReader
 func readRegistry(version string) (registrytypes.Index, error) {
 	reader, err := newReader()
 	if err != nil {
-		return registrytypes.Index{}, onlyWhenItMatters(err)
+		return registrytypes.Index{}, err
 	}
 
-	index, err := reader.Read(context.Background(), version)
-
-	return index, onlyWhenItMatters(err)
+	return reader.Read(context.Background(), version)
 }
 
-func onlyWhenItMatters(err error) error {
-	if errors.Is(err, engineregistry.ErrNoRegistry) || errors.Is(err, engineregistry.ErrNoKey) {
+var commitHash = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+
+func refuseMovingVersion(version string) error {
+	if semver.IsValid(version) && semver.Canonical(version)+semver.Build(version) == version || commitHash.MatchString(version) {
 		return nil
 	}
 
-	return err
+	return fmt.Errorf("the version %s can move to another commit. Name a complete version such as %s or a commit", version, engineregistry.FirstRelease)
 }
 
-func releasedEngine(address, version string) Engine {
+func engineOfVersion(address, version, ownVersion string) (Engine, error) {
+	release, released := forgepath.ReleaseBefore(ownVersion)
+	if forgepath.IsForgeModulePath(address) || !released || !engineregistry.HasRegistry(release) {
+		return releasedEngine(address, version)
+	}
+
+	index, err := readRegistry(release)
+	if err != nil {
+		return Engine{}, err
+	}
+
+	if _, ofTheToolchain := engineregistry.FindAddress(index, address); ofTheToolchain {
+		return releasedEngine(address, version)
+	}
+
+	return Engine{Engine: forgepath.ReleasedEngine(address, version)}, refuseMovingVersion(version)
+}
+
+func releasedEngine(address, version string) (Engine, error) {
+	if err := refuseMovingVersion(version); err != nil || !engineregistry.HasRegistry(version) {
+		return Engine{Engine: forgepath.ReleasedEngine(address, version)}, err
+	}
+
 	return Engine{Engine: forgepath.ReleasedEngine(address, version).StartedFrom(func() (string, bool, error) {
 		index, err := readRegistry(version)
 		if err != nil {
@@ -417,5 +473,5 @@ func releasedEngine(address, version string) Engine {
 		}
 
 		return reader.Program(context.Background(), index, tool, runtime.GOOS+"/"+runtime.GOARCH)
-	})}
+	})}, nil
 }
