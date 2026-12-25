@@ -235,6 +235,7 @@ func (t text) oldLineBreaks() []documenttypes.Finding {
 
 const (
 	mostCopiedValues = 100_000
+	mostLevels       = 128
 	sizeWhileReading = 0
 )
 
@@ -242,6 +243,7 @@ type treeReader struct {
 	text
 	sizes  map[*yaml.Node]int
 	copied int
+	levels int
 }
 
 func (r *treeReader) read(node *yaml.Node) (int, error) {
@@ -267,6 +269,15 @@ func (r *treeReader) readInside(node *yaml.Node) (int, error) {
 	}
 
 	r.keepTagWithoutName(node)
+
+	if node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode {
+		if r.levels == mostLevels {
+			return 0, fmt.Errorf("yaml: line %d: the value stands deeper than %d levels", node.Line, mostLevels)
+		}
+
+		r.levels++
+		defer func() { r.levels-- }()
+	}
 
 	size := 1
 

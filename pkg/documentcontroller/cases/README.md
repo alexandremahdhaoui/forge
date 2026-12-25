@@ -95,7 +95,8 @@ The answers are one JSON object. Each key is the name of a case, and each value 
 | `$ref` without a target | the address: `the schema "Dsh" is unknown, the schemas are Dish, Menu, write Dish` |
 | `$ref` in a circle without any type | each address in the circle: `the schema "Menu" refers only to itself, write its type`. The message names the schema that contains the address |
 | a word with a value of the wrong type | the value, or its key: the message of `wrong-type` |
-| `pattern` | the pattern: `Go and Rust cannot both read the pattern "^(?!soup)", write a pattern without look ahead, look behind and back reference` |
+| `pattern` | the pattern: `Go and Rust cannot both read the pattern "^(?!soup)", write \{ for a plain brace and use no look ahead, look behind and back reference` |
+| `minLength`, `maxLength`, `minItems` and `maxItems` with a sign `-` or above 9223372036854775807 | the value: the message of `wrong-type` for an integer |
 | a word of OpenAPI that no reader checks | the word: `no reader checks the word "not", remove not` |
 | `type` | the type: `the type "text" is unknown, the types are array, boolean, integer, number, object, string` |
 
@@ -143,6 +144,21 @@ A file with one of these forms has only one finding of the rule `syntax`:
 - A text after `...` needs `---` before it.
 - The line `%YAML 1.2` is refused in Go and accepted in Rust, because the library in Go knows only YAML 1.1. The list holds no case for this line.
 - A key without any text, as in `: 1`, is refused. `~` and `""` are keys with a text.
+- A map or a list that stands inside 128 other maps and lists is refused with `the value stands deeper than 128 levels`.
+
+## Patterns that a reader refuses
+
+A reader refuses each pattern that Go and Rust do not both read with the same meaning:
+
+- A brace without a repetition, such as `{name}`, and a repetition with a leading zero or a space, such as `{02}`. Go reads both as plain text.
+- `\B`, `\Q`, `\E`, `\<`, `\>`, `\u`, `\U`, and a backslash before a digit. `\b` is allowed and knows only ASCII letters.
+- `\p{^L}`, `\p{Script=Greek}`, `[[:foo:]]` and `--` inside brackets.
+- A repetition directly after a repetition or after flags, such as `a**` and `a(?i)+`. `a+?` is allowed.
+- Repetitions of more than 1000 characters, such as `a{1001}` and `(a{100}){100}`.
+- Every flag except `i`, `m`, `s` and `U`.
+- A name of a group that stands twice, starts with a digit or holds a letter outside of ASCII.
+
+The Rust library also refuses a pattern whose program needs more than 10 megabytes, such as `\pL{1000}`. Go reads this pattern, and the list holds no case for it.
 
 ## Meaning of the words
 

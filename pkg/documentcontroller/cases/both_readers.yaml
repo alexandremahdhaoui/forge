@@ -1,0 +1,304 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+documents:
+  counts: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: string
+          minLength: -1
+          maxLength: -0
+          minItems: 9223372036854775807
+          maxItems: 9223372036854775808
+  empty_reference: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            dish:
+              $ref: ""
+            soup:
+              $ref: "#/components/schemas/"
+  empty_choice: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          oneOf:
+            - $ref: "#/components/schemas/Week"
+          discriminator:
+            propertyName: kind
+            mapping:
+              a: ""
+        Week:
+          type: object
+  deepest: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: string
+          example: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+  too_deep: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: string
+          example: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+  patterns_of_go: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            p00:
+              type: string
+              pattern: '{name}'
+            p01:
+              type: string
+              pattern: 'a{'
+            p02:
+              type: string
+              pattern: 'a{,3}'
+            p03:
+              type: string
+              pattern: 'a{2 }'
+            p04:
+              type: string
+              pattern: '^a{02}$'
+            p05:
+              type: string
+              pattern: '^a{2,02}$'
+            p06:
+              type: string
+              pattern: '{02}'
+            p07:
+              type: string
+              pattern: '\Q.*\E'
+            p08:
+              type: string
+              pattern: '\101'
+            p09:
+              type: string
+              pattern: '[\0]'
+            p10:
+              type: string
+              pattern: '\b{start}'
+            p11:
+              type: string
+              pattern: '\p{^L}'
+            p12:
+              type: string
+              pattern: '[\p{^L}]'
+            p13:
+              type: string
+              pattern: 'a(?i)+'
+            p14:
+              type: string
+              pattern: '^(?i)*'
+            p15:
+              type: string
+              pattern: '(?P<a>b)(?P<a>c)'
+            p16:
+              type: string
+              pattern: '(?P<1>a)'
+            p17:
+              type: string
+              pattern: '\<a'
+            p18:
+              type: string
+              pattern: '[+--]'
+            p19:
+              type: string
+              pattern: 'a\B'
+  patterns_of_rust: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            p00:
+              type: string
+              pattern: 'a**'
+            p01:
+              type: string
+              pattern: 'a+*'
+            p02:
+              type: string
+              pattern: 'a*+'
+            p03:
+              type: string
+              pattern: 'a{2}{3}'
+            p04:
+              type: string
+              pattern: 'a???'
+            p05:
+              type: string
+              pattern: 'a{1001}'
+            p06:
+              type: string
+              pattern: '(a{100}){100}'
+            p07:
+              type: string
+              pattern: '\u0041'
+            p08:
+              type: string
+              pattern: '\U00000041'
+            p09:
+              type: string
+              pattern: '\p{Script=Greek}'
+            p10:
+              type: string
+              pattern: '(?x)a'
+            p11:
+              type: string
+              pattern: '(?u)a'
+            p12:
+              type: string
+              pattern: '(?R)a'
+            p13:
+              type: string
+              pattern: '[[:foo:]]'
+            p14:
+              type: string
+              pattern: '[a--b]'
+            p15:
+              type: string
+              pattern: '(?P<é>a)'
+  patterns_of_both: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            p00:
+              type: string
+              pattern: '}'
+            p01:
+              type: string
+              pattern: '\{name\}'
+            p02:
+              type: string
+              pattern: '[{}]'
+            p03:
+              type: string
+              pattern: '[[:alpha:]{]'
+            p04:
+              type: string
+              pattern: 'a{2}?'
+            p05:
+              type: string
+              pattern: 'a{0,2}'
+            p06:
+              type: string
+              pattern: 'a{10,}'
+            p07:
+              type: string
+              pattern: '\p{L}{2}'
+            p08:
+              type: string
+              pattern: '\x{41}{2}'
+            p09:
+              type: string
+              pattern: '\(?i\){2}'
+            p10:
+              type: string
+              pattern: '[(?i)]+'
+            p11:
+              type: string
+              pattern: '(?i:a)+'
+            p12:
+              type: string
+              pattern: '(?i)a+'
+            p13:
+              type: string
+              pattern: '\\{2}'
+            p14:
+              type: string
+              pattern: '(?P<a_1>b)(?P<A>c)'
+            p15:
+              type: string
+              pattern: 'a??'
+            p16:
+              type: string
+              pattern: '[a-]'
+            p17:
+              type: string
+              pattern: '\bA{3}'
+cases:
+  - name: a_count_below_zero_or_too_large
+    files:
+      - path: menu.yaml
+        document: counts
+        schema: Menu
+        text: |
+          kind: a
+  - name: an_empty_reference
+    files:
+      - path: menu.yaml
+        document: empty_reference
+        schema: Menu
+        text: |
+          kind: a
+  - name: an_empty_reference_in_a_mapping
+    files:
+      - path: menu.yaml
+        document: empty_choice
+        schema: Menu
+        text: |
+          kind: a
+  - name: a_document_with_128_levels
+    files:
+      - path: menu.yaml
+        document: deepest
+        schema: Menu
+        text: |
+          kind: a
+  - name: a_document_with_129_levels
+    files:
+      - path: menu.yaml
+        document: too_deep
+        schema: Menu
+        text: |
+          kind: a
+  - name: a_pattern_that_only_go_can_read
+    files:
+      - path: menu.yaml
+        document: patterns_of_go
+        schema: Menu
+        text: |
+          kind: a
+  - name: a_pattern_that_only_rust_can_read
+    files:
+      - path: menu.yaml
+        document: patterns_of_rust
+        schema: Menu
+        text: |
+          kind: a
+  - name: a_pattern_that_both_languages_can_read
+    files:
+      - path: menu.yaml
+        document: patterns_of_both
+        schema: Menu
+        text: |
+          kind: a

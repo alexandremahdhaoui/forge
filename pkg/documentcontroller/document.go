@@ -17,7 +17,6 @@ package documentcontroller
 import (
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -188,8 +187,10 @@ func (r *documentReader) count(node *yaml.Node, field string) *int {
 	}
 
 	number, err := strconv.Atoi(node.Value)
-	if err != nil {
+	if err != nil || strings.HasPrefix(node.Value, "-") {
 		r.refuse(node, field, r.wrongTypeMessage(node, "integer"))
+
+		return nil
 	}
 
 	return &number
@@ -360,8 +361,8 @@ func (r *documentReader) bound(value, exclusive *yaml.Node, field string) *docum
 func (r *documentReader) pattern(node *yaml.Node, field string) string {
 	pattern := r.word(node, field)
 
-	if _, err := regexp.Compile(pattern); err != nil {
-		r.refuse(node, field, fmt.Sprintf("Go and Rust cannot both read the pattern %s, write a pattern without look ahead, look behind and back reference", quoted(pattern)))
+	if !goAndRustRead(pattern) {
+		r.refuse(node, field, fmt.Sprintf(`Go and Rust cannot both read the pattern %s, write \{ for a plain brace and use no look ahead, look behind and back reference`, quoted(pattern)))
 	}
 
 	return pattern
@@ -426,7 +427,7 @@ func writtenKeys(node *yaml.Node) []string {
 }
 
 func (r *documentReader) refer(from *documenttypes.Schema, target **documenttypes.Schema, node *yaml.Node, field string) {
-	if name := r.word(node, field); name != "" {
+	if name := r.word(node, field); fits(node, "string") {
 		r.references = append(r.references, reference{
 			from: from, target: target, name: strings.TrimPrefix(name, schemaAddress), owner: r.owner, field: field, node: node,
 		})
