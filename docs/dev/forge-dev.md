@@ -175,6 +175,12 @@ func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) 
 
 **For `kind: dependency-detector`:** Implement `detectDependencies` tool manually (detector inputs vary).
 
+**Read the settings only through `spec`.** Forge refuses every key that `spec.openapi.yaml` does not name before the engine starts, so a key that the code reads from `input.Spec` alone never arrives. In the repository of forge, the test in `cmd/forge/engine_spec_reads_test.go` finds each read of `input.Spec`, and each copy and each pointer of `input`. The test cannot see these reads:
+
+- a function that receives the whole `input`, for example a function of another package or `fmt.Println`
+- a key that the code takes by its name from the map of `spec.ToMap()`
+- a file outside the directory of the engine
+
 The generated `zz_generated.main.go` references your function by name. The `SetupMCPServer()` in `zz_generated.mcp.go` handles parsing, validation, and MCP registration.
 
 ## How do I build and test my engine?

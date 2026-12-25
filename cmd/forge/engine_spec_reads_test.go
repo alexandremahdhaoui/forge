@@ -62,10 +62,21 @@ func TestARawReadOfASpecIsFoundAndATypedOneIsNot(t *testing.T) {
 		"\tread(input.Spec)\n":                                          1,
 		"\t_ = forge.BuildSpec{Spec: input.Spec}\n":                     1,
 		"\traw := input.Spec\n\t_ = raw\n":                              1,
+		"\tcopied := input\n\t_ = copied.Spec\n":                        1,
+		"\tread(&input)\n":                                              1,
 		"\t_ = spec.DependsOn\n":                                        0,
+		"\t_ = input.Name\n\tread(input)\n":                             0,
 		"\t_ = forge.BuildSpec{Name: input.Name, Spec: spec.ToMap()}\n": 0,
 	} {
 		assert.Len(t, rawSpecReads(t, "build.go", head+body+"}\n"), want, body)
+	}
+
+	for _, function := range []string{
+		"func Build(input *mcptypes.BuildInput) { _ = input.Spec }\n",
+		"var build = func(input mcptypes.BuildInput) { _ = input.Spec }\n",
+		"func Build() { call(func(input mcptypes.BuildInput) { _ = input.Spec }) }\n",
+	} {
+		assert.Len(t, rawSpecReads(t, "build.go", "package main\n\n"+function), 1, function)
 	}
 }
 
@@ -79,25 +90,34 @@ func rawSpecReads(t *testing.T, path, text string) []token.Position {
 	var places []token.Position
 
 	for _, declaration := range file.Decls {
-		function, ok := declaration.(*ast.FuncDecl)
-		if !ok || function.Body == nil {
-			continue
-		}
-
 		var inputs []string
 
-		for _, parameter := range function.Type.Params.List {
-			if written, ok := parameter.Type.(*ast.SelectorExpr); ok && strings.HasSuffix(written.Sel.Name, "Input") {
-				for _, name := range parameter.Names {
-					inputs = append(inputs, name.Name)
-				}
-			}
-		}
+		harmless := map[ast.Expr]bool{}
 
-		ast.Inspect(function.Body, func(node ast.Node) bool {
-			if read, ok := node.(*ast.SelectorExpr); ok && read.Sel.Name == "Spec" {
-				if input, ok := read.X.(*ast.Ident); ok && slices.Contains(inputs, input.Name) {
-					places = append(places, files.Position(read.Pos()))
+		ast.Inspect(declaration, func(node ast.Node) bool {
+			switch node := node.(type) {
+			case *ast.FuncType:
+				for _, parameter := range node.Params.List {
+					for _, name := range parameter.Names {
+						harmless[name] = true
+
+						if isInputOfAnEngine(parameter.Type) {
+							inputs = append(inputs, name.Name)
+						}
+					}
+				}
+			case *ast.CallExpr:
+				for _, argument := range node.Args {
+					harmless[argument] = true
+				}
+			case *ast.KeyValueExpr:
+				harmless[node.Key] = true
+			case *ast.SelectorExpr:
+				harmless[node.X] = node.Sel.Name != "Spec"
+				harmless[node.Sel] = true
+			case *ast.Ident:
+				if slices.Contains(inputs, node.Name) && !harmless[node] {
+					places = append(places, files.Position(node.Pos()))
 				}
 			}
 
@@ -106,4 +126,14 @@ func rawSpecReads(t *testing.T, path, text string) []token.Position {
 	}
 
 	return places
+}
+
+func isInputOfAnEngine(parameter ast.Expr) bool {
+	if pointer, ok := parameter.(*ast.StarExpr); ok {
+		parameter = pointer.X
+	}
+
+	written, ok := parameter.(*ast.SelectorExpr)
+
+	return ok && strings.HasSuffix(written.Sel.Name, "Input")
 }
