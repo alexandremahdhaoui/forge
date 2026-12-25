@@ -92,16 +92,9 @@ func checkEnginesMayStart(cfgPath string) error {
 }
 
 func enterProject(ctx context.Context, cwd string) (func(), error) {
-	leaveCWD, err := setupCWD(ctx, cwd)
+	leave, err := setupCWD(ctx, cwd)
 	if err != nil {
 		return nil, err
-	}
-
-	environment := os.Environ()
-
-	leave := func() {
-		restoreEnvironment(environment)
-		leaveCWD()
 	}
 
 	if err := resolveWorkspace(); err != nil {

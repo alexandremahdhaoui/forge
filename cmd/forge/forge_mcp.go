@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"sort"
 	"sync"
@@ -65,10 +66,13 @@ func setupCWD(ctx context.Context, cwd string) (func(), error) {
 	forgetServer := context.AfterFunc(lifeOfTheServer, endCall)
 	callInProgress = call
 	savedConfigPath := configPath
+	environment := os.Environ()
 	cleanup := func() {
 		forgetServer()
 		endCall()
 		_ = saved.Enter()
+		restoreEnvironment(environment)
+		clear(declaredCapabilities)
 		configPath = savedConfigPath
 		callInProgress = context.Background()
 		oneToolCallAtATime.Unlock()

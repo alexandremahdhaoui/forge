@@ -87,17 +87,48 @@ func LocalCheckout() (string, error) {
 	return dir, nil
 }
 
+type answerPerProject[T any] struct {
+	mu    sync.Mutex
+	known map[string]T
+}
+
+func (a *answerPerProject[T]) or(ask func() T) T {
+	key := cwdOrDot() + "\x00" + os.Getenv("GOWORK")
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if answer, known := a.known[key]; known {
+		return answer
+	}
+
+	if a.known == nil {
+		a.known = map[string]T{}
+	}
+
+	a.known[key] = ask()
+
+	return a.known[key]
+}
+
+type foundRepository struct {
+	path string
+	err  error
+}
+
 var (
-	cachedForgeRepoPath string
-	cachedForgeRepoErr  error
-	cacheOnce           sync.Once
+	forgeRepository answerPerProject[foundRepository]
+	forgeMembership answerPerProject[bool]
 )
 
 func FindForgeRepo() (string, error) {
-	cacheOnce.Do(func() {
-		cachedForgeRepoPath, cachedForgeRepoErr = findForgeRepoUncached()
+	found := forgeRepository.or(func() foundRepository {
+		path, err := findForgeRepoUncached()
+
+		return foundRepository{path: path, err: err}
 	})
-	return cachedForgeRepoPath, cachedForgeRepoErr
+
+	return found.path, found.err
 }
 
 func findForgeRepoUncached() (string, error) {
@@ -170,25 +201,8 @@ func IsExternalModule(path string) bool {
 	return strings.Contains(firstSegment, ".")
 }
 
-var (
-	forgeMemberMu    sync.Mutex
-	forgeMemberByCwd = map[string]bool{}
-)
-
 func IsForgeWorkspaceMember() bool {
-	key := cwdOrDot() + "\x00" + os.Getenv("GOWORK")
-
-	forgeMemberMu.Lock()
-	defer forgeMemberMu.Unlock()
-
-	if answer, known := forgeMemberByCwd[key]; known {
-		return answer
-	}
-
-	answer := IsWorkspaceModule(forgeModule)
-	forgeMemberByCwd[key] = answer
-
-	return answer
+	return forgeMembership.or(func() bool { return IsWorkspaceModule(forgeModule) })
 }
 
 func cwdOrDot() string {
