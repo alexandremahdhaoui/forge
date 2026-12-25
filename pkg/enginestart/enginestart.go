@@ -74,10 +74,15 @@ func resolve(engineURI, toolVersion string, self *debug.BuildInfo) (Program, err
 
 	tool := engineresolver.Tool{
 		Version: engineresolver.WithoutDirtyMark(toolVersion),
-		Installed: func(address, version string, sameBuild bool) (string, bool) {
-			return installed(address, func(program *debug.BuildInfo) bool {
-				return semver.IsValid(version) && program.Main.Version == version || sameBuild && isSameBuild(program, self)
+		Installed: func(address, version string) (string, bool) {
+			_, file, found := onPATH(path.Base(address), func(program *debug.BuildInfo) bool {
+				return program.Path == address && semver.IsValid(version) && program.Main.Version == version
 			})
+
+			return file, found
+		},
+		SameBuild: func(name string) (string, string, bool) {
+			return onPATH(name, func(program *debug.BuildInfo) bool { return isSameBuild(program, self) })
 		},
 	}
 
@@ -95,21 +100,21 @@ func resolve(engineURI, toolVersion string, self *debug.BuildInfo) (Program, err
 	return Program{Path: start.Command, Args: start.Args}, err
 }
 
-func installed(address string, fits func(program *debug.BuildInfo) bool) (string, bool) {
+func onPATH(name string, fits func(program *debug.BuildInfo) bool) (address, file string, found bool) {
 	for _, directory := range filepath.SplitList(os.Getenv("PATH")) {
-		file := filepath.Join(directory, path.Base(address))
+		file := filepath.Join(directory, name)
 
 		program, err := buildinfo.ReadFile(file)
-		if err == nil && filepath.IsAbs(file) && program.Path == address && fits(program) {
-			return file, true
+		if err == nil && filepath.IsAbs(file) && path.Base(program.Path) == name && fits(program) {
+			return program.Path, file, true
 		}
 	}
 
-	return "", false
+	return "", "", false
 }
 
 func isSameBuild(program, self *debug.BuildInfo) bool {
-	return self != nil && program.Main == self.Main && commitOf(program) == commitOf(self)
+	return self != nil && program.Main == self.Main && commitOf(self)[0] != "" && commitOf(program) == commitOf(self)
 }
 
 func commitOf(program *debug.BuildInfo) [2]string {

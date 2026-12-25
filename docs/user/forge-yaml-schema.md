@@ -586,7 +586,7 @@ forge://<address>[@<version>]
 - `<name>` - Short name of an engine, for example `go-build`
 - `<address>` - Go package of an engine, for example
   `github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind`
-- `<version>` - Release of the engine, for example `v0.59.0`
+- `<version>` - Release of the engine, for example `v0.60.0`
 
 The page [engine-registry.md](./engine-registry.md) says where forge looks
 for a name and which program forge starts.

@@ -61,7 +61,7 @@ func publish(t *testing.T) published {
 		tool.Platforms = map[string]registrytypes.Platform{platform: release}
 	}
 
-	registrytest.Write(t, directory, key, engineregistry.Toolchain, "v0.59.0", tool, registrytypes.Tool{Name: "git-lfs"})
+	registrytest.Write(t, directory, key, engineregistry.Toolchain, "v0.60.0", tool, registrytypes.Tool{Name: "git-lfs"})
 
 	files := http.FileServer(http.Dir(directory))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +86,7 @@ func (p published) change(t *testing.T, file string, change func([]byte) []byte)
 func (p published) start(t *testing.T) (string, error) {
 	t.Helper()
 
-	index, err := p.reader.Read(t.Context(), "v0.59.0")
+	index, err := p.reader.Read(t.Context(), "v0.60.0")
 	if err != nil {
 		return "", err
 	}
@@ -170,12 +170,12 @@ func TestARegistryThatChangedInTheCacheIsNeverUsed(t *testing.T) {
 	_, err := release.start(t)
 	require.NoError(t, err)
 
-	kept := filepath.Join(release.reader.Cache, engineregistry.Toolchain, "v0.59.0", "index.json")
+	kept := filepath.Join(release.reader.Cache, engineregistry.Toolchain, "v0.60.0", "index.json")
 	content, err := os.ReadFile(kept)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(kept, []byte(strings.Replace(string(content), "forge-engine-probe", "forge-engine-other", 1)), 0o600))
 
-	index, err := release.reader.Read(t.Context(), "v0.59.0")
+	index, err := release.reader.Read(t.Context(), "v0.60.0")
 	require.NoError(t, err)
 	require.Equal(t, probe, index.Tools[0].Address)
 }
@@ -188,24 +188,34 @@ func TestARegistryWithTheKeyOfAStrangerIsRefused(t *testing.T) {
 	require.ErrorIs(t, err, engineregistry.ErrUnproven)
 }
 
-func TestAnOldRegistryUnderANewVersionIsNoRegistryOfThisVersion(t *testing.T) {
+func TestAnOldRegistryUnderANewVersionIsRefused(t *testing.T) {
 	release := publish(t)
 
-	_, err := release.reader.Read(t.Context(), "v0.60.0")
-	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
-	require.ErrorContains(t, err, "Its source answers with the registry "+engineregistry.Toolchain+" v0.59.0")
+	_, err := release.reader.Read(t.Context(), "v0.61.0")
+	require.ErrorIs(t, err, engineregistry.ErrUnproven)
+	require.ErrorContains(t, err, "its source answers with the registry "+engineregistry.Toolchain+" v0.60.0")
 }
 
-func TestAReleaseWithoutSignatureHasNoRegistryAlsoWithoutNetworkLater(t *testing.T) {
+func TestAReleaseWithoutItsSignatureIsRefusedByName(t *testing.T) {
 	release := publish(t)
 	require.NoError(t, os.Remove(filepath.Join(release.directory, "index.json.sig")))
 
 	_, err := release.start(t)
-	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
+	require.ErrorIs(t, err, engineregistry.ErrUnproven)
+	require.ErrorContains(t, err, "reading the registry "+engineregistry.Toolchain+" v0.60.0")
+	require.ErrorContains(t, err, "its signature index.json.sig is missing")
+	require.NotErrorIs(t, err, engineregistry.ErrNoRegistry)
+}
 
-	release.reader.Mirror = "http://127.0.0.1:1"
-	_, err = release.start(t)
-	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
+func TestAVersionBeforeTheFirstRegistryNeverAsksTheNetwork(t *testing.T) {
+	release := publish(t)
+
+	for _, version := range []string{"v0.58.1", "v0.16.0", "v0.60.1-0.20261225111646-736271613b35", "v0.61", "main", ""} {
+		_, err := release.reader.Read(t.Context(), version)
+		require.ErrorIs(t, err, engineregistry.ErrNoRegistry, version)
+	}
+
+	require.Zero(t, *release.asked)
 }
 
 func TestAFailedDownloadIsNoProofThatTheReleaseHasNoRegistry(t *testing.T) {
@@ -238,12 +248,12 @@ func TestAProgramNamedInTheRegistryButAbsentFromTheReleaseIsRefused(t *testing.T
 func TestAnUnknownNameIsRefusedWithSimilarNamesAndAProgramThatIsNoEngineToo(t *testing.T) {
 	release := publish(t)
 
-	index, err := release.reader.Read(t.Context(), "v0.59.0")
+	index, err := release.reader.Read(t.Context(), "v0.60.0")
 	require.NoError(t, err)
 
 	_, err = engineregistry.Find(index, "prob")
 	require.ErrorIs(t, err, engineregistry.ErrUnknownEngine)
-	require.ErrorContains(t, err, "the registry "+engineregistry.Toolchain+" v0.59.0 has no engine prob. Similar names: probe")
+	require.ErrorContains(t, err, "the registry "+engineregistry.Toolchain+" v0.60.0 has no engine prob. Similar names: probe")
 
 	_, err = engineregistry.Find(index, "git-lfs")
 	require.ErrorContains(t, err, "git-lfs is a program and no engine")

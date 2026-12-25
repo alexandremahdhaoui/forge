@@ -56,7 +56,7 @@ func chdirIntoWorkspaceWith(t *testing.T, modules ...string) string {
 func TestABuiltinInAWorkspaceCarryingForgeRunsUnversionedFromTheCallersDirectory(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller", forgeModulePath)
 
-	inv, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	inv, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 	require.NoError(t, err)
 
 	require.Equal(t, Invocation{Command: "go", Args: []string{"run", forgeModulePath + "/cmd/go-build"}}, inv)
@@ -65,11 +65,11 @@ func TestABuiltinInAWorkspaceCarryingForgeRunsUnversionedFromTheCallersDirectory
 func TestABuiltinOutsideAWorkspaceCarryingForgeKeepsThePinnedVersion(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 
-	inv, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	inv, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", inv.Command)
-	require.Equal(t, []string{"run", forgeModulePath + "/cmd/go-build@v1.2.3"}, inv.Args)
+	require.Equal(t, []string{"run", forgeModulePath + "/cmd/go-build@v0.60.0"}, inv.Args)
 }
 
 func TestABuiltinWithADescribeVersionOutsideAWorkspaceRunsAsABinaryBuiltFromTheStampedDir(t *testing.T) {
@@ -100,11 +100,11 @@ func TestABuiltinWithADescribeVersionOutsideAWorkspaceRunsAsABinaryBuiltFromTheS
 func TestParseEngineURIAndResolveForgeURIAgreeOnABuiltin(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller", forgeModulePath)
 
-	engineType, parsed, err := ParseEngineURI("forge://testenv", "v1.2.3")
+	engineType, parsed, err := ParseEngineURI("forge://testenv", "v0.60.0")
 	require.NoError(t, err)
 	require.Equal(t, EngineTypeMCP, engineType)
 
-	inv, err := ResolveForgeURI("forge://testenv", "v1.2.3")
+	inv, err := ResolveForgeURI("forge://testenv", "v0.60.0")
 	require.NoError(t, err)
 	require.Equal(t, inv, parsed)
 }
@@ -112,7 +112,7 @@ func TestParseEngineURIAndResolveForgeURIAgreeOnABuiltin(t *testing.T) {
 func TestAnUnversionedMemberOutsideTheWorkspaceGoesToForgeFactoryWithNoVersion(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 
-	inv, err := ResolveForgeURI("forge://example.com/other/cmd/tool", "v1.2.3")
+	inv, err := ResolveForgeURI("forge://example.com/other/cmd/tool", "v0.60.0")
 	require.NoError(t, err)
 
 	require.NotEqual(t, "go", inv.Command)
@@ -133,7 +133,7 @@ func TestANestedGoWorkModuleListedAfterItsParentOwnsItsPackagesAndRunsAtItsOwnDe
 		"modules:\n  - module: example.com/engines\n    version: "+parentPin+"\n"+
 			"  - module: example.com/engines/sub\n    version: "+nestedPin+"\n")
 
-	inv, err := ResolveForgeURI("forge://"+engine, "v1.2.3")
+	inv, err := ResolveForgeURI("forge://"+engine, "v0.60.0")
 	require.NoError(t, err)
 
 	require.Equal(t, Invocation{Command: "go", Args: []string{"run", engine + "@" + nestedPin}}, inv)
@@ -236,7 +236,7 @@ func TestAWorkspaceMemberEngineResolvesThroughRunLocalThenTheUriVersionThenTheDe
 				t.Setenv("FORGE_RUN_LOCAL_ENABLED", "true")
 			}
 
-			inv, err := ResolveForgeURI(tt.uri, "v1.2.3")
+			inv, err := ResolveForgeURI(tt.uri, "v0.60.0")
 
 			if tt.wantErr != nil {
 				require.Error(t, err)

@@ -33,12 +33,12 @@ An engine without a version has the version of your forge. Write a version to ge
 ```yaml
 test:
   - name: integration
-    runner: forge://go-test@v0.59.0
+    runner: forge://go-test@v0.60.0
 ```
 
-Forge refuses a version for an engine that `engines` maps to a directory, because a directory has only one state.
+Forge refuses a version for an engine that `engines` maps to a directory, because a directory has only one state. Forge also refuses a version that can move, for example `main`, `latest` or `v0.60`.
 
-A release before the first registry has no short names. Write the complete address for such a release:
+The release v0.60.0 is the first release with a registry. A release before v0.60.0 has no short names. Write the complete address for such a release:
 
 ```yaml
 engines:
@@ -52,25 +52,29 @@ engines:
 
 Inside the repository of an engine forge starts the engine from the checkout. With `FORGE_RUN_LOCAL_ENABLED=true` forge starts every engine of your workspace from its checkout.
 
-In all other cases forge downloads the released program for your platform once and keeps it in `~/.cache/forge/store`. Forge compiles an engine with `go run` when the release has no program for your platform.
+In all other cases forge downloads the released program for your platform once and keeps it in `~/.cache/forge/store`. Forge compiles an engine with `go run` in two cases. The signed registry lists no program for your platform, or the release is older than v0.60.0.
+
+The tools forge-ci, forge-factory and forge-register find engines in the same way. A program in a directory of `PATH` starts only when two conditions hold. The tool itself belongs to no release, and the program comes from the same commit. A released version of an engine always comes from the registry.
 
 ## Signature
 
 The pipeline signs the registry with an Ed25519 key, and forge holds the public key. The registry names the SHA-256 checksum of each program, so the signature of the registry covers every program. Forge compares the checksum before each start. A program with one changed byte never starts, and forge does not compile the engine instead.
 
-Forge refuses a registry with a wrong signature. The allow list still decides about every address, also about an address from a signed registry. The page [allow-list.md](./allow-list.md) explains the list.
+Forge refuses a registry with a wrong signature and a release without its signature. The message names the release, and forge does not compile the engine instead. The allow list still decides about every address, also about an address from a signed registry. The page [allow-list.md](./allow-list.md) explains the list.
 
 Check a program that you downloaded by hand with these commands:
 
 ```sh
-release=https://github.com/alexandremahdhaoui/forge-self-factory/releases/download/v0.59.0
+release=https://github.com/alexandremahdhaoui/forge-self-factory/releases/download/v0.60.0
 curl -fsSLO "$release/index.json"
 curl -fsSLO "$release/index.json.sig"
-curl -fsSL -o key.pem https://raw.githubusercontent.com/alexandremahdhaoui/forge/v0.59.0/pkg/engineregistry/public-keys.pem
+curl -fsSL -o key.pem https://raw.githubusercontent.com/alexandremahdhaoui/forge/v0.60.0/pkg/engineregistry/public-keys.pem
 openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in index.json -sigfile index.json.sig
 sha256sum testenv-kind_linux_amd64
-grep -A 4 testenv-kind_linux_amd64 index.json
+grep -B 2 '"testenv-kind_linux_amd64"' index.json
 ```
+
+The command `openssl` reads only the first key of the file. The newest key therefore stands first in `public-keys.pem`, and the newest key signed the release.
 
 ## Registry without GitHub
 

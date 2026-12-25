@@ -26,6 +26,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 )
 
 var ErrNoVersion = errors.New("nothing pins a version")
@@ -33,7 +34,8 @@ var ErrNoVersion = errors.New("nothing pins a version")
 type Tool struct {
 	Module    string
 	Version   string
-	Installed func(address, version string, sameBuild bool) (file string, found bool)
+	Installed func(address, version string) (file string, found bool)
+	SameBuild func(name string) (address, file string, found bool)
 }
 
 func LocateForTool(engineURI string, tool Tool) (Engine, error) {
@@ -43,6 +45,10 @@ func LocateForTool(engineURI string, tool Tool) (Engine, error) {
 	}
 
 	if !forgepath.IsExternalModule(bare) {
+		if address, found := tool.engineOfTheSameBuild(bare, version); found {
+			return LocateForTool("forge://"+address, tool)
+		}
+
 		return locateShortName(engineURI, bare, version, tool.Version, func(address string) (Engine, error) {
 			return LocateForTool(address, tool)
 		})
@@ -57,7 +63,9 @@ func LocateForTool(engineURI string, tool Tool) (Engine, error) {
 	}
 
 	named := version != ""
-	if !named {
+	if named {
+		err = refuseMovingVersion(version)
+	} else {
 		version, err = tool.versionOf(bare)
 	}
 
@@ -65,17 +73,45 @@ func LocateForTool(engineURI string, tool Tool) (Engine, error) {
 		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
 	}
 
-	sameBuild := gosource.ModuleCarries(tool.Module, bare) && version == tool.Version
-	if file, found := tool.Installed(bare, version, sameBuild); found {
+	if file, found := tool.unreleasedProgram(bare, version); found {
 		return Engine{Engine: forgepath.EngineStartedBy(bare+"@"+version, file)}, nil
 	}
 
 	if !named && !semver.IsValid(version) {
-		return Engine{}, fmt.Errorf("resolving %s: %w. This program has the version %q, which belongs to no release, and PATH holds no %s of the same build. Name a version, for example %s@v0.59.0",
-			engineURI, ErrNoVersion, tool.Version, path.Base(bare), engineURI)
+		return Engine{}, fmt.Errorf("resolving %s: %w. This program has the version %q, which belongs to no release, and PATH holds no %s of the same build. Name a version, for example %s@%s",
+			engineURI, ErrNoVersion, tool.Version, path.Base(bare), engineURI, engineregistry.FirstRelease)
 	}
 
-	return releasedEngine(bare, version), nil
+	engine, err := engineOfVersion(bare, version, tool.Version)
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	return engine, nil
+}
+
+func (t Tool) unreleasedProgram(address, version string) (string, bool) {
+	if forgepath.IsReleaseTag(version) {
+		return "", false
+	}
+
+	if version == t.Version {
+		if built, file, found := t.SameBuild(path.Base(address)); found && built == address {
+			return file, true
+		}
+	}
+
+	return t.Installed(address, version)
+}
+
+func (t Tool) engineOfTheSameBuild(name, version string) (address string, found bool) {
+	if version != "" || forgepath.IsReleaseTag(t.Version) || registry().declares(name) {
+		return "", false
+	}
+
+	address, _, found = t.SameBuild(name)
+
+	return address, found
 }
 
 func (t Tool) versionOf(address string) (string, error) {

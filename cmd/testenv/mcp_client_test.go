@@ -50,7 +50,7 @@ func chdirIntoWorkspaceMember(t *testing.T, modulePath string) {
 func TestAWorkspaceMemberRunsUnversionedFromTheCallersDirectoryWithoutTheLocalFlag(t *testing.T) {
 	chdirIntoWorkspaceMember(t, "example.com/member")
 
-	engine, err := resolveEngineURI("forge://example.com/member/cmd/testenv-thing@v1.2.3")
+	engine, err := resolveEngineURI("forge://example.com/member/cmd/testenv-thing@v0.58.1")
 	require.NoError(t, err)
 
 	require.Equal(t, engineInvocation{
@@ -87,25 +87,25 @@ func TestForgesOwnEngineRunsFromTheForgeModuleDirectory(t *testing.T) {
 	require.NoError(t, err)
 
 	chdirIntoWorkspaceMember(t, "example.com/member")
-	pinTestenvVersion(t, "v1.2.3")
+	pinTestenvVersion(t, "v0.58.1")
 
 	engine, err := resolveEngineURI("forge://testenv-stub")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", engine.command)
-	require.Equal(t, []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-stub@v1.2.3"}, engine.args)
+	require.Equal(t, []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-stub@v0.58.1"}, engine.args)
 	require.Equal(t, forgeRepo, engine.dir)
 }
 
 func TestAFullForgeModulePathIsOneOfForgesOwnEngines(t *testing.T) {
 	chdirIntoWorkspaceMember(t, "example.com/member")
-	pinTestenvVersion(t, "v1.2.3")
+	pinTestenvVersion(t, "v0.58.1")
 
 	engine, err := resolveEngineURI("forge://github.com/alexandremahdhaoui/forge/cmd/testenv-stub")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", engine.command)
-	require.Equal(t, []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-stub@v1.2.3"}, engine.args)
+	require.Equal(t, []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-stub@v0.58.1"}, engine.args)
 }
 
 func TestADevTestenvOutsideAForgeWorkspaceWithNoSourceDirRefusesToRunABuiltinAndNamesBothSources(t *testing.T) {

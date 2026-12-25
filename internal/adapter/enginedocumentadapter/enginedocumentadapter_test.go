@@ -52,7 +52,7 @@ func TestMain(m *testing.M) {
 	case tool != "" && os.Args[1] == "engine":
 		serve(tool)
 	case tool != "" && os.Args[1] == "forge":
-		_, _ = Read(context.Background(), "forge://go-build", "v1.2.3")
+		_, _ = Read(context.Background(), "forge://go-build", "v0.58.1")
 
 		time.Sleep(time.Minute)
 	default:
@@ -107,7 +107,7 @@ func waitAtMost(t *testing.T, start, answer time.Duration) {
 
 func keepAfterABuildWithGoBuild(ctx context.Context) {
 	asked.Clear()
-	Keep(ctx, "go", []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"})
+	Keep(ctx, "go", []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v0.58.1"})
 }
 
 func requireNoEngineAlive(t *testing.T) {
@@ -123,7 +123,7 @@ func requireNoEngineAlive(t *testing.T) {
 }
 
 func copyOfGoBuild(cache string) string {
-	return filepath.Join(cache, "forge", "documents", "github.com", "alexandremahdhaoui", "forge", "cmd", "go-build@v1.2.3.yaml")
+	return filepath.Join(cache, "forge", "documents", "github.com", "alexandremahdhaoui", "forge", "cmd", "go-build@v0.58.1.yaml")
 }
 
 func TestAnEngineThatHangsOrWritesTooMuchIsRefusedWithinTheLimitAndLeavesNoCopy(t *testing.T) {
@@ -143,7 +143,7 @@ func TestAnEngineThatHangsOrWritesTooMuchIsRefusedWithinTheLimitAndLeavesNoCopy(
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
 
-			_, err := Read(ctx, "forge://go-build", "v1.2.3")
+			_, err := Read(ctx, "forge://go-build", "v0.58.1")
 			require.ErrorContains(t, err, limit.refusal)
 			require.NotErrorIs(t, err, ErrNoDocument)
 			require.NoFileExists(t, copyOfGoBuild(cache))
@@ -190,7 +190,7 @@ func TestADamagedCopyIsReplacedByTheDocumentOfTheEngine(t *testing.T) {
 	starts, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
 	file := copyOfGoBuild(cache)
 
-	_, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+	_, err := Read(t.Context(), "forge://go-build", "v0.58.1")
 	require.NoError(t, err)
 
 	whole, err := os.ReadFile(file)
@@ -201,7 +201,7 @@ func TestADamagedCopyIsReplacedByTheDocumentOfTheEngine(t *testing.T) {
 		"another document": strings.Replace(string(whole), "object", "string", 1), "the copy of an older forge": document,
 	} {
 		for way, repair := range map[string]func(){
-			"a check": func() { _, _ = Read(t.Context(), "forge://go-build", "v1.2.3") },
+			"a check": func() { _, _ = Read(t.Context(), "forge://go-build", "v0.58.1") },
 			"a build": func() { keepAfterABuildWithGoBuild(t.Context()) },
 		} {
 			t.Run(name+" is repaired by "+way, func(t *testing.T) {
@@ -209,7 +209,7 @@ func TestADamagedCopyIsReplacedByTheDocumentOfTheEngine(t *testing.T) {
 				repair()
 
 				before := starts()
-				got, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+				got, err := Read(t.Context(), "forge://go-build", "v0.58.1")
 				require.NoError(t, err)
 				require.Equal(t, document, got)
 				require.Equal(t, before, starts())
@@ -226,7 +226,7 @@ func TestACopyThatIsNoFileNeverBlocksAnEditor(t *testing.T) {
 
 	answered := make(chan string, 1)
 	go func() {
-		got, _ := Read(t.Context(), "forge://go-build", "v1.2.3")
+		got, _ := Read(t.Context(), "forge://go-build", "v0.58.1")
 		answered <- got
 	}()
 
@@ -248,7 +248,7 @@ func TestAReaderOfAnOldCopyNeverSeesHalfOfTheNewOne(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = reader.Close() }()
 
-	_, err = Read(t.Context(), "forge://go-build", "v1.2.3")
+	_, err = Read(t.Context(), "forge://go-build", "v0.58.1")
 	require.NoError(t, err)
 
 	seen, err := io.ReadAll(reader)
@@ -269,13 +269,13 @@ func TestAFailedStartIsNeverRememberedAsAnEngineWithoutTheTool(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nexit 1\n"), 0o755))
 
-	_, err = Read(t.Context(), "forge://go-build", "v1.2.3")
+	_, err = Read(t.Context(), "forge://go-build", "v0.58.1")
 	require.Error(t, err)
 	require.NoFileExists(t, copyOfGoBuild(cache))
 
 	require.NoError(t, os.WriteFile(program, working, 0o755))
 
-	got, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+	got, err := Read(t.Context(), "forge://go-build", "v0.58.1")
 	require.NoError(t, err)
 	require.Equal(t, document, got)
 }
@@ -334,20 +334,20 @@ func TestAReleasedEngineStartsOnceAndItsDocumentComesFromTheDiskAfterwards(t *te
 	starts, cache := releasedEngineWithTool(t, mcptypes.OpenAPITool)
 
 	for range 2 {
-		got, err := Read(context.Background(), "forge://go-build", "v1.2.3")
+		got, err := Read(context.Background(), "forge://go-build", "v0.58.1")
 		require.NoError(t, err)
 		require.Equal(t, document, got)
 	}
 
 	require.Equal(t, 1, starts())
-	require.FileExists(t, filepath.Join(cache, "forge", "documents", "github.com", "alexandremahdhaoui", "forge", "cmd", "go-build@v1.2.3.yaml"))
+	require.FileExists(t, filepath.Join(cache, "forge", "documents", "github.com", "alexandremahdhaoui", "forge", "cmd", "go-build@v0.58.1.yaml"))
 }
 
 func TestABuildKeepsTheDocumentOfAReleasedEngineThatItStartedAnyway(t *testing.T) {
 	starts, _ := releasedEngineWithTool(t, mcptypes.OpenAPITool)
 	keepAfterABuildWithGoBuild(t.Context())
 
-	got, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+	got, err := Read(t.Context(), "forge://go-build", "v0.58.1")
 	require.NoError(t, err)
 	require.Equal(t, document, got)
 	require.Equal(t, 1, starts())
@@ -361,7 +361,7 @@ func TestABuildWithManyEntriesAsksAHangingEngineOnlyOnce(t *testing.T) {
 	var entries sync.WaitGroup
 	for range 4 {
 		entries.Go(func() {
-			Keep(t.Context(), "go", []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"})
+			Keep(t.Context(), "go", []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v0.58.1"})
 		})
 	}
 
@@ -373,7 +373,7 @@ func TestAReleasedEngineWithoutTheToolIsAskedOnlyOnce(t *testing.T) {
 	starts, cache := releasedEngineWithTool(t, "build")
 
 	for range 2 {
-		_, err := Read(t.Context(), "forge://go-build", "v1.2.3")
+		_, err := Read(t.Context(), "forge://go-build", "v0.58.1")
 		require.ErrorIs(t, err, ErrNoDocument)
 		require.ErrorContains(t, err, "forge://go-build")
 	}
@@ -389,10 +389,10 @@ func TestAnEngineThatDoesNotStartIsRefusedWithItsOwnWords(t *testing.T) {
 	starts, _ := releasedEngineWithTool(t, mcptypes.OpenAPITool)
 	program, err := exec.LookPath("go")
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\necho no version v9.9.9 >&2\nexit 1\n"), 0o755))
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\necho no version v0.0.9 >&2\nexit 1\n"), 0o755))
 
-	_, err = Read(t.Context(), "forge://go-build@v9.9.9", "v1.2.3")
-	require.ErrorContains(t, err, "no version v9.9.9")
+	_, err = Read(t.Context(), "forge://go-build@v0.0.9", "v0.58.1")
+	require.ErrorContains(t, err, "no version v0.0.9")
 	require.NotErrorIs(t, err, ErrNoDocument)
 	require.Zero(t, starts())
 }
@@ -407,7 +407,7 @@ func TestTheAllowListDecidesBeforeTheCopyOnTheDisk(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(copied), 0o755))
 	require.NoError(t, os.WriteFile(copied, []byte(document), 0o600))
 
-	_, err := Read(context.Background(), "forge://example.com/denied/cmd/x@v1.0.0", "v1.2.3")
+	_, err := Read(context.Background(), "forge://example.com/denied/cmd/x@v1.0.0", "v0.58.1")
 	require.ErrorContains(t, err, "example.com/denied/cmd/x")
 	require.Zero(t, starts())
 }
@@ -421,21 +421,21 @@ func TestTheDocumentOfAnEngineInADirectoryIsReadWithoutAStart(t *testing.T) {
 	require.NoError(t, allowlisttest.WriteConfig(config, dir))
 	t.Setenv("XDG_CONFIG_HOME", config)
 
-	_, err := Read(context.Background(), "forge://own", "v1.2.3")
+	_, err := Read(context.Background(), "forge://own", "v0.58.1")
 	require.ErrorIs(t, err, ErrNoDocument)
 	require.ErrorContains(t, err, "holds no forge-dev.yaml")
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "forge-dev.yaml"), []byte("openapi:\n  specPath: ./own.yaml\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "own.yaml"), []byte(document), 0o600))
 
-	got, err := Read(context.Background(), "forge://own", "v1.2.3")
+	got, err := Read(context.Background(), "forge://own", "v0.58.1")
 	require.NoError(t, err)
 	require.Equal(t, document, got)
 	require.Zero(t, starts())
 
 	require.NoError(t, allowlisttest.WriteConfig(config, "example.com"))
 
-	_, err = Read(context.Background(), "forge://own", "v1.2.3")
+	_, err = Read(context.Background(), "forge://own", "v0.58.1")
 	require.ErrorContains(t, err, dir)
 	require.NotErrorIs(t, err, ErrNoDocument)
 }

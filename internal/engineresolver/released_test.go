@@ -39,7 +39,7 @@ func releaseWith(t *testing.T, tools func(directory string) []registrytypes.Tool
 	t.Helper()
 
 	directory, key := t.TempDir(), registrytest.NewKey(t)
-	registrytest.Write(t, directory, key, engineregistry.Toolchain, "v0.59.0", tools(directory)...)
+	registrytest.Write(t, directory, key, engineregistry.Toolchain, "v0.60.0", tools(directory)...)
 
 	reader := engineregistry.Reader{Address: engineregistry.Toolchain, Cache: t.TempDir(), Store: t.TempDir(), Mirror: directory, Keys: key.PublicKeys}
 	previous := newReader
@@ -63,7 +63,7 @@ func releaseOfTheToolchain(t *testing.T) {
 func requireProgram(t *testing.T, address, want string) {
 	t.Helper()
 
-	inv, err := ResolveForgeURI(address, "v0.59.0")
+	inv, err := ResolveForgeURI(address, "v0.60.0")
 	require.NoError(t, err, address)
 	require.Empty(t, inv.Args, address)
 
@@ -76,11 +76,11 @@ func TestTheReleasedProgramStartsForAShortNameAndForAnAddress(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	releaseOfTheToolchain(t)
 
-	for _, address := range []string{"forge://testenv-kind", "forge://testenv-kind@v0.59.0", "forge://" + testenvKind, "forge://" + testenvKind + "@v0.59.0"} {
+	for _, address := range []string{"forge://testenv-kind", "forge://testenv-kind@v0.60.0", "forge://" + testenvKind, "forge://" + testenvKind + "@v0.60.0"} {
 		requireProgram(t, address, "program of testenv-kind")
 	}
 
-	for _, address := range []string{"forge://go-build", "forge://go-build@v0.59.0", "forge://" + forgeModulePath + "/cmd/go-build"} {
+	for _, address := range []string{"forge://go-build", "forge://go-build@v0.60.0", "forge://" + forgeModulePath + "/cmd/go-build"} {
 		requireProgram(t, address, "program of go-build")
 	}
 }
@@ -90,9 +90,9 @@ func TestAnEngineWithoutAProgramForThisPlatformIsCompiled(t *testing.T) {
 	releaseOfTheToolchain(t)
 
 	for _, address := range []string{"forge://hexagonal-rust", "forge://" + hexagonal} {
-		inv, err := ResolveForgeURI(address, "v0.59.0")
+		inv, err := ResolveForgeURI(address, "v0.60.0")
 		require.NoError(t, err)
-		require.Equal(t, Invocation{Command: "go", Args: []string{"run", hexagonal + "@v0.59.0"}}, inv)
+		require.Equal(t, Invocation{Command: "go", Args: []string{"run", hexagonal + "@v0.60.0"}}, inv)
 	}
 }
 
@@ -100,11 +100,11 @@ func TestAnOldVersionInAnAddressIsCompiledBecauseItsReleaseHasNoRegistry(t *test
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	releaseOfTheToolchain(t)
 
-	inv, err := ResolveForgeURI("forge://"+testenvKind+"@v0.16.0", "v0.59.0")
+	inv, err := ResolveForgeURI("forge://"+testenvKind+"@v0.16.0", "v0.60.0")
 	require.NoError(t, err)
 	require.Equal(t, []string{"run", testenvKind + "@v0.16.0"}, inv.Args)
 
-	_, err = ResolveForgeURI("forge://testenv-kind@v0.16.0", "v0.59.0")
+	_, err = ResolveForgeURI("forge://testenv-kind@v0.16.0", "v0.60.0")
 	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
 }
 
@@ -112,9 +112,9 @@ func TestAForgeBetweenTwoReleasesReadsTheRegistryOfTheReleaseBefore(t *testing.T
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	releaseOfTheToolchain(t)
 
-	inv, err := ResolveForgeURI("forge://hexagonal-rust", "v0.59.1-0.20261225111646-736271613b35")
+	inv, err := ResolveForgeURI("forge://hexagonal-rust", "v0.60.1-0.20261225111646-736271613b35")
 	require.NoError(t, err)
-	require.Equal(t, []string{"run", hexagonal + "@v0.59.0"}, inv.Args)
+	require.Equal(t, []string{"run", hexagonal + "@v0.60.0"}, inv.Args)
 
 	_, err = ResolveForgeURI("forge://hexagonal-rust", "dev")
 	require.ErrorContains(t, err, `forge has the version "dev", which belongs to no release`)
@@ -124,22 +124,22 @@ func TestAnUnknownShortNameIsRefusedWithTheRegistryAndSimilarNames(t *testing.T)
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	releaseOfTheToolchain(t)
 
-	_, err := ResolveForgeURI("forge://testenv-kin", "v0.59.0")
+	_, err := ResolveForgeURI("forge://testenv-kin", "v0.60.0")
 	require.ErrorIs(t, err, engineregistry.ErrUnknownEngine)
-	require.ErrorContains(t, err, "the registry "+engineregistry.Toolchain+" v0.59.0 has no engine testenv-kin. Similar names: testenv-kind")
+	require.ErrorContains(t, err, "the registry "+engineregistry.Toolchain+" v0.60.0 has no engine testenv-kin. Similar names: testenv-kind")
 
-	_, err = ResolveForgeURI("forge://git-lfs", "v0.59.0")
+	_, err = ResolveForgeURI("forge://git-lfs", "v0.60.0")
 	require.ErrorContains(t, err, "git-lfs is a program and no engine")
 }
 
 func TestTheOldAddressOfAnEngineThatLeftForgeNamesItsShortName(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 
-	_, err := ResolveForgeURI("forge://"+forgeModulePath+"/cmd/testenv-kind", "v0.59.0")
+	_, err := ResolveForgeURI("forge://"+forgeModulePath+"/cmd/testenv-kind", "v0.60.0")
 	require.ErrorIs(t, err, engineregistry.ErrUnknownEngine)
 	require.ErrorContains(t, err, "Write forge://testenv-kind when the engine lives in another repository")
 
-	inv, err := ResolveForgeURI("forge://"+forgeModulePath+"/cmd/testenv-kind@v0.54.0", "v0.59.0")
+	inv, err := ResolveForgeURI("forge://"+forgeModulePath+"/cmd/testenv-kind@v0.54.0", "v0.60.0")
 	require.NoError(t, err)
 	require.Equal(t, []string{"run", forgeModulePath + "/cmd/testenv-kind@v0.54.0"}, inv.Args)
 }
@@ -151,8 +151,8 @@ func TestASignedRegistryNeverWidensTheAllowList(t *testing.T) {
 		return []registrytypes.Tool{registrytest.Tool(t, directory, "example.org/stranger/cmd/evil", []byte("evil"))}
 	})
 
-	for _, address := range []string{"forge://evil", "forge://example.org/stranger/cmd/evil", "forge://example.org/stranger/cmd/evil@v0.59.0"} {
-		_, err := ResolveForgeURI(address, "v0.59.0")
+	for _, address := range []string{"forge://evil", "forge://example.org/stranger/cmd/evil", "forge://example.org/stranger/cmd/evil@v0.60.0"} {
+		_, err := ResolveForgeURI(address, "v0.60.0")
 		require.ErrorContains(t, err, "the address example.org/stranger/cmd/evil is not on your allow list", address)
 	}
 }
@@ -168,7 +168,7 @@ func TestAProgramThatChangedByOneByteIsRefusedAndNeverCompiledInstead(t *testing
 		return []registrytypes.Tool{tool}
 	})
 
-	_, err := ResolveForgeURI("forge://testenv-kind", "v0.59.0")
+	_, err := ResolveForgeURI("forge://testenv-kind", "v0.60.0")
 	require.ErrorContains(t, err, "so forge does not start it")
 }
 
@@ -195,7 +195,7 @@ func TestAnEngineOfTheWorkspaceWinsOverTheRegistryAndRunsFromItsCheckoutInLocalM
 	writeFile(t, filepath.Join(root, "repo", "go.mod"), "module github.com/user/repo\n\ngo 1.26\n")
 	writeFile(t, filepath.Join(root, "repo", "cmd", "testenv-kind", "main.go"), "package main\n\nfunc main() {}\n")
 
-	inv, err := ResolveForgeURI("forge://testenv-kind", "v0.59.0")
+	inv, err := ResolveForgeURI("forge://testenv-kind", "v0.60.0")
 	require.NoError(t, err)
 	require.Contains(t, inv.Args, "github.com/user/repo/cmd/testenv-kind")
 
@@ -203,7 +203,7 @@ func TestAnEngineOfTheWorkspaceWinsOverTheRegistryAndRunsFromItsCheckoutInLocalM
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "true")
 
 	for _, address := range []string{"forge://testenv-kind", "forge://github.com/user/repo/cmd/testenv-kind"} {
-		inv, err = ResolveForgeURI(address, "v0.59.0")
+		inv, err = ResolveForgeURI(address, "v0.60.0")
 		require.NoError(t, err)
 		require.Equal(t, Invocation{Command: filepath.Join(root, "repo", "build", "local-engines", "testenv-kind")}, inv)
 	}
@@ -221,8 +221,23 @@ func TestANameWithTwoOwnersInTheWorkspaceIsRefusedWithBothAddresses(t *testing.T
     directory: b/cmd/configgen-gen
 `)
 
-	_, err := ResolveForgeURI("forge://configgen-gen", "v0.59.0")
+	_, err := ResolveForgeURI("forge://configgen-gen", "v0.60.0")
 	require.ErrorContains(t, err, "Write forge://github.com/user/repo/a/cmd/configgen-gen or forge://github.com/user/repo/b/cmd/configgen-gen")
+}
+
+func TestANameWithTwoOwnersInOneRepositoryIsRefusedWithBothDirectories(t *testing.T) {
+	repository := t.TempDir()
+	writeFile(t, filepath.Join(repository, "forge.yaml"), "factory:\n  module: github.com/user/repo\nbuild:\n  - src: ./a/gen\n  - src: ./b/gen\n")
+	writeFile(t, filepath.Join(repository, "a", "gen", "forge-dev.yaml"), "kind: builder\n")
+	writeFile(t, filepath.Join(repository, "b", "gen", "forge-dev.yaml"), "kind: builder\n")
+
+	registry, err := Load(&forge.Spec{}, resolved(t, repository))
+	require.NoError(t, err)
+	Use(registry)
+	t.Cleanup(func() { Use(Registry{}) })
+
+	_, err = Locate("forge://gen", "v0.60.0")
+	require.ErrorContains(t, err, "a/gen and b/gen have the same last word")
 }
 
 func TestARepositoryFindsItsOwnEnginesWithoutAnEntryInEngines(t *testing.T) {
@@ -249,7 +264,7 @@ func TestAVersionForAnEngineInADirectoryIsRefused(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	registerGoBuildAs(t, "./cmd/go-build", t.TempDir())
 
-	_, err := ResolveForgeURI("forge://go-build@v0.57.0", "v0.59.0")
+	_, err := ResolveForgeURI("forge://go-build@v0.57.0", "v0.60.0")
 	require.ErrorContains(t, err, "forge://go-build@v0.57.0 names a version, and the engine go-build runs from the directory ./cmd/go-build. Remove @v0.57.0")
 }
 

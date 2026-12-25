@@ -74,7 +74,7 @@ func TestAnUnregisteredShortNameFallsThroughToForge(t *testing.T) {
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 	Use(Registry{})
 
-	inv, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	inv, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestARegistryEntryMayNotNameAnotherShortName(t *testing.T) {
 	Use(Registry{inner: map[string]string{"mine": "forge://go-build"}, innerDir: t.TempDir()})
 	t.Cleanup(func() { Use(Registry{}) })
 
-	_, err := ResolveForgeURI("forge://mine", "v1.2.3")
+	_, err := ResolveForgeURI("forge://mine", "v0.60.0")
 	if err == nil || !strings.Contains(err.Error(), "mine") || !strings.Contains(err.Error(), "short name") {
 		t.Fatalf("expected a refusal naming the entry, got %v", err)
 	}
@@ -166,11 +166,11 @@ func TestABrokenDeclarationStopsOnlyItsOwnEngine(t *testing.T) {
 		t.Fatal("the engine with a correct declaration must stay")
 	}
 
-	if _, err := Locate("forge://go-build", "v0.59.0"); err != nil {
+	if _, err := Locate("forge://go-build", "v0.58.1"); err != nil {
 		t.Fatalf("an engine of forge must stay: %v", err)
 	}
 
-	_, err = Locate("forge://go-test", "v0.59.0")
+	_, err = Locate("forge://go-test", "v0.58.1")
 	if err == nil || !strings.Contains(err.Error(), "parsing cmd/go-test/forge-dev.yaml") {
 		t.Fatalf("the broken file must stand in the message, and forge must not start its own go-test instead: %v", err)
 	}

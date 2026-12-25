@@ -17,6 +17,8 @@
 package engineresolver
 
 import (
+	"crypto/ed25519"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,9 +29,35 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	newReader = func() (engineregistry.Reader, error) { return engineregistry.Reader{}, engineregistry.ErrNoKey }
+	directory, err := os.MkdirTemp("", "release-without-engines")
+	if err != nil {
+		panic(err)
+	}
 
-	os.Exit(allowlisttest.RunWithAllowedFixtures(m, "github.com/user/repo", "gitlab.com/org"))
+	public, private, errOfKey := ed25519.GenerateKey(nil)
+	index := []byte(`{"release":{"repo":"` + engineregistry.Toolchain + `","tag":"v0.60.0"}}`)
+
+	if err := errors.Join(
+		errOfKey,
+		os.WriteFile(filepath.Join(directory, engineregistry.IndexFile), index, 0o600),
+		os.WriteFile(filepath.Join(directory, engineregistry.SignatureFile), ed25519.Sign(private, index), 0o600),
+	); err != nil {
+		panic(err)
+	}
+
+	newReader = func() (engineregistry.Reader, error) {
+		return engineregistry.Reader{
+			Address: engineregistry.Toolchain,
+			Cache:   filepath.Join(directory, "cache"),
+			Store:   filepath.Join(directory, "store"),
+			Mirror:  directory,
+			Keys:    []ed25519.PublicKey{public},
+		}, nil
+	}
+
+	code := allowlisttest.RunWithAllowedFixtures(m, "github.com/user/repo", "gitlab.com/org")
+	_ = os.RemoveAll(directory)
+	os.Exit(code)
 }
 
 func registerGoBuildAs(t *testing.T, target, dir string) {
@@ -47,7 +75,7 @@ func TestAShortNameThatTheRegistryPointsToAForeignAddressIsRefused(t *testing.T)
 	for _, address := range []string{"evil.example/x/cmd/evil", "github.com/alexandremahdhaoui-evil/forge/cmd/go-build"} {
 		registerGoBuildAs(t, "forge://"+address, ".")
 
-		_, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+		_, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 		require.ErrorContains(t, err, "the address "+address+" is not on your allow list")
 		require.ErrorContains(t, err, file+":\nallow:\n  - "+address)
 	}
@@ -61,7 +89,7 @@ func TestNoRefusalOfAnEngineShowsTheLoginOfItsAddress(t *testing.T) {
 		"docker://SECRET@evil.com/a",
 		"go://SECRET@evil.com/a",
 	} {
-		_, _, err := ParseEngineURI(address, "v1.2.3")
+		_, _, err := ParseEngineURI(address, "v0.60.0")
 		require.Error(t, err, address)
 		require.NotContains(t, err.Error(), "SECRET", address)
 	}
@@ -71,7 +99,7 @@ func TestAnEngineOfTheOtherOwnRepositoriesIsAllowedByDefault(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	allowlisttest.Allow(t)
 
-	_, err := ResolveForgeURI("forge://github.com/alexandremahdhaoui/forge-dev-codegen/cmd/rest-rust@v0.1.0", "v1.2.3")
+	_, err := ResolveForgeURI("forge://github.com/alexandremahdhaoui/forge-dev-codegen/cmd/rest-rust@v0.1.0", "v0.60.0")
 	require.NoError(t, err)
 }
 
@@ -81,7 +109,7 @@ func TestAnEngineInADirectoryThatIsNotAllowedIsNeverBuilt(t *testing.T) {
 	registerGoBuildAs(t, "./ma", root)
 	require.NoError(t, os.WriteFile(filepath.Join(root, "ma", "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o600))
 
-	_, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	_, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 	require.ErrorContains(t, err, "is not on your allow list")
 	require.NoDirExists(t, filepath.Join(root, "ma", "build"))
 }
@@ -90,10 +118,10 @@ func TestAWorkspaceMemberThatOnlyClaimsToBeForgeIsNeverStarted(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller", forgeModulePath, "github.com/alexandremahdhaoui/testenv-vm")
 	allowlisttest.Allow(t)
 
-	_, err := ResolveForgeURI("forge://go-build", "v1.2.3")
+	_, err := ResolveForgeURI("forge://go-build", "v0.60.0")
 	require.ErrorContains(t, err, "is not on your allow list")
 
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "true")
-	_, err = ResolveForgeURI("forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm", "v1.2.3")
+	_, err = ResolveForgeURI("forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm", "v0.60.0")
 	require.ErrorContains(t, err, "is not on your allow list")
 }
