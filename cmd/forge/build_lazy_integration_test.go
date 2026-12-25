@@ -29,10 +29,8 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
-// lazyFixture is a one-binary Go module in a temporary directory with its
-// own forge.yaml, so every test here edits files nobody else owns. The
-// freshness rule is content: a touch changes nothing, a one-byte edit
-// changes everything, and a hand-edited output is stale by the same rule.
+var forgeOfTheLazyTests = filepath.Join("build", "lazy-tests", "forge")
+
 type lazyFixture struct {
 	dir      string
 	forgeBin string
@@ -49,7 +47,7 @@ var buildForgeOnce = sync.OnceValues(func() (string, error) {
 		return "", err
 	}
 
-	build := exec.Command("go", "build", "-o", filepath.Join("build", "bin", "forge"), "./cmd/forge")
+	build := exec.Command("go", "build", "-o", forgeOfTheLazyTests, "./cmd/forge")
 	build.Dir = repoRoot
 	build.Env = append(os.Environ(), "GOWORK=off")
 
@@ -69,7 +67,7 @@ func newLazyFixture(t *testing.T) *lazyFixture {
 		t.Fatal(err)
 	}
 
-	forgeBin := filepath.Join(repoRoot, "build", "bin", "forge")
+	forgeBin := filepath.Join(repoRoot, forgeOfTheLazyTests)
 
 	dir := t.TempDir()
 	files := map[string]string{
@@ -81,9 +79,7 @@ build:
     dest: ./build/bin
     engine: forge://go-build
 `,
-		"go.mod": "module example.invalid/lazy\n\ngo 1.24\n",
-		// An entry for a module nothing requires: go tolerates it, the
-		// detector records the file, and a test can change it safely.
+		"go.mod":          "module example.invalid/lazy\n\ngo 1.24\n",
 		"go.sum":          "example.invalid/unused v1.0.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
 		"cmd/app/main.go": "package main\n\nfunc main() {}\n",
 		".gitignore":      "/build/\n/.forge/\n",
@@ -101,8 +97,6 @@ build:
 		}
 	}
 
-	// go-build stamps binaries with a git SHA and refuses a directory with
-	// no commit, so the fixture is a repository with one.
 	for _, argv := range [][]string{
 		{"git", "init", "-q"},
 		{"git", "-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "add", "."},
@@ -127,7 +121,6 @@ build:
 	}
 }
 
-// build runs `forge build app` in the fixture and answers what forge said.
 func (f *lazyFixture) build(t *testing.T) string {
 	t.Helper()
 
@@ -196,9 +189,6 @@ func appendTo(t *testing.T, path, text string) {
 	}
 }
 
-// The first build has no record; the detector records go.mod, go.sum and
-// the entry file with their digests, and the output with its own; the
-// second build finds every digest unchanged and skips.
 func TestLazyRebuild_ARecordedBuildIsSkipped(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -229,9 +219,6 @@ func TestLazyRebuild_ARecordedBuildIsSkipped(t *testing.T) {
 	f.expectSkipped(t, f.build(t))
 }
 
-// A touch changes a modification time and nothing else. The rule reads
-// content, so nothing rebuilds. This is the case that separates digests
-// from the mtime rule they replaced: a fresh clone dates every file today.
 func TestLazyRebuild_ATouchDoesNotRebuild(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -250,7 +237,6 @@ func TestLazyRebuild_ATouchDoesNotRebuild(t *testing.T) {
 	f.expectSkipped(t, f.build(t))
 }
 
-// One byte in the entry file rebuilds, naming the file.
 func TestLazyRebuild_AnEditedSourceRebuilds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -263,8 +249,6 @@ func TestLazyRebuild_AnEditedSourceRebuilds(t *testing.T) {
 	f.expectSkipped(t, f.build(t))
 }
 
-// The lock is a dependency beside the manifest: a changed go.sum is a
-// changed closure, and the module it names is not recorded on its own.
 func TestLazyRebuild_AChangedGoSumRebuilds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -276,8 +260,6 @@ func TestLazyRebuild_AChangedGoSumRebuilds(t *testing.T) {
 	f.expectBuilt(t, f.build(t), "dependency "+f.goSum+" changed")
 }
 
-// The output carries its own digest, so a binary edited after the build
-// is stale by the same rule as an edited source, and a deleted one too.
 func TestLazyRebuild_AHandEditedOutputRebuilds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -305,8 +287,6 @@ func TestLazyRebuild_ArtifactDeleted(t *testing.T) {
 	f.expectBuilt(t, f.build(t), "missing")
 }
 
-// A record with no dependencies says nothing about freshness, so it
-// rebuilds: the rule trusts a detector's answer and never a bare mtime.
 func TestLazyRebuild_WithoutDependencyTracking(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
