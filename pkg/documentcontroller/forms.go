@@ -25,6 +25,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
@@ -124,7 +125,7 @@ func (t text) wrongTagMessage(node *yaml.Node) string {
 
 	switch {
 	case !known:
-		return "unsupported tag " + node.Tag
+		return "unsupported tag " + allowlist.TextWithoutLogin(node.Tag, "")
 	case tagFits(kind, node):
 		return ""
 	case kind == "null":

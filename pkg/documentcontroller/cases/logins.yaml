@@ -40,6 +40,21 @@ documents:
               x-refers: place
             quoted:
               type: integer
+  names: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Names:
+          type: object
+          properties:
+            names:
+              type: object
+              x-defines: place
+              additionalProperties:
+                type: integer
+            used:
+              type: string
+              x-refers: place
 cases:
   - name: no_message_shows_the_login_of_an_address
     files:
@@ -79,6 +94,29 @@ cases:
           - postgres://user:SECRET@[::1]:5432/db
           - alias://user:SECRET@name
           - see https://user:SECRET@evil.com/a and http://SECRET@evil.com/b
+          - redis://default:12345@redis
+          - https://SECRET@gitserver
+          - https://user:123/SECRET@gitserver
+          - https://user:pa'SECRET@evil.com/x
+          - https://user:pa"SECRET@evil.com/x
+          - "alias://,SECRET@*#//!.@)"
+  - name: no_message_shows_the_login_of_a_name_or_a_tag
+    files:
+      - path: tag.yaml
+        document: names
+        schema: Names
+        text: |
+          names:
+            b: 2
+          used: !<https://user:SECRET@evil.com/x> b
+      - path: names.yaml
+        document: names
+        schema: Names
+        text: |
+          names:
+            https://user:SECRET@evil.com/x: 1
+            b: 2
+          used: q
   - name: a_message_shows_an_address_without_a_login_as_written
     files:
       - path: numbers.yaml
@@ -95,3 +133,6 @@ cases:
           - file:///home/ada/a@b
           - alias://both
           - ada@example.com
+          - https://evil.com/a/b@v1.0.0
+          - ssh://git@gitserver/a/b.git@v1.0.0
+          - "'https://evil.com/a' and 'https://evil.com/b'"

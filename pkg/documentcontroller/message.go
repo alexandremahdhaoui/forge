@@ -61,7 +61,7 @@ func (t text) found(value *yaml.Node, isQuoted bool) string {
 	case shown != "" && isQuoted:
 		return quoted(shown)
 	case shown != "":
-		return shown
+		return allowlist.TextWithoutLogin(shown, "")
 	case value.Value == "" && !isQuoted:
 		return "no value"
 	default:
@@ -90,7 +90,7 @@ func (t text) shownText(value *yaml.Node) string {
 		return ""
 	}
 
-	return allowlist.TextWithoutLogin(value.Value, "")
+	return value.Value
 }
 
 func unknownKeyMessage(key string, keys []string) string {
@@ -118,13 +118,18 @@ func unknownMessage(noun, word string, allowed []string) string {
 }
 
 func alternatives(allowed []string) string {
-	if len(allowed) < 2 {
-		return strings.Join(allowed, "")
+	shown := make([]string, len(allowed))
+	for i, word := range allowed {
+		shown[i] = allowlist.TextWithoutLogin(word, "")
 	}
 
-	last := len(allowed) - 1
+	if len(shown) < 2 {
+		return strings.Join(shown, "")
+	}
 
-	return strings.Join(allowed[:last], ", ") + " or " + allowed[last]
+	last := len(shown) - 1
+
+	return strings.Join(shown[:last], ", ") + " or " + shown[last]
 }
 
 func quoted(word string) string {
