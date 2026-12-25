@@ -17,6 +17,7 @@ package documentcontroller
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,7 +29,7 @@ import (
 )
 
 func (c *checker) checkForms(node *yaml.Node, at position) {
-	if message := cmp.Or(c.wrongTagMessage(node), oldMeaningMessage(node)); message != "" {
+	if message := cmp.Or(c.wrongTagMessage(node), oldMeaningMessage(node), c.noJSONNumberMessage(node)); message != "" {
 		c.reportForm(node, at, documenttypes.RuleWrongType, message)
 	}
 
@@ -82,6 +83,18 @@ func (c *checker) reportForm(node *yaml.Node, at position, rule documenttypes.Ru
 	}) {
 		c.report(mark, rule, at.field, message)
 	}
+}
+
+func (c *checker) noJSONNumberMessage(node *yaml.Node) string {
+	if !c.forJSON || node.Kind != yaml.ScalarNode || scalarOf(node).Kind != documenttypes.Number {
+		return ""
+	}
+
+	if number := nearestFloat(node.Value); !math.IsInf(number, 0) && !math.IsNaN(number) {
+		return ""
+	}
+
+	return fmt.Sprintf("the number %s does not fit into JSON, write a smaller number, or write a text in quotes", node.Value)
 }
 
 func oldMeaningMessage(scalar *yaml.Node) string {

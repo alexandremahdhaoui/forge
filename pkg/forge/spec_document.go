@@ -27,6 +27,7 @@ var repairsOfRemovedKeys = map[string]string{
 	"generateOpenAPI":              "follow docs/migration-go-gen-openapi.md",
 	"kindenv":                      "write the settings into spec of testenv-kind below engines[].testenv[]",
 	"localContainerRegistry":       "write the settings into spec of testenv-lcr below engines[].testenv[]",
+	"build[].depends":              "delete the key, forge builds the artifacts in the order of the list",
 	"build[].context":              "build the artifact in the repository that holds its source",
 	"test[].envPropagation":        "write the filter into spec of the item below engines[].testenv[] that sets the variables",
 	"engines[].testRunner":         "delete the alias and write its engine and its spec into the test stage as runner and spec",

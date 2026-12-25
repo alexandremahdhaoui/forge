@@ -141,6 +141,7 @@ func TestARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 		"localContainerRegistry: { x: y }\n": `forge\.yaml lost this key, write the settings into spec of testenv-lcr below engines\[\]\.testenv\[\]`,
 		"generateOpenAPI: { x: y }\n":        `forge\.yaml lost this key, follow docs/migration-go-gen-openapi\.md`,
 		"build: [{ name: a, src: ., engine: 'forge://go-build', context: ../b }]\n":                                   `forge\.yaml:3:56:.*\. forge\.yaml lost this key, build the artifact in the repository that holds its source`,
+		"build: [{ name: a, src: ., engine: 'forge://go-build', depends: [b] }]\n":                                    `forge\.yaml lost this key, delete the key, forge builds the artifacts in the order of the list`,
 		"test: [{ name: a, runner: 'forge://go-test', envPropagation: { disabled: true } }]\n":                        `forge\.yaml lost this key, write the filter into spec of the item below engines\[\]\.testenv\[\]`,
 		"run: [{ name: a, src: ., factory: f }, { name: b, src: ., factory: f, engine: 'forge://generic-runner' }]\n": `forge\.yaml:3:71: .*\. forge\.yaml lost this key, delete the key, forge starts spec\.command itself`,
 		"engines: [{ alias: a, type: test-runner, testRunner: [{ engine: 'forge://go-test' }] }]\n":                   `forge\.yaml lost this key, delete the alias and write its engine and its spec into the test stage`,

@@ -112,7 +112,7 @@ func manyAliases() string {
 
 func TestDecodeRefusesAliasesThatCopyALot(t *testing.T) {
 	var got any
-	require.ErrorContains(t, documentcontroller.Decode(manyAliases(), &got), "the aliases of the file copy more than 100000 values")
+	require.ErrorContains(t, documentcontroller.Decode("f.yaml", manyAliases(), &got), "the aliases of the file copy more than 100000 values")
 }
 
 const fileWithAnEngine = `
