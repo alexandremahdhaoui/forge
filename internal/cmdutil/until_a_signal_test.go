@@ -31,7 +31,7 @@ func TestAProcessThatNohupStartedLivesOnWhenTheTerminalCloses(t *testing.T) {
 	signal.Ignore(syscall.SIGHUP)
 	defer signal.Reset(syscall.SIGHUP)
 
-	ctx, listenNoMore := UntilASignal()
+	ctx, listenNoMore := UntilASignal(t.Context())
 	defer listenNoMore()
 
 	require.NoError(t, syscall.Kill(os.Getpid(), syscall.SIGHUP))

@@ -102,7 +102,7 @@ func (c *testenvCommands) validateTestenvSpec(ctx context.Context, input mcptype
 
 		params := configValidateInputToParams(subInput)
 
-		result, err := c.callEngine(subengine.Engine, "config-validate", params)
+		result, err := c.callEngine(ctx, subengine.Engine, "config-validate", params)
 		if err != nil {
 			results = append(results, validationResult{
 				Ref: engineReference{

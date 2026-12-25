@@ -17,6 +17,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 
@@ -24,26 +25,42 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var runsToItsEnd = map[string]bool{"create": true, "delete": true}
+const asLongAsTheCleanupTakes = math.MaxInt64
 
 func callMCPEngine(command string, args []string, toolName string, params interface{}) (interface{}, error) {
-	ctx := callInProgress
-	if runsToItsEnd[toolName] {
-		ctx = context.Background()
+	ctx, endOfTheProgram := callInProgress, callInProgress
+	transport := &mcp.CommandTransport{}
+
+	switch toolName {
+	case "delete":
+		ctx, endOfTheProgram = context.Background(), context.Background()
+	case "create":
+		stoppable, listenNoMore := cmdutil.UntilASignal(callInProgress)
+		defer listenNoMore()
+
+		if err := stoppable.Err(); err != nil {
+			return nil, fmt.Errorf("creating the test environment: %w", err)
+		}
+
+		explainNoMore := context.AfterFunc(stoppable, func() {
+			listenNoMore()
+			fmt.Fprintln(os.Stderr, "Forge stops and deletes the unfinished test environment. A second Ctrl-C ends forge at once and leaves the rest for forge test delete-env.")
+		})
+		defer explainNoMore()
+
+		ctx, endOfTheProgram = stoppable, context.Background()
+		transport.TerminateDuration = asLongAsTheCleanupTakes
 	}
 
-	cmd := cmdutil.CommandThatEndsWith(ctx, command, append(slices.Clone(args), "--mcp")...)
+	cmd := cmdutil.CommandThatEndsWith(endOfTheProgram, command, append(slices.Clone(args), "--mcp")...)
 	cmd.Env = os.Environ()
 	cmd.Stderr = os.Stderr
+	transport.Command = cmd
 
 	client := mcp.NewClient(&mcp.Implementation{
 		Name:    "forge-client",
 		Version: "v1.0.0",
 	}, nil)
-
-	transport := &mcp.CommandTransport{
-		Command: cmd,
-	}
 
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {

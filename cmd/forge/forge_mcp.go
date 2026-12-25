@@ -292,7 +292,7 @@ func runMCPServer() error {
 }
 
 func runUntilASignal(server *mcpserver.Server) error {
-	ctx, listenNoMore := cmdutil.UntilASignal()
+	ctx, listenNoMore := cmdutil.UntilASignal(context.Background())
 	defer listenNoMore()
 
 	context.AfterFunc(ctx, listenNoMore)

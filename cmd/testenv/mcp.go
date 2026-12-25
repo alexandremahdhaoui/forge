@@ -72,7 +72,7 @@ func (c *testenvCommands) handleCreateTool(
 		return result, nil, nil
 	}
 
-	testID, err := c.cmdCreate(input.Stage)
+	testID, err := c.cmdCreate(ctx, input.Stage)
 	if err != nil {
 		return mcputil.ErrorResult(fmt.Sprintf("Create failed: %v", err)), nil, nil
 	}

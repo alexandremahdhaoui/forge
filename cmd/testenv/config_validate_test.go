@@ -17,6 +17,7 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -317,7 +318,7 @@ func TestAnEngineNeverReceivesTheKeyOfTestenv(t *testing.T) {
 	config.Engines[0].Testenv[0].Spec = written
 
 	received := map[string]any{}
-	commands := &testenvCommands{callEngine: func(_, tool string, params map[string]any) (any, error) {
+	commands := &testenvCommands{callEngine: func(_ context.Context, _, tool string, params map[string]any) (any, error) {
 		received[tool] = params["spec"]
 		return map[string]any{"valid": true, "env": map[string]any{"TOKEN": "a"}}, nil
 	}}
@@ -332,12 +333,12 @@ func TestAnEngineNeverReceivesTheKeyOfTestenv(t *testing.T) {
 	}
 
 	delete(received, "config-validate")
-	if err := commands.refuseWrongSpecs(config, "integration"); err != nil {
+	if err := commands.refuseWrongSpecs(t.Context(), config, "integration"); err != nil {
 		t.Errorf("refuseWrongSpecs() error = %v", err)
 	}
 
 	environment := newTestEnvironment(t.TempDir())
-	if err := commands.orchestrateCreate(config, "setup", environment); err != nil {
+	if err := commands.orchestrateCreate(t.Context(), config, "setup", environment); err != nil {
 		t.Fatalf("orchestrateCreate() error = %v", err)
 	}
 
@@ -751,7 +752,7 @@ func TestValidateTestenvSpec_NoSubengines(t *testing.T) {
 		SpecName: "unit",
 	}
 
-	output := newTestenvCommands().validateTestenvSpec(nil, input)
+	output := newTestenvCommands().validateTestenvSpec(t.Context(), input)
 
 	if !output.Valid {
 		t.Error("Expected Valid=true when no subengines to validate")
@@ -771,7 +772,7 @@ func TestValidateTestenvSpec_SubengineWithoutEngine(t *testing.T) {
 		SpecName: "integration",
 	}
 
-	output := newTestenvCommands().validateTestenvSpec(nil, input)
+	output := newTestenvCommands().validateTestenvSpec(t.Context(), input)
 
 	if output.Valid {
 		t.Error("Expected Valid=false when subengine has no engine field")
@@ -800,7 +801,7 @@ func TestValidateTestenvSpec_InvalidSubenginesStructure(t *testing.T) {
 		SpecName: "integration",
 	}
 
-	output := newTestenvCommands().validateTestenvSpec(nil, input)
+	output := newTestenvCommands().validateTestenvSpec(t.Context(), input)
 
 	if output.Valid {
 		t.Error("Expected Valid=false for invalid subengines structure")
@@ -843,7 +844,7 @@ func TestValidateTestenvSpec_FromForgeSpec(t *testing.T) {
 
 	// Note: This will attempt MCP calls which will fail in unit tests.
 	// The test verifies the function doesn't panic and handles the error gracefully.
-	output := newTestenvCommands().validateTestenvSpec(nil, input)
+	output := newTestenvCommands().validateTestenvSpec(t.Context(), input)
 
 	// We expect some errors because MCP calls will fail in unit tests
 	// but the function should not panic

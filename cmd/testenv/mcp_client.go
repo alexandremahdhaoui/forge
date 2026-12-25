@@ -20,14 +20,12 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
-	"time"
+	"slices"
 
+	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-const mcpToolCallTimeout = 15 * time.Minute
 
 var errEngineNotStarted = errors.New("the engine did not start")
 
@@ -37,9 +35,8 @@ type engineInvocation struct {
 	dir     string
 }
 
-func callMCPEngine(engine engineInvocation, toolName string, params interface{}) (interface{}, error) {
-	cmdArgs := append(append([]string{}, engine.args...), "--mcp")
-	cmd := exec.Command(engine.command, cmdArgs...)
+func callMCPEngine(ctx context.Context, engine engineInvocation, toolName string, params interface{}) (interface{}, error) {
+	cmd := cmdutil.CommandThatEndsWith(ctx, engine.command, append(slices.Clone(engine.args), "--mcp")...)
 	cmd.Env = os.Environ()
 	cmd.Dir = engine.dir
 	cmd.Stderr = os.Stderr
@@ -53,8 +50,6 @@ func callMCPEngine(engine engineInvocation, toolName string, params interface{})
 		Command: cmd,
 	}
 
-	ctx := context.Background()
-
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to connect to MCP server %s %v: %w", errEngineNotStarted, engine.command, engine.args, err)
@@ -66,24 +61,18 @@ func callMCPEngine(engine engineInvocation, toolName string, params interface{})
 		return nil, fmt.Errorf("calling %s: params must be a map[string]any, got %T", toolName, params)
 	}
 
-	toolCtx, cancel := context.WithTimeout(context.Background(), mcpToolCallTimeout)
-	defer cancel()
-
 	if toolName == "delete" {
-		arguments, err = argumentsOfDelete(toolCtx, session, arguments)
+		arguments, err = argumentsOfDelete(ctx, session, arguments)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	result, err := session.CallTool(toolCtx, &mcp.CallToolParams{
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name:      toolName,
 		Arguments: arguments,
 	})
 	if err != nil {
-		if toolCtx.Err() == context.DeadlineExceeded {
-			return nil, fmt.Errorf("MCP tool call timed out after %s: %w", mcpToolCallTimeout, err)
-		}
 		return nil, fmt.Errorf("MCP tool call failed: %w", err)
 	}
 
@@ -137,18 +126,18 @@ func resolveEngineURI(engineURI string) (engineInvocation, error) {
 }
 
 type testenvCommands struct {
-	callEngine func(engineURI string, toolName string, params map[string]any) (interface{}, error)
+	callEngine func(ctx context.Context, engineURI string, toolName string, params map[string]any) (interface{}, error)
 }
 
 func newTestenvCommands() *testenvCommands {
 	return &testenvCommands{callEngine: invokeEngineTool}
 }
 
-func invokeEngineTool(engineURI string, toolName string, params map[string]any) (interface{}, error) {
+func invokeEngineTool(ctx context.Context, engineURI string, toolName string, params map[string]any) (interface{}, error) {
 	engine, err := resolveEngineURI(engineURI)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to resolve engine %s: %w", errEngineNotStarted, engineURI, err)
 	}
 
-	return callMCPEngine(engine, toolName, params)
+	return callMCPEngine(ctx, engine, toolName, params)
 }

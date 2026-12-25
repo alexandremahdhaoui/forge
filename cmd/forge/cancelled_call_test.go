@@ -177,7 +177,7 @@ func TestACancelledCallStartsNoFurtherEngineAndStillDeletesItsTestEnvironment(t 
 	defer leave()
 	cancel()
 
-	for tool, starts := range map[string]bool{"build": false, "run": false, "create": true, "delete": true} {
+	for tool, starts := range map[string]bool{"build": false, "run": false, "create": false, "delete": true} {
 		mark := filepath.Join(t.TempDir(), tool)
 		_, err := callMCPEngine("/bin/sh", []string{"-c", "touch " + mark}, tool, map[string]any{})
 		assert.Error(t, err)
@@ -187,6 +187,46 @@ func TestACancelledCallStartsNoFurtherEngineAndStillDeletesItsTestEnvironment(t 
 		} else {
 			assert.NoFileExists(t, mark)
 		}
+	}
+}
+
+func TestAStopDuringACreateWaitsForTheCleanup(t *testing.T) {
+	for name, stop := range map[string]func(cancel func()) error{
+		"a cancelled call": func(cancel func()) error { cancel(); return nil },
+		"Ctrl-C":           func(func()) error { return syscall.Kill(os.Getpid(), syscall.SIGINT) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			directory := t.TempDir()
+			t.Setenv(runAsATestenvThatCleansUpInto, directory)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			leave, err := setupCWD(ctx, "")
+			require.NoError(t, err)
+
+			defer leave()
+
+			answer := make(chan error, 1)
+			go func() {
+				_, err := callMCPEngine(os.Args[0], nil, "create", map[string]any{})
+				answer <- err
+			}()
+
+			require.Eventually(t, func() bool {
+				_, err := os.Stat(filepath.Join(directory, "created"))
+				return err == nil
+			}, 30*time.Second, 10*time.Millisecond)
+			require.NoError(t, stop(cancel))
+
+			select {
+			case err := <-answer:
+				require.ErrorIs(t, err, context.Canceled)
+				assert.FileExists(t, filepath.Join(directory, "cleaned"))
+			case <-time.After(30 * time.Second):
+				t.Fatal("the create still runs")
+			}
+		})
 	}
 }
 

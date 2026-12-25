@@ -15,6 +15,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -67,7 +68,7 @@ func main() {
 			if len(os.Args) >= 3 {
 				stageName = os.Args[2]
 			}
-			if _, err := commands.cmdCreate(stageName); err != nil {
+			if _, err := commands.cmdCreate(context.Background(), stageName); err != nil {
 				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 				os.Exit(1)
 			}

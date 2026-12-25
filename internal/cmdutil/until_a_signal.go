@@ -21,11 +21,11 @@ import (
 	"syscall"
 )
 
-func UntilASignal() (context.Context, context.CancelFunc) {
+func UntilASignal(ctx context.Context) (context.Context, context.CancelFunc) {
 	stops := []os.Signal{os.Interrupt, syscall.SIGTERM}
 	if !signal.Ignored(syscall.SIGHUP) {
 		stops = append(stops, syscall.SIGHUP)
 	}
 
-	return signal.NotifyContext(context.Background(), stops...)
+	return signal.NotifyContext(ctx, stops...)
 }

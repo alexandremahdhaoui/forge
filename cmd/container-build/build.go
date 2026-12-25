@@ -350,7 +350,7 @@ func buildAndLoadWithKaniko(envs Envs, spec forge.BuildSpec, version string, isM
 		return fmt.Errorf("creating the cache directory of kaniko: %w", err)
 	}
 
-	untilASignal, listenNoMore := cmdutil.UntilASignal()
+	untilASignal, listenNoMore := cmdutil.UntilASignal(context.Background())
 	defer listenNoMore()
 
 	tar := fmt.Sprintf(".ignore.%s.tar", spec.Name)
