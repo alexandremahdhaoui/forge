@@ -361,8 +361,8 @@ func (r *documentReader) bound(value, exclusive *yaml.Node, field string) *docum
 func (r *documentReader) pattern(node *yaml.Node, field string) string {
 	pattern := r.word(node, field)
 
-	if !goAndRustRead(pattern) {
-		r.refuse(node, field, fmt.Sprintf(`Go and Rust cannot both read the pattern %s, write \{ for a plain brace and use no look ahead, look behind and back reference`, quoted(pattern)))
+	if err := readPattern(pattern); err != nil {
+		r.refuse(node, field, fmt.Sprintf("the pattern %s is refused %v", quoted(pattern), err))
 	}
 
 	return pattern

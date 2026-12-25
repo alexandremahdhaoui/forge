@@ -62,7 +62,107 @@ documents:
         Menu:
           type: string
           example: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
-  patterns_of_go: |
+  allowed_patterns: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            p00:
+              type: string
+              pattern: ''
+            p01:
+              type: string
+              pattern: 'a'
+            p02:
+              type: string
+              pattern: 'é'
+            p03:
+              type: string
+              pattern: 'a|b|'
+            p04:
+              type: string
+              pattern: '()a'
+            p05:
+              type: string
+              pattern: '(a)(b)'
+            p06:
+              type: string
+              pattern: '(?:a|b)+'
+            p07:
+              type: string
+              pattern: '(?P<year>[0-9]{4})'
+            p08:
+              type: string
+              pattern: 'a{0}'
+            p09:
+              type: string
+              pattern: 'a{2}'
+            p10:
+              type: string
+              pattern: 'a{2,}'
+            p11:
+              type: string
+              pattern: 'a{0,5}'
+            p12:
+              type: string
+              pattern: 'a{1000}'
+            p13:
+              type: string
+              pattern: '(a{2}){500}'
+            p14:
+              type: string
+              pattern: '\d+\D\w\W\s\S'
+            p15:
+              type: string
+              pattern: '\{name\}'
+            p16:
+              type: string
+              pattern: '\.\-\/\"\&\~'
+            p17:
+              type: string
+              pattern: '\t\n\r'
+            p18:
+              type: string
+              pattern: '[abc]'
+            p19:
+              type: string
+              pattern: '[^abc]'
+            p20:
+              type: string
+              pattern: '[a-z0-9_-]'
+            p21:
+              type: string
+              pattern: '[-a]'
+            p22:
+              type: string
+              pattern: '[^-a]'
+            p23:
+              type: string
+              pattern: '[a^&~|$.]'
+            p24:
+              type: string
+              pattern: '[\w.\-\[\]]'
+            p25:
+              type: string
+              pattern: '[\d-]'
+            p26:
+              type: string
+              pattern: '[\--\/]'
+            p27:
+              type: string
+              pattern: '[é-ü]'
+            p28:
+              type: string
+              pattern: '^$'
+            p29:
+              type: string
+              pattern: '^a$|^b$'
+            p30:
+              type: string
+              pattern: '^(^a)'
+  refused_patterns: |
     openapi: 3.0.3
     components:
       schemas:
@@ -83,168 +183,224 @@ documents:
               pattern: 'a{2 }'
             p04:
               type: string
-              pattern: '^a{02}$'
+              pattern: 'a{02}'
             p05:
               type: string
-              pattern: '^a{2,02}$'
+              pattern: 'a{2,02}'
             p06:
               type: string
-              pattern: '{02}'
+              pattern: 'a{5,2}'
             p07:
-              type: string
-              pattern: '\Q.*\E'
-            p08:
-              type: string
-              pattern: '\101'
-            p09:
-              type: string
-              pattern: '[\0]'
-            p10:
-              type: string
-              pattern: '\b{start}'
-            p11:
-              type: string
-              pattern: '\p{^L}'
-            p12:
-              type: string
-              pattern: '[\p{^L}]'
-            p13:
-              type: string
-              pattern: 'a(?i)+'
-            p14:
-              type: string
-              pattern: '^(?i)*'
-            p15:
-              type: string
-              pattern: '(?P<a>b)(?P<a>c)'
-            p16:
-              type: string
-              pattern: '(?P<1>a)'
-            p17:
-              type: string
-              pattern: '\<a'
-            p18:
-              type: string
-              pattern: '[+--]'
-            p19:
-              type: string
-              pattern: 'a\B'
-  patterns_of_rust: |
-    openapi: 3.0.3
-    components:
-      schemas:
-        Menu:
-          type: object
-          properties:
-            p00:
-              type: string
-              pattern: 'a**'
-            p01:
-              type: string
-              pattern: 'a+*'
-            p02:
-              type: string
-              pattern: 'a*+'
-            p03:
-              type: string
-              pattern: 'a{2}{3}'
-            p04:
-              type: string
-              pattern: 'a???'
-            p05:
               type: string
               pattern: 'a{1001}'
-            p06:
-              type: string
-              pattern: '(a{100}){100}'
-            p07:
-              type: string
-              pattern: '\u0041'
             p08:
               type: string
-              pattern: '\U00000041'
+              pattern: '(a{100}){100}'
             p09:
               type: string
-              pattern: '\p{Script=Greek}'
+              pattern: 'a{99999}'
             p10:
               type: string
-              pattern: '(?x)a'
+              pattern: 'a}'
             p11:
               type: string
-              pattern: '(?u)a'
+              pattern: 'a]'
             p12:
               type: string
-              pattern: '(?R)a'
+              pattern: '{2}'
             p13:
               type: string
-              pattern: '[[:foo:]]'
+              pattern: '*a'
             p14:
               type: string
-              pattern: '[a--b]'
+              pattern: 'a**'
             p15:
               type: string
-              pattern: '(?P<é>a)'
-  patterns_of_both: |
+              pattern: 'a+?'
+            p16:
+              type: string
+              pattern: 'a*{2}'
+            p17:
+              type: string
+              pattern: '^*'
+            p18:
+              type: string
+              pattern: '(*a)'
+            p19:
+              type: string
+              pattern: '(a'
+            p20:
+              type: string
+              pattern: 'a)'
+            p21:
+              type: string
+              pattern: '(?=a)'
+            p22:
+              type: string
+              pattern: '(?!a)'
+            p23:
+              type: string
+              pattern: '(?<!a)b'
+            p24:
+              type: string
+              pattern: '(?)a'
+            p25:
+              type: string
+              pattern: '(?i)a'
+            p26:
+              type: string
+              pattern: '(?ii)a'
+            p27:
+              type: string
+              pattern: '(?i-i)a'
+            p28:
+              type: string
+              pattern: '(?i:a)'
+            p29:
+              type: string
+              pattern: '(?<a>b)'
+            p30:
+              type: string
+              pattern: '(?P<1>a)'
+            p31:
+              type: string
+              pattern: '(?P<a>b)(?P<a>c)'
+            p32:
+              type: string
+              pattern: '(?P=a)'
+            p33:
+              type: string
+              pattern: '(a)\1'
+            p34:
+              type: string
+              pattern: '\Q.*\E'
+            p35:
+              type: string
+              pattern: '\101'
+            p36:
+              type: string
+              pattern: '\x41'
+            p37:
+              type: string
+              pattern: '\x{41}'
+            p38:
+              type: string
+              pattern: '\u0041'
+            p39:
+              type: string
+              pattern: '\b'
+            p40:
+              type: string
+              pattern: '\B'
+            p41:
+              type: string
+              pattern: '\A'
+            p42:
+              type: string
+              pattern: '\z'
+            p43:
+              type: string
+              pattern: '\<a'
+            p44:
+              type: string
+              pattern: '\ '
+            p45:
+              type: string
+              pattern: '\p{L}'
+            p46:
+              type: string
+              pattern: '\pL'
+            p47:
+              type: string
+              pattern: '\p{^L}'
+            p48:
+              type: string
+              pattern: 'a\'
+            p49:
+              type: string
+              pattern: '[]'
+            p50:
+              type: string
+              pattern: '[^]'
+            p51:
+              type: string
+              pattern: '[]a]'
+            p52:
+              type: string
+              pattern: '[a'
+            p53:
+              type: string
+              pattern: '[a-'
+            p54:
+              type: string
+              pattern: '[z-a]'
+            p55:
+              type: string
+              pattern: '[a--]'
+            p56:
+              type: string
+              pattern: '[a--b]'
+            p57:
+              type: string
+              pattern: '[+--]'
+            p58:
+              type: string
+              pattern: '[a-z-9]'
+            p59:
+              type: string
+              pattern: '[.-\w]+'
+            p60:
+              type: string
+              pattern: '[\w-.]'
+            p61:
+              type: string
+              pattern: '[\d-a]'
+            p62:
+              type: string
+              pattern: '[a-\d]'
+            p63:
+              type: string
+              pattern: '[\pL-z]'
+            p64:
+              type: string
+              pattern: '[[a]'
+            p65:
+              type: string
+              pattern: '[[:alpha:]]'
+            p66:
+              type: string
+              pattern: '[[:alpha]]'
+            p67:
+              type: string
+              pattern: '[[:x]y]'
+            p68:
+              type: string
+              pattern: '[[:]'
+            p69:
+              type: string
+              pattern: '[[::]]'
+            p70:
+              type: string
+              pattern: '[a[:x]'
+  long_patterns: |
     openapi: 3.0.3
     components:
       schemas:
         Menu:
           type: object
           properties:
-            p00:
+            deepest_group:
               type: string
-              pattern: '}'
-            p01:
+              pattern: '((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))'
+            group_too_deep:
               type: string
-              pattern: '\{name\}'
-            p02:
+              pattern: '(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))'
+            largest_class:
               type: string
-              pattern: '[{}]'
-            p03:
+              pattern: '[一丂丄丆丈上丌与丐丒且世丘业东丞丠丢两並丨个丬丮丰串临丶丸为丼举乀乂乄乆么乊乌乎乐乒乔乖乘乚乜乞习乢乤书乨乪乬乮买乲乴乶乸乺乼乾亀亂亄了予亊二于亐互五亖亘亚亜亞亠亢交亦亨亪京亮亰亲亴亶亸人亼亾什仂仄仆]'
+            class_too_large:
               type: string
-              pattern: '[[:alpha:]{]'
-            p04:
-              type: string
-              pattern: 'a{2}?'
-            p05:
-              type: string
-              pattern: 'a{0,2}'
-            p06:
-              type: string
-              pattern: 'a{10,}'
-            p07:
-              type: string
-              pattern: '\p{L}{2}'
-            p08:
-              type: string
-              pattern: '\x{41}{2}'
-            p09:
-              type: string
-              pattern: '\(?i\){2}'
-            p10:
-              type: string
-              pattern: '[(?i)]+'
-            p11:
-              type: string
-              pattern: '(?i:a)+'
-            p12:
-              type: string
-              pattern: '(?i)a+'
-            p13:
-              type: string
-              pattern: '\\{2}'
-            p14:
-              type: string
-              pattern: '(?P<a_1>b)(?P<A>c)'
-            p15:
-              type: string
-              pattern: 'a??'
-            p16:
-              type: string
-              pattern: '[a-]'
-            p17:
-              type: string
-              pattern: '\bA{3}'
+              pattern: '[一丂丄丆丈上丌与丐丒且世丘业东丞丠丢两並丨个丬丮丰串临丶丸为丼举乀乂乄乆么乊乌乎乐乒乔乖乘乚乜乞习乢乤书乨乪乬乮买乲乴乶乸乺乼乾亀亂亄了予亊二于亐互五亖亘亚亜亞亠亢交亦亨亪京亮亰亲亴亶亸人亼亾什仂仄仆仈]'
 cases:
   - name: a_count_below_zero_or_too_large
     files:
@@ -281,24 +437,24 @@ cases:
         schema: Menu
         text: |
           kind: a
-  - name: a_pattern_that_only_go_can_read
+  - name: a_pattern_of_the_grammar
     files:
       - path: menu.yaml
-        document: patterns_of_go
+        document: allowed_patterns
         schema: Menu
         text: |
           kind: a
-  - name: a_pattern_that_only_rust_can_read
+  - name: a_pattern_outside_of_the_grammar
     files:
       - path: menu.yaml
-        document: patterns_of_rust
+        document: refused_patterns
         schema: Menu
         text: |
           kind: a
-  - name: a_pattern_that_both_languages_can_read
+  - name: a_pattern_at_its_limits
     files:
       - path: menu.yaml
-        document: patterns_of_both
+        document: long_patterns
         schema: Menu
         text: |
           kind: a

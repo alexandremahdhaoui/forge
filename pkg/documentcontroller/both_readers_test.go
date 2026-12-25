@@ -35,21 +35,50 @@ func messagesOf(schema string) []string {
 	return messages
 }
 
-func TestAPatternWithAnotherMeaningInRustIsRefused(t *testing.T) {
-	for _, pattern := range []string{
-		`{name}`, `a{`, `a{,3}`, `a{2 }`, `^a{02}$`, `^a{2,02}$`, `\Q.*\E`, `\101`, `[\0]`, `\b{start}`, `a\B`, `\<a`,
-		`\p{^L}`, `[\p{^L}]`, `[+--]`, `a(?i)+`, `^(?i)*`, `(?P<a>b)(?P<a>c)`, `(?P<1>a)`, `(?=a)`, `a**`, `a{1001}`,
+func TestAPatternOutsideOfTheGrammarIsRefusedWithItsPlace(t *testing.T) {
+	const (
+		brace = `write \{ for the character {, or {2}, {2,} or {2,5} behind a character for a repetition`
+		group = `write (, (?: or (?P<name> for a group`
+		ends  = `a range starts and ends with one character`
+	)
+
+	for _, refused := range []struct {
+		pattern   string
+		character int
+		reason    string
+	}{
+		{`{name}`, 1, brace},
+		{`a{02}`, 2, brace},
+		{`a{5,2}`, 2, `the repetition {5,2} ends before it starts`},
+		{`(a{100}){100}`, 9, `the pattern stands for more than 1000 characters`},
+		{`é+?`, 3, `the repetition ? has nothing to repeat`},
+		{`(?=a)`, 1, group},
+		{`(?ii)a`, 1, group},
+		{`(?P<a>b)(?P<a>c)`, 9, `the group name a stands twice`},
+		{`(a`, 1, `the group has no )`},
+		{`a)`, 2, `write \) for the character )`},
+		{`(a)\1`, 4, `the escape \1 is not allowed`},
+		{`\p{L}`, 1, `the escape \p is not allowed`},
+		{`a\`, 2, `write \\ for the character \`},
+		{`b[a`, 2, `the brackets have no ]`},
+		{`[]`, 2, `write \] for the character ]`},
+		{`[[:alpha]]`, 2, `write \[ for the character [`},
+		{`[a-z-9]`, 5, `write \- for the character -`},
+		{`[+--]`, 4, `write \- for the character -`},
+		{`[z-a]`, 2, `the range z-a ends before it starts`},
+		{`[.-\w]+`, 2, ends},
+		{`[\w-.]`, 2, ends},
 	} {
 		assert.Equal(t, []string{
-			`Go and Rust cannot both read the pattern "` + pattern + `", write \{ for a plain brace and use no look ahead, look behind and back reference`,
-		}, messagesOf("pattern: '"+pattern+"'"), pattern)
+			fmt.Sprintf(`the pattern "%s" is refused at character %d, %s`, refused.pattern, refused.character, refused.reason),
+		}, messagesOf("pattern: '"+refused.pattern+"'"), refused.pattern)
 	}
 }
 
-func TestAPatternThatMeansTheSameInRustIsAccepted(t *testing.T) {
+func TestAPatternOfTheGrammarIsAccepted(t *testing.T) {
 	for _, pattern := range []string{
-		`}`, `\{name\}`, `[{}]`, `[[:alpha:]{]`, `a{2}?`, `a{0,2}`, `a{10,}`, `\p{L}{2}`, `\x{41}{2}`, `\(?i\){2}`, `[(?i)]+`,
-		`(?i:a)+`, `(?i)a+`, `\\{2}`, `\\Q`, `(?P<a_1>b)(?P<A>c)`, `[a-]`, `[a\--]`, `\bA{3}`,
+		`\{name\}`, `a{0,2}`, `a{10,}`, `(?:a|b)+`, `(?P<a_1>b)(?P<A>c)`, `[{}(?i)]+`, `[a-]`, `[-a\-/]`, `[\w.\-\[\]]{1,3}`,
+		`^[^/]+/[^/]+$`, `\\Q`, `()a`, `a|`, `[^^]`,
 	} {
 		assert.Empty(t, messagesOf("pattern: '"+pattern+"'"), pattern)
 	}
@@ -79,6 +108,9 @@ func TestAValueDeeperThan128LevelsIsRefused(t *testing.T) {
 	}
 
 	assert.Empty(t, documentcontroller.ReadDocument("api.yaml", nested(128)).Findings)
+
+	besideEachOther := "openapi: 3.0.3\nx-a:\n" + strings.Repeat("  - - a\n", 200)
+	assert.Empty(t, documentcontroller.ReadDocument("api.yaml", besideEachOther).Findings)
 
 	refused := documentcontroller.ReadDocument("api.yaml", nested(129)).Findings
 	assert.Equal(t, []string{"api.yaml:2:1-1 syntax : yaml: line 2: the value stands deeper than 128 levels"}, written(refused))

@@ -15,48 +15,294 @@
 package documentcontroller
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
-var (
-	partOfPattern   = regexp.MustCompile(`(?s)\\[pPx]\{[^}]*\}|\\.|\[\^?\]?(\\.|\[:\^?\w+:\]|[^\]\\])*\]|\(\?P?<[^>]*>|\(\?[a-zA-Z-]*[:)]|\{[^}]*\}|.`)
-	escapeInPattern = regexp.MustCompile(`(?s)\\.(\{\^)?`)
-	escapeOnlyOfGo  = regexp.MustCompile(`^\\([0-9BQE<>]|[pP]\{\^)`)
-	repetition      = regexp.MustCompile(`^\{(0|[1-9][0-9]*)(,(0|[1-9][0-9]*)?)?\}$`)
-	changeOfFlags   = regexp.MustCompile(`^\(\?[a-zA-Z-]+\)$`)
+const (
+	mostCharactersOfAPattern = 1000
+	mostEntriesOfAClass      = 100
+	deepestGroup             = 100
+	digitsOfARepetition      = 4
+	classLetters             = "dDwWsS"
+	controlLetters           = "tnr"
 )
 
-func goAndRustRead(pattern string) bool {
-	compiled, err := regexp.Compile(pattern)
-	if err != nil || !rustReadsNames(compiled.SubexpNames()) {
-		return false
+var (
+	repetition = regexp.MustCompile(`^\{(0|[1-9][0-9]*)(?:(,)(0|[1-9][0-9]*)?)?\}`)
+	startGroup = regexp.MustCompile(`^\((?:\?:|\?P<([A-Za-z_][0-9A-Za-z_]*)>)?`)
+)
+
+type refusedPattern struct {
+	character int
+	reason    string
+}
+
+func (r refusedPattern) Error() string {
+	return fmt.Sprintf("at character %d, %s", r.character, r.reason)
+}
+
+type patternReader struct {
+	letters []rune
+	at      int
+	names   []string
+}
+
+func readPattern(pattern string) error {
+	reader := &patternReader{letters: []rune(pattern)}
+	if _, err := reader.branches(0); err != nil {
+		return err
 	}
 
-	if slices.ContainsFunc(escapeInPattern.FindAllString(pattern, -1), escapeOnlyOfGo.MatchString) {
-		return false
+	if reader.at < len(reader.letters) {
+		return reader.escapeOf(reader.at)
 	}
 
-	parts := partOfPattern.FindAllString(pattern, -1)
-	for i, part := range parts {
-		isClass := len(part) > 1 && part[0] == '['
-		repeatsFlags := i > 0 && changeOfFlags.MatchString(parts[i-1]) && strings.Contains("*+?{", part[:1])
+	if _, err := regexp.Compile(pattern); err != nil {
+		return reader.refuse(0, "the library of Go cannot read the pattern")
+	}
 
-		switch {
-		case isClass && strings.Contains(escapeInPattern.ReplaceAllString(part, "a"), "--"),
-			part[0] == '{' && !repetition.MatchString(part),
-			repeatsFlags:
-			return false
+	return nil
+}
+
+func (r *patternReader) refuse(at int, format string, words ...any) error {
+	return refusedPattern{character: at + 1, reason: fmt.Sprintf(format, words...)}
+}
+
+func (r *patternReader) escapeOf(at int) error {
+	return r.refuse(at, `write \%c for the character %c`, r.letters[at], r.letters[at])
+}
+
+func (r *patternReader) next(after int) rune {
+	if r.at+after >= len(r.letters) {
+		return -1
+	}
+
+	return r.letters[r.at+after]
+}
+
+func (r *patternReader) rest() string {
+	return string(r.letters[r.at:])
+}
+
+func (r *patternReader) branches(depth int) (characters int, err error) {
+	repeatable := 0
+
+	for {
+		start := r.at
+
+		switch letter := r.next(0); letter {
+		case -1, ')':
+			return characters, nil
+		case '|', '^', '$':
+			r.at++
+			repeatable = 0
+		case '*', '+', '?', '{':
+			times, err := r.repetition(repeatable > 0)
+			if err != nil {
+				return 0, err
+			}
+
+			characters += repeatable * (times - 1)
+			repeatable = 0
+		default:
+			if repeatable, err = r.value(depth); err != nil {
+				return 0, err
+			}
+
+			characters += repeatable
+		}
+
+		if characters > mostCharactersOfAPattern {
+			return 0, r.refuse(start, "the pattern stands for more than %d characters", mostCharactersOfAPattern)
 		}
 	}
+}
+
+func (r *patternReader) repetition(hasValue bool) (times int, err error) {
+	if letter := r.next(0); letter != '{' {
+		if !hasValue {
+			return 0, r.refuse(r.at, "the repetition %c has nothing to repeat", letter)
+		}
+
+		r.at++
+
+		return 1, nil
+	}
+
+	found := repetition.FindStringSubmatch(r.rest())
+	if found == nil || !hasValue {
+		return 0, r.refuse(r.at, `write \{ for the character {, or {2}, {2,} or {2,5} behind a character for a repetition`)
+	}
+
+	least, most := found[1], found[1]
+	if found[3] != "" {
+		most = found[3]
+	}
+
+	if len(least) > digitsOfARepetition || len(most) > digitsOfARepetition {
+		return 0, r.refuse(r.at, "the pattern stands for more than %d characters", mostCharactersOfAPattern)
+	}
+
+	from, _ := strconv.Atoi(least)
+	to, _ := strconv.Atoi(most)
+
+	if to < from {
+		return 0, r.refuse(r.at, "the repetition %s ends before it starts", found[0])
+	}
+
+	r.at += len(found[0])
+
+	return max(to, 1), nil
+}
+
+func (r *patternReader) value(depth int) (characters int, err error) {
+	switch letter := r.next(0); letter {
+	case '(':
+		return r.group(depth)
+	case '[':
+		return 1, r.class()
+	case ']', '}':
+		return 0, r.escapeOf(r.at)
+	default:
+		if !r.takeClassLetter() {
+			_, err = r.character()
+		}
+
+		return 1, err
+	}
+}
+
+func (r *patternReader) group(depth int) (characters int, err error) {
+	start := r.at
+	found := startGroup.FindStringSubmatch(r.rest())
+
+	switch name := found[1]; {
+	case found[0] == "(" && r.next(1) == '?':
+		return 0, r.refuse(start, "write (, (?: or (?P<name> for a group")
+	case depth == deepestGroup:
+		return 0, r.refuse(start, "the groups stand deeper than %d levels", deepestGroup)
+	case name != "" && slices.Contains(r.names, name):
+		return 0, r.refuse(start, "the group name %s stands twice", name)
+	case name != "":
+		r.names = append(r.names, name)
+	}
+
+	r.at += len(found[0])
+
+	characters, err = r.branches(depth + 1)
+	if err == nil && r.next(0) != ')' {
+		err = r.refuse(start, "the group has no )")
+	}
+
+	r.at++
+
+	return max(characters, 1), err
+}
+
+func (r *patternReader) class() error {
+	start := r.at
+	r.at++
+
+	if r.next(0) == '^' {
+		r.at++
+	}
+
+	for entries := 0; ; entries++ {
+		letter, isLast := r.next(0), r.next(1) == ']'
+
+		switch {
+		case letter == -1:
+			return r.refuse(start, "the brackets have no ]")
+		case letter == ']' && entries > 0:
+			r.at++
+
+			return nil
+		case letter == ']' || letter == '[' || letter == '-' && entries > 0 && !isLast:
+			return r.escapeOf(r.at)
+		case entries == mostEntriesOfAClass:
+			return r.refuse(r.at, "the brackets hold more than %d entries", mostEntriesOfAClass)
+		case letter == '-':
+			r.at++
+		default:
+			if err := r.entryOfClass(); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (r *patternReader) entryOfClass() error {
+	start := r.at
+
+	var first rune
+
+	isClass := r.takeClassLetter()
+	if !isClass {
+		var err error
+		if first, err = r.character(); err != nil {
+			return err
+		}
+	}
+
+	if after := r.next(1); r.next(0) != '-' || after == ']' || after == -1 {
+		return nil
+	}
+
+	r.at++
+
+	if letter := r.next(0); letter == '[' || letter == '-' {
+		return r.escapeOf(r.at)
+	}
+
+	if isClass || r.takeClassLetter() {
+		return r.refuse(start, "a range starts and ends with one character")
+	}
+
+	last, err := r.character()
+	if err == nil && last < first {
+		return r.refuse(start, "the range %s ends before it starts", string(r.letters[start:r.at]))
+	}
+
+	return err
+}
+
+func (r *patternReader) takeClassLetter() bool {
+	if r.next(0) != '\\' || r.next(1) == -1 || !strings.ContainsRune(classLetters, r.next(1)) {
+		return false
+	}
+
+	r.at += 2
 
 	return true
 }
 
-func rustReadsNames(names []string) bool {
-	names = slices.DeleteFunc(slices.Sorted(slices.Values(names)), func(name string) bool { return name == "" })
+func (r *patternReader) character() (rune, error) {
+	letter := r.next(0)
+	r.at++
 
-	return len(slices.Compact(slices.Clone(names))) == len(names) &&
-		!slices.ContainsFunc(names, func(name string) bool { return name[0] >= '0' && name[0] <= '9' })
+	if letter != '\\' {
+		return letter, nil
+	}
+
+	escaped := r.next(0)
+	r.at++
+
+	switch {
+	case escaped == -1:
+		return 0, r.refuse(r.at-2, `write \\ for the character \`)
+	case strings.ContainsRune(controlLetters, escaped):
+		return map[rune]rune{'t': '\t', 'n': '\n', 'r': '\r'}[escaped], nil
+	case isEscapedMark(escaped):
+		return escaped, nil
+	default:
+		return 0, r.refuse(r.at-2, `the escape \%c is not allowed`, escaped)
+	}
+}
+
+func isEscapedMark(letter rune) bool {
+	return strings.ContainsRune("!\"#$%&'()*+,-./:;=?@[\\]^_`{|}~", letter)
 }
