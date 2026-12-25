@@ -117,11 +117,11 @@ func TestTheToolLintAsksTheRunnerOfEachStageThatReadsTheFile(t *testing.T) {
 
 	require.Len(t, *asked, 2)
 	require.Equal(t, questionForARunner{
-		Path: file, Text: &unsaved, RootDir: dir, Spec: map[string]any{"cases": "e2e/cases.yaml", "limit": 5.0},
+		Path: file, Text: unsaved, RootDir: dir, Spec: map[string]any{"cases": "e2e/cases.yaml", "limit": 5.0},
 	}, (*asked)[0])
 
 	lint(t, LintInput{CWD: dir, Path: "e2e/cases.yaml"})
-	require.Nil(t, (*asked)[2].Text, "the runner reads a saved file itself")
+	require.Equal(t, "a: {}\n", (*asked)[2].Text, "without unsaved text the runner gets the text of the file")
 }
 
 func TestAMistakeThatABuildAndATestStageFindAppearsOnce(t *testing.T) {

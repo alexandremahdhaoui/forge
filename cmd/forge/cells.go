@@ -150,7 +150,7 @@ func resolvedPath(path string) string {
 	return absolute
 }
 
-func lintCells(path string, unsaved *string) (LintOutput, error) {
+func lintCells(path, text string, isFromAnEditor bool) (LintOutput, error) {
 	output := LintOutput{Findings: []documenttypes.Finding{}}
 	nobodyLints := fmt.Sprintf("no build entry and no test stage can lint %s", path)
 	file := resolvedPath(path)
@@ -183,7 +183,7 @@ func lintCells(path string, unsaved *string) (LintOutput, error) {
 		return output, nil
 	}
 
-	ofStages, isLintedByAStage, err := findingsOfStages(stages, config, file, unsaved)
+	ofStages, isLintedByAStage, err := findingsOfStages(stages, config, file, text)
 	if err != nil {
 		return output, fmt.Errorf("linting %s with %w", path, err)
 	}
@@ -198,10 +198,10 @@ func lintCells(path string, unsaved *string) (LintOutput, error) {
 		question := cellOfFile{Src: cell.Src}
 
 		switch {
-		case unsaved == nil:
+		case !isFromAnEditor:
 		case cell.Path != "":
-			question.Path, question.Text = cell.Path, *unsaved
-		case !isSaved(path, *unsaved):
+			question.Path, question.Text = cell.Path, text
+		case !isSaved(path, text):
 			output.Warnings = append(output.Warnings, fmt.Sprintf("forge linted the saved text of %s, save the file to lint your changes", path))
 		}
 

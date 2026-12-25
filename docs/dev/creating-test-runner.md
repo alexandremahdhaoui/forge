@@ -118,7 +118,7 @@ layout:
 | Input | Content |
 |---|---|
 | `path` | The absolute path of the file |
-| `text` | The unsaved text of an editor. If the key is missing, the runner reads the file |
+| `text` | The text of the file, which can be the unsaved text of an editor |
 | `rootDir` | The absolute path of the directory of `forge.yaml` |
 | `spec` | The `spec` of the test stage |
 

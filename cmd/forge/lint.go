@@ -85,7 +85,7 @@ func lintFile(path string, unsaved *string) (LintOutput, error) {
 	case strings.HasPrefix(name, "zz_generated"):
 		return LintOutput{}, fmt.Errorf("forge does not lint the generated file %s yet, lint its spec", path)
 	default:
-		return lintCells(path, unsaved)
+		return lintCells(path, text, unsaved != nil)
 	}
 }
 

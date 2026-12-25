@@ -26,7 +26,7 @@ import (
 
 type questionForARunner struct {
 	Path    string         `json:"path"`
-	Text    *string        `json:"text,omitempty"`
+	Text    string         `json:"text"`
 	RootDir string         `json:"rootDir"`
 	Spec    map[string]any `json:"spec"`
 }
@@ -63,11 +63,11 @@ func containsThePath(value any, file string) bool {
 	return false
 }
 
-func findingsOfStages(stages []forge.TestSpec, config *forge.Spec, file string, unsaved *string) (findings []documenttypes.Finding, isLinted bool, err error) {
+func findingsOfStages(stages []forge.TestSpec, config *forge.Spec, file, text string) (findings []documenttypes.Finding, isLinted bool, err error) {
 	project := resolvedPath(".")
 
 	for _, stage := range stages {
-		answer, err := askRunner(stage.Runner, config, questionForARunner{Path: file, Text: unsaved, RootDir: project, Spec: stage.Spec})
+		answer, err := askRunner(stage.Runner, config, questionForARunner{Path: file, Text: text, RootDir: project, Spec: stage.Spec})
 		if errors.Is(err, errNoTool) {
 			continue
 		}
