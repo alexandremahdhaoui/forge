@@ -66,15 +66,7 @@ func projectAbove(path string) string {
 		return ""
 	}
 
-	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
-		if cwdIsARepo(dir) {
-			return dir
-		}
-
-		if dir == filepath.Dir(dir) {
-			return ""
-		}
-	}
+	return forge.ProjectAbove(filepath.Dir(path))
 }
 
 func lintFile(path string, unsaved *string) (LintOutput, error) {

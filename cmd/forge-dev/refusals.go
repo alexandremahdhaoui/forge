@@ -24,6 +24,7 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
 type GeneratorRefusal struct {
@@ -67,14 +68,25 @@ func (d cellDocument) finding(rule documenttypes.Rule, message string, steps ...
 	return documentcontroller.FindingAt(d.path, d.text, rule, message, steps...)
 }
 
-func refuseAsTheGenerator(generatorURI string, refusals []GeneratorRefusal, documents []cellDocument) error {
+func (c externalCall) refuseAsTheGenerator(generatorURI string, refusals []GeneratorRefusal, documents []cellDocument, reads ...string) error {
 	findings := make([]documenttypes.Finding, len(refusals))
 
 	for i, refusal := range refusals {
-		at := slices.IndexFunc(documents, func(document cellDocument) bool { return document.name == refusal.Document })
+		hasName := func(document cellDocument) bool { return document.name == refusal.Document }
+
+		if !slices.ContainsFunc(documents, hasName) && slices.Contains(reads, refusal.Document) {
+			read, err := c.documentOfTheProject(generatorURI, refusal.Document)
+			if err != nil {
+				return err
+			}
+
+			documents = append(documents, read)
+		}
+
+		at := slices.IndexFunc(documents, hasName)
 		if at < 0 {
 			return fmt.Errorf("generator %s refuses a part of the document %q, and this cell has only %s: %s",
-				generatorURI, refusal.Document, namesOf(documents), refusal.Message)
+				generatorURI, refusal.Document, strings.Join(append(namesOf(documents), reads...), ", "), refusal.Message)
 		}
 
 		findings[i] = documents[at].finding(documenttypes.RuleRefused, refusal.Message, stepsOfAnswer(refusal.Path)...)
@@ -84,13 +96,69 @@ func refuseAsTheGenerator(generatorURI string, refusals []GeneratorRefusal, docu
 		&documentcontroller.Refusal{Findings: documentcontroller.Sorted(findings)})
 }
 
-func namesOf(documents []cellDocument) string {
+func (c externalCall) documentOfTheProject(generatorURI, read string) (cellDocument, error) {
+	refuse := func(reason string, values ...any) (cellDocument, error) {
+		return cellDocument{}, fmt.Errorf("generator %s refuses a part of %s"+reason, append([]any{generatorURI, read}, values...)...)
+	}
+
+	paths, err := existingReads(c.files, generatorURI, c.srcDir, []string{read})
+	if err != nil {
+		return cellDocument{}, err
+	}
+
+	srcDir, err := filepath.Abs(c.srcDir)
+	if err != nil {
+		return refuse(": %w", err)
+	}
+
+	project := forge.ProjectAbove(srcDir)
+	if project == "" {
+		return refuse(", and no forge.yaml lies in %s or above it", srcDir)
+	}
+
+	isInside, err := liesBelow(project, paths[0])
+	if err != nil {
+		return refuse(": %w", err)
+	}
+
+	if !isInside {
+		return refuse(", which lies outside of the project %s", project)
+	}
+
+	text, err := c.files.read(paths[0])
+	if err != nil {
+		return refuse(": %w", err)
+	}
+
+	return cellDocument{read, paths[0], string(text)}, nil
+}
+
+func liesBelow(directory, path string) (bool, error) {
+	resolved := make([]string, 2)
+
+	for i, named := range []string{directory, path} {
+		absolute, err := filepath.Abs(named)
+		if err != nil {
+			return false, err
+		}
+
+		if resolved[i], err = filepath.EvalSymlinks(absolute); err != nil {
+			return false, err
+		}
+	}
+
+	relative, err := filepath.Rel(resolved[0], resolved[1])
+
+	return err == nil && !escapesEngineDir(relative), err
+}
+
+func namesOf(documents []cellDocument) []string {
 	names := make([]string, len(documents))
 	for i, document := range documents {
 		names[i] = document.name
 	}
 
-	return strings.Join(names, ", ")
+	return names
 }
 
 func stepsOfAnswer(path []any) []any {

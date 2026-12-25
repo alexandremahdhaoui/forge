@@ -126,6 +126,14 @@ func TestTheToolLintPassesEachFileToTheCellsThatReadIt(t *testing.T) {
 	}
 }
 
+func TestTheToolLintAnswersThePathOfTheCallerForAFileThatOnlyTheGeneratorOpens(t *testing.T) {
+	dir := writeProject(t)
+	withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/controllers.yaml"), nil })
+
+	output := lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml"})
+	require.Equal(t, "tool/controllers.yaml", output.Findings[0].Path)
+}
+
 func TestTheToolLintSaysWhenNoCellGetsTheTextOfAFile(t *testing.T) {
 	dir := writeProject(t)
 	withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/wiring.yaml"), nil })

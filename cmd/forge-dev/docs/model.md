@@ -114,10 +114,16 @@ refusals:
 
 | Key | Value |
 |---|---|
-| `document` | `config` for `forge-dev.yaml`, or `openapi`, `proto` or `wiring` for the text of the same name |
+| `document` | `config` for `forge-dev.yaml`, or `openapi`, `proto` or `wiring` for the text of the same name, or the path of a file that the generator opened itself |
 | `path` | Keys and indexes from the top of the document to the mistake. forge-dev finds the file, the line and the column from the path |
 | `message` | The mistake and its repair |
 
+- The path of a file in `document` is the same text as in `reads`, and the
+  answer lists the file there. The file lies in the project, which is the nearest
+  directory with a `forge.yaml` above the cell. forge-dev refuses every other
+  path.
+- When several cells report the same mistake at the same line, `forge build` and
+  the tool `lint` of forge show the mistake once.
 - A path that goes deeper than the file stands at the last key that exists.
 - A refusal without a path stands on line 1.
 - A generator lists every mistake, because forge-dev shows all refusals at once.

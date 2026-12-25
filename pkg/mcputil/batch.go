@@ -17,6 +17,7 @@ package mcputil
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -104,7 +105,7 @@ func FormatBatchResult(operationType string, artifacts []any, errorMsgs []string
 	}
 
 	if len(errorMsgs) > 0 {
-		batchResult.Summary = fmt.Sprintf("Batch build completed with errors: %v", errorMsgs)
+		batchResult.Summary = "Batch build completed with errors:\n" + strings.Join(errorMsgs, "\n")
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
 				&mcp.TextContent{Text: batchResult.Summary},

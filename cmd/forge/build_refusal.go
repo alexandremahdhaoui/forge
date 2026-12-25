@@ -18,6 +18,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -27,6 +28,31 @@ import (
 )
 
 const refusalOfASpec = "validation failed: "
+
+var mistakeAtALine = regexp.MustCompile(`\S+:\d+:\d+: .*$`)
+
+func withoutRepeatedMistakes(failures []string) []string {
+	var kept []string
+
+	shown := map[string]bool{}
+
+	for _, failure := range failures {
+		lines := strings.Split(failure, "\n")
+		newLines := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
+			mistake := mistakeAtALine.FindString(line)
+			isRepeated := shown[mistake]
+			shown[mistake] = mistake != ""
+
+			return isRepeated
+		})
+
+		if len(newLines) == len(lines) || slices.ContainsFunc(newLines, mistakeAtALine.MatchString) {
+			kept = append(kept, strings.Join(newLines, "\n"))
+		}
+	}
+
+	return kept
+}
 
 func withLineAndColumnOfTheBuild(err error, group engineGroup, config *forge.Spec) error {
 	var fields []string
