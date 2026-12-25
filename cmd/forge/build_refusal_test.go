@@ -66,4 +66,5 @@ func TestAnErrorThatNoOtherLineShowsNeverDisappears(t *testing.T) {
 	require.Equal(t,
 		[]string{"a: " + repeated, "ld: cannot find -lfoo"},
 		withoutRepeatedMistakes([]string{"a: " + repeated, repeated + "\nld: cannot find -lfoo"}))
+	require.Equal(t, []string{repeated + "\n"}, withoutRepeatedMistakes([]string{repeated + "\n", repeated + "\n"}), "an empty line shows nothing more")
 }

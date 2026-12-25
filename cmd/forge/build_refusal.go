@@ -51,7 +51,9 @@ func withoutRepeatedMistakes(failures []string) []string {
 			return isRepeated
 		})
 
-		saysMore := func(line string) bool { return !strings.HasSuffix(line, mcputil.HeadlineOfBatchErrors) }
+		saysMore := func(line string) bool {
+			return strings.TrimSpace(line) != "" && !strings.HasSuffix(line, mcputil.HeadlineOfBatchErrors)
+		}
 		if len(newLines) == len(lines) || slices.ContainsFunc(newLines, saysMore) {
 			kept = append(kept, strings.Join(newLines, "\n"))
 		}
