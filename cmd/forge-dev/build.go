@@ -171,6 +171,8 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 	var readByGenerators []string
 
+	forgeMaySkip := true
+
 	runGenerator := func(call externalCall) error {
 		answer, err := generateExternal(call)
 		if err != nil {
@@ -179,6 +181,12 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 		generatedFiles = append(generatedFiles, answer.written...)
 		readByGenerators = append(readByGenerators, answer.read...)
+
+		if answer.read == nil {
+			log.Printf("forge-dev: %s answered no list reads, so forge generates %s at every build", call.generator, config.Name)
+
+			forgeMaySkip = false
+		}
 
 		return nil
 	}
@@ -208,6 +216,10 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		dependencies, err := recordedFiles(append(inputs, outputs...))
 		if err != nil {
 			return nil, err
+		}
+
+		if !forgeMaySkip {
+			dependencies = nil
 		}
 
 		return &forge.Artifact{

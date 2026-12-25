@@ -338,7 +338,7 @@ func platformNeedsRebuild(artifactName, platform string, store forge.ArtifactSto
 	}
 
 	for _, dep := range artifact.Dependencies {
-		current, err := forge.DigestFile(dep.Path)
+		current, err := forge.DigestFileOrNamesInDirectory(dep.Path)
 		if err != nil {
 			if os.IsNotExist(err) || errors.Is(err, os.ErrNotExist) {
 				return true, fmt.Sprintf("dependency %s missing", dep.Path), nil

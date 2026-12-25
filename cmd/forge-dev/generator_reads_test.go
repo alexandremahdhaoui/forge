@@ -17,60 +17,161 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-func buildWithReads(t *testing.T, reads ...any) (*forge.Artifact, string, error) {
+func repositoryWithCell(t *testing.T, configuration string) (repository, cell string) {
 	t.Helper()
 
-	cell := filepath.Join(t.TempDir(), "cell")
-	require.NoError(t, os.Mkdir(cell, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(cell, "..", "shared.yaml"), []byte("a: 1\n"), 0o644))
-	writeKindFixture(t, cell, customKindYaml())
+	repository = t.TempDir()
+	cell = filepath.Join(repository, "cell")
 
-	answer := answerWith("zz_generated_gui.rs")
-	answer["reads"] = reads
-	withStubGenerator(t, &stubGeneratorCaller{answer: answer})
+	require.NoError(t, os.MkdirAll(cell, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(repository, "shared"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repository, "shared", "one.yaml"), []byte("a: 1\n"), 0o644))
+	writeKindFixture(t, cell, configuration)
 
-	artifact, err := generate(t.Context(), mcptypes.BuildInput{Name: "fixture-gui", Src: cell, Engine: "forge://forge-dev"})
-
-	return artifact, cell, err
+	return repository, cell
 }
 
-func TestAFileThatAGeneratorReadIsRecordedWithItsContent(t *testing.T) {
-	artifact, cell, err := buildWithReads(t, "../shared.yaml", "forge-dev.yaml")
-	require.NoError(t, err)
+func generateReading(t *testing.T, cell string, reads ...any) (*forge.Artifact, error) {
+	t.Helper()
 
-	shared := filepath.Join(filepath.Dir(cell), "shared.yaml")
-	want, err := forge.DependencyOf(shared)
-	require.NoError(t, err)
-	assert.Contains(t, artifact.Dependencies, want)
+	withStubGenerator(t, &stubGeneratorCaller{answer: map[string]any{
+		"files": []any{map[string]any{"path": "zz_generated_gui.rs", "content": "// x\n"}},
+		"reads": reads,
+	}})
 
-	times := map[string]int{}
+	return generate(context.Background(), mcptypes.BuildInput{Name: "gui", Src: cell, Engine: "forge://forge-dev"})
+}
+
+func digestOf(artifact *forge.Artifact, path string) string {
 	for _, dependency := range artifact.Dependencies {
-		times[dependency.Path]++
+		if dependency.Path == path {
+			return dependency.Digest
+		}
 	}
 
-	assert.Equal(t, 1, times[filepath.Join(cell, "forge-dev.yaml")])
+	return ""
 }
 
-func TestAWrongPathUnderReadsRefusesTheWholeAnswer(t *testing.T) {
-	for path, reason := range map[string]string{
-		"../absent.yaml": "answered a file under reads that forge-dev cannot find",
-		"..":             "answered .. under reads, and this is no file",
-		"/etc/hostname":  `answered the path "/etc/hostname" under reads, write it relative to the engine directory`,
-		"":               `answered the path "" under reads`,
-	} {
-		_, cell, err := buildWithReads(t, path)
-		require.ErrorContains(t, err, reason)
-		assert.NoFileExists(t, filepath.Join(cell, "zz_generated_gui.rs"))
+func TestAFileOutsideOfTheCellThatTheGeneratorReadIsRecorded(t *testing.T) {
+	repository, cell := repositoryWithCell(t, customKindYaml())
+	file := filepath.Join(repository, "shared", "one.yaml")
+
+	artifact, err := generateReading(t, cell, "../shared/one.yaml")
+	require.NoError(t, err)
+
+	want, err := forge.DigestFile(file)
+	require.NoError(t, err)
+	require.Equal(t, want, digestOf(artifact, file))
+}
+
+func TestForgeSkipsACellOnlyWhenItsGeneratorSaidWhatItRead(t *testing.T) {
+	_, cell := repositoryWithCell(t, customKindYaml())
+
+	silent, err := generateReading(t, cell)
+	require.NoError(t, err)
+	require.Empty(t, silent.Dependencies)
+
+	readsNothing, err := generateReading(t, cell, []any{}...)
+	require.NoError(t, err)
+	require.NotEmpty(t, readsNothing.Dependencies)
+}
+
+func TestADirectoryIsRecordedAfterTheGeneratorWroteIntoIt(t *testing.T) {
+	_, cell := repositoryWithCell(t, customKindYaml())
+
+	artifact, err := generateReading(t, cell, ".")
+	require.NoError(t, err)
+
+	now, err := forge.DigestFileOrNamesInDirectory(cell)
+	require.NoError(t, err)
+	require.Equal(t, now, digestOf(artifact, cell))
+}
+
+func TestADirectoryThatTheGeneratorReadIsRecordedByTheNamesInside(t *testing.T) {
+	repository, cell := repositoryWithCell(t, customKindYaml())
+	directory := filepath.Join(repository, "shared")
+
+	digest := func() string {
+		artifact, err := generateReading(t, cell, "../shared")
+		require.NoError(t, err)
+
+		return digestOf(artifact, directory)
 	}
+
+	first := digest()
+	require.True(t, strings.HasPrefix(first, forge.DigestPrefix))
+
+	require.NoError(t, os.WriteFile(filepath.Join(directory, "one.yaml"), []byte("a: 2\n"), 0o644))
+	require.Equal(t, first, digest(), "the text of a file is no name")
+
+	require.NoError(t, os.WriteFile(filepath.Join(directory, "two.yaml"), nil, 0o644))
+	require.NotEqual(t, first, digest())
+}
+
+func TestAPathThatTheGeneratorReadAndThatDoesNotExistIsRefusedBeforeAnyFileIsWritten(t *testing.T) {
+	_, cell := repositoryWithCell(t, customKindYaml())
+
+	_, err := generateReading(t, cell, "../shared/one.yaml", "../shared/missing.yaml")
+
+	require.ErrorContains(t, err, "forge://example.com/org/gui-gen/engines/gui-gen")
+	require.ErrorContains(t, err, "../shared/missing.yaml")
+	require.ErrorContains(t, err, "does not exist")
+	require.NoFileExists(t, filepath.Join(cell, "zz_generated_gui.rs"))
+}
+
+func TestAnEmptyOrAbsolutePathInTheListOfReadFilesIsRefused(t *testing.T) {
+	repository, cell := repositoryWithCell(t, customKindYaml())
+
+	for _, path := range []string{"", filepath.Join(repository, "shared", "one.yaml")} {
+		_, err := generateReading(t, cell, path)
+		require.ErrorContains(t, err, "below reads, write it relative to the engine directory")
+	}
+}
+
+func TestAFileThatOnlyTheConfigGeneratorReadIsRecorded(t *testing.T) {
+	configuration := strings.Replace(customKindYaml(), "generator: forge://example.com/org/gui-gen/engines/gui-gen",
+		"generator: forge://example.com/org/gui-gen/engines/gui-gen\nconfigGenerator: forge://example.com/org/config-gen/cmd/config-gen", 1)
+	repository, cell := repositoryWithCell(t, configuration)
+
+	caller := &readingConfigCaller{}
+	previous := newGeneratorCaller
+	newGeneratorCaller = func() generatorCaller { return caller }
+	t.Cleanup(func() { newGeneratorCaller = previous })
+
+	artifact, err := generate(context.Background(), mcptypes.BuildInput{Name: "gui", Src: cell, Engine: "forge://forge-dev"})
+
+	require.NoError(t, err)
+	require.NotEmpty(t, digestOf(artifact, filepath.Join(repository, "shared", "one.yaml")))
+}
+
+type readingConfigCaller struct{}
+
+func (readingConfigCaller) ResolveEngine(address string) (string, []string, error) {
+	return address, nil, nil
+}
+
+func (readingConfigCaller) CallMCP(command string, _ []string, _ string, _ any) (any, error) {
+	if strings.Contains(command, "config-gen") {
+		return map[string]any{
+			"files": []any{map[string]any{"path": "zz_generated_config.rs", "content": "// x\n"}},
+			"reads": []any{"../shared/one.yaml"},
+		}, nil
+	}
+
+	return map[string]any{
+		"files": []any{map[string]any{"path": "zz_generated_gui.rs", "content": "// x\n"}},
+		"reads": []any{},
+	}, nil
 }

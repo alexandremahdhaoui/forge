@@ -109,11 +109,12 @@ type externalCall struct {
 	configOnly  bool
 }
 
-type externalAnswer struct {
-	written, read []string
+type cellPaths struct {
+	written []string
+	read    []string
 }
 
-func generateExternal(call externalCall) (*externalAnswer, error) {
+func generateExternal(call externalCall) (*cellPaths, error) {
 	srcDir, config, generatorURI := call.srcDir, call.config, call.generator
 
 	model := GeneratorModel{
@@ -171,7 +172,7 @@ func generateExternal(call externalCall) (*externalAnswer, error) {
 		return nil, fmt.Errorf("generator %s answered no files", generatorURI)
 	}
 
-	read, err := filesThatTheGeneratorRead(srcDir, generatorURI, output.Reads)
+	read, err := existingReads(generatorURI, srcDir, output.Reads)
 	if err != nil {
 		return nil, err
 	}
@@ -210,32 +211,33 @@ func generateExternal(call externalCall) (*externalAnswer, error) {
 		return nil, err
 	}
 
-	return &externalAnswer{written: written, read: read}, nil
+	return &cellPaths{written: written, read: read}, nil
 }
 
-func filesThatTheGeneratorRead(srcDir, generatorURI string, reads []string) ([]string, error) {
-	read := make([]string, 0, len(reads))
-
-	for _, name := range reads {
-		if name == "" || filepath.IsAbs(name) {
-			return nil, fmt.Errorf("generator %s answered the path %q under reads, write it relative to the engine directory", generatorURI, name)
-		}
-
-		path := filepath.Join(srcDir, name)
-
-		info, err := os.Stat(path)
-		if err != nil {
-			return nil, fmt.Errorf("generator %s answered a file under reads that forge-dev cannot find: %w", generatorURI, err)
-		}
-
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("generator %s answered %s under reads, and this is no file", generatorURI, name)
-		}
-
-		read = append(read, path)
+func existingReads(generatorURI, srcDir string, listed []string) ([]string, error) {
+	if listed == nil {
+		return nil, nil
 	}
 
-	return read, nil
+	paths := make([]string, 0, len(listed))
+
+	for _, path := range listed {
+		if path == "" || filepath.IsAbs(path) {
+			return nil, fmt.Errorf("generator %s lists the path %q below reads, write it relative to the engine directory", generatorURI, path)
+		}
+
+		full := filepath.Join(srcDir, path)
+
+		if _, err := os.Stat(full); os.IsNotExist(err) {
+			return nil, fmt.Errorf("generator %s lists %s below reads, and %s does not exist", generatorURI, path, full)
+		} else if err != nil {
+			return nil, fmt.Errorf("looking for %s, which generator %s lists below reads: %w", path, generatorURI, err)
+		}
+
+		paths = append(paths, full)
+	}
+
+	return paths, nil
 }
 
 func placeAnsweredPath(generatorURI, outputDir, answered string) (string, error) {

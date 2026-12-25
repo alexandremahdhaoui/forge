@@ -43,7 +43,7 @@ func answerFiles(files ...map[string]interface{}) map[string]interface{} {
 		entries = append(entries, file)
 	}
 
-	return map[string]interface{}{"files": entries}
+	return map[string]interface{}{"files": entries, "reads": []any{}}
 }
 
 func headeredFileWith(prefix, path string) map[string]interface{} {
