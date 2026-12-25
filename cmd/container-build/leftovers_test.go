@@ -76,7 +76,17 @@ func (b *trialBuild) tags(t *testing.T) []string {
 
 func (b *trialBuild) containers(t *testing.T) []string {
 	t.Helper()
-	return b.lines(t, "ps", "--all", "--quiet", "--filter", "volume="+b.directory)
+
+	var left []string
+
+	for _, id := range b.lines(t, "ps", "--all", "--quiet", "--filter", "volume=/workspace") {
+		sources, err := exec.Command(b.runtime, "container", "inspect", "--format", "{{range .Mounts}}{{println .Source}}{{end}}", id).Output()
+		if err == nil && slices.Contains(strings.Fields(string(sources)), b.directory) {
+			left = append(left, id)
+		}
+	}
+
+	return left
 }
 
 func (b *trialBuild) deleteImages(t *testing.T) {
@@ -125,6 +135,20 @@ func TestBuildContainerKaniko(t *testing.T) {
 
 func TestBuildContainerPodman(t *testing.T) {
 	checkThatABuildLeavesOnlyItsImage(t, "podman")
+}
+
+func TestALeftContainerOfKanikoIsFound(t *testing.T) {
+	trial := newTrialBuild(t, "kaniko", "")
+	trial.skipWithoutRuntime(t)
+
+	planted := trial.lines(t, "create", "--volume", trial.directory+":/workspace", kanikoImage)
+	require.Len(t, planted, 1)
+
+	defer trial.lines(t, "rm", planted[0])
+
+	found := trial.containers(t)
+	require.Len(t, found, 1)
+	assert.True(t, strings.HasPrefix(planted[0], found[0]))
 }
 
 func TestAFailedBuildWithKanikoLeavesNothing(t *testing.T) {
