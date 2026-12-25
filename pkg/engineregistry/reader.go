@@ -16,7 +16,6 @@ package engineregistry
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -42,7 +41,6 @@ import (
 const (
 	Toolchain                  = "github.com/alexandremahdhaoui/forge-self-factory"
 	IndexFile                  = "index.json"
-	SignatureFile              = "index.json.sig"
 	MirrorEnv                  = "FORGE_DIST_MIRROR"
 	LastReleaseWithoutRegistry = "v0.59.0"
 
@@ -64,7 +62,7 @@ type Reader struct {
 	Cache   string
 	Store   string
 	Mirror  string
-	Keys    []ed25519.PublicKey
+	Keys    Keys
 }
 
 func NewReader() (Reader, error) {
@@ -119,18 +117,25 @@ func HasRegistry(version string) bool {
 }
 
 func (r Reader) keptIn(directory, version string) (registrytypes.Index, error) {
-	text, errOfText := os.ReadFile(filepath.Join(directory, IndexFile))
-	signature, errOfSignature := os.ReadFile(filepath.Join(directory, SignatureFile))
-
-	if err := errors.Join(errOfText, errOfSignature); err != nil {
+	text, err := os.ReadFile(filepath.Join(directory, IndexFile))
+	if err != nil {
 		return registrytypes.Index{}, err
 	}
 
-	return r.open(text, signature, version)
+	signatures := map[string][]byte{}
+
+	for _, file := range r.Keys.For(version).SignatureFiles() {
+		signatures[file], err = os.ReadFile(filepath.Join(directory, file))
+		if err != nil {
+			return registrytypes.Index{}, err
+		}
+	}
+
+	return r.open(text, signatures, version)
 }
 
-func (r Reader) open(text, signature []byte, version string) (registrytypes.Index, error) {
-	index, err := Open(text, signature, r.Keys)
+func (r Reader) open(text []byte, signatures map[string][]byte, version string) (registrytypes.Index, error) {
+	index, err := Open(text, signatures, r.Keys.For(version))
 	if err != nil {
 		return registrytypes.Index{}, err
 	}
@@ -142,8 +147,8 @@ func (r Reader) open(text, signature []byte, version string) (registrytypes.Inde
 	return index, nil
 }
 
-func Open(text, signature []byte, known []ed25519.PublicKey) (registrytypes.Index, error) {
-	if err := verify(text, signature, known); err != nil {
+func Open(text []byte, signatures map[string][]byte, known Keys) (registrytypes.Index, error) {
+	if err := known.verify(text, signatures); err != nil {
 		return registrytypes.Index{}, err
 	}
 
@@ -156,13 +161,19 @@ func Open(text, signature []byte, known []ed25519.PublicKey) (registrytypes.Inde
 }
 
 func (r Reader) download(ctx context.Context, directory, version string) (registrytypes.Index, error) {
-	signature, err := r.fetch(ctx, version, SignatureFile, largestIndex)
-	if errors.Is(err, errAbsent) {
-		return registrytypes.Index{}, fmt.Errorf("%w, because its signature %s is missing: %w", ErrUnproven, SignatureFile, err)
-	}
+	files := map[string][]byte{}
 
-	if err != nil {
-		return registrytypes.Index{}, err
+	for _, file := range r.Keys.For(version).SignatureFiles() {
+		signature, err := r.fetch(ctx, version, file, largestIndex)
+		if errors.Is(err, errAbsent) {
+			return registrytypes.Index{}, fmt.Errorf("%w, because its signature %s is missing: %w", ErrUnproven, file, err)
+		}
+
+		if err != nil {
+			return registrytypes.Index{}, err
+		}
+
+		files[file] = signature
 	}
 
 	text, err := r.fetch(ctx, version, IndexFile, largestIndex)
@@ -170,16 +181,17 @@ func (r Reader) download(ctx context.Context, directory, version string) (regist
 		return registrytypes.Index{}, err
 	}
 
-	index, err := r.open(text, signature, version)
+	index, err := r.open(text, files, version)
 	if err != nil {
 		return registrytypes.Index{}, err
 	}
 
-	if err := errors.Join(
-		writeWhole(filepath.Join(directory, SignatureFile), signature, 0o644),
-		writeWhole(filepath.Join(directory, IndexFile), text, 0o644),
-	); err != nil {
-		return registrytypes.Index{}, fmt.Errorf("keeping a copy of the registry: %w", err)
+	files[IndexFile] = text
+
+	for name, content := range files {
+		if err := writeWhole(filepath.Join(directory, name), content, 0o644); err != nil {
+			return registrytypes.Index{}, fmt.Errorf("keeping a copy of the registry: %w", err)
+		}
 	}
 
 	return index, nil

@@ -42,22 +42,28 @@ var programOfProbe = []byte("the program of probe")
 
 type published struct {
 	directory string
+	version   string
 	reader    engineregistry.Reader
-	key       registrytest.Key
 	asked     *int
 }
 
 func publish(t *testing.T) published {
 	t.Helper()
+
+	return publishWith(t, registrytest.NewKey(t), "v0.60.0")
+}
+
+func publishWith(t *testing.T, key registrytest.Key, version string) published {
+	t.Helper()
 	allowlisttest.Allow(t)
 
-	directory, key, asked := t.TempDir(), registrytest.NewKey(t), 0
+	directory, asked := t.TempDir(), 0
 	tool := registrytest.Tool(t, directory, probe, programOfProbe)
 	for _, release := range tool.Platforms {
 		tool.Platforms = map[string]registrytypes.Platform{platform: release}
 	}
 
-	registrytest.Write(t, directory, key, engineregistry.Toolchain, "v0.60.0", tool, registrytypes.Tool{Name: "git-lfs"})
+	registrytest.Write(t, directory, key, engineregistry.Toolchain, version, tool, registrytypes.Tool{Name: "git-lfs"})
 
 	files := http.FileServer(http.Dir(directory))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +72,7 @@ func publish(t *testing.T) published {
 	}))
 	t.Cleanup(server.Close)
 
-	return published{directory: directory, key: key, asked: &asked, reader: engineregistry.Reader{
+	return published{directory: directory, version: version, asked: &asked, reader: engineregistry.Reader{
 		Address: engineregistry.Toolchain, Cache: t.TempDir(), Store: t.TempDir(), Mirror: server.URL, Keys: key.PublicKeys,
 	}}
 }
@@ -270,7 +276,8 @@ func TestSeveralPublicKeysAreReadAndNoKeyIsRefused(t *testing.T) {
 
 	keys, err := engineregistry.ParsePublicKeys([]byte(old.PublicPEM + current.PublicPEM))
 	require.NoError(t, err)
-	require.Equal(t, append(old.PublicKeys, current.PublicKeys...), keys)
+	require.Equal(t, append(old.PublicKeys.Ed25519, current.PublicKeys.Ed25519...), keys.Ed25519)
+	require.Empty(t, keys.MLDSA65)
 
 	_, err = engineregistry.ParsePublicKeys(nil)
 	require.ErrorIs(t, err, engineregistry.ErrNoKey)

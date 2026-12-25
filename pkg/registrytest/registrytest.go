@@ -15,7 +15,9 @@
 package registrytest
 
 import (
+	"crypto"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -29,14 +31,18 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 	"github.com/alexandremahdhaoui/forge/pkg/registrytypes"
 )
 
 type Key struct {
-	Private    string
-	PublicPEM  string
-	PublicKeys []ed25519.PublicKey
-	key        ed25519.PrivateKey
+	Private        string
+	PrivateMLDSA65 string
+	PublicPEM      string
+	PublicKeys     engineregistry.Keys
+
+	ed25519 ed25519.PrivateKey
+	mldsa65 *mldsa.PrivateKey
 }
 
 func NewKey(t *testing.T) Key {
@@ -45,18 +51,60 @@ func NewKey(t *testing.T) Key {
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 
-	privateDER, err := x509.MarshalPKCS8PrivateKey(private)
-	require.NoError(t, err)
-
-	publicDER, err := x509.MarshalPKIXPublicKey(public)
-	require.NoError(t, err)
-
 	return Key{
-		Private:    string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER})),
-		PublicPEM:  string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: publicDER})),
-		PublicKeys: []ed25519.PublicKey{public},
-		key:        private,
+		Private:    privatePEM(t, private),
+		PublicPEM:  publicPEM(t, public),
+		PublicKeys: engineregistry.Keys{Ed25519: []ed25519.PublicKey{public}},
+		ed25519:    private,
 	}
+}
+
+func NewKeyPair(t *testing.T) Key {
+	t.Helper()
+
+	private, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	require.NoError(t, err)
+
+	key := NewKey(t)
+	key.PrivateMLDSA65 = privatePEM(t, private)
+	key.PublicPEM += publicPEM(t, private.PublicKey())
+	key.PublicKeys.MLDSA65 = []*mldsa.PublicKey{private.PublicKey()}
+	key.mldsa65 = private
+
+	return key
+}
+
+func privatePEM(t *testing.T, key crypto.PrivateKey) string {
+	t.Helper()
+
+	encoded, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
+
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded}))
+}
+
+func publicPEM(t *testing.T, key crypto.PublicKey) string {
+	t.Helper()
+
+	encoded, err := x509.MarshalPKIXPublicKey(key)
+	require.NoError(t, err)
+
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: encoded}))
+}
+
+func (k Key) Sign(t *testing.T, text []byte) map[string][]byte {
+	t.Helper()
+
+	signatures := map[string][]byte{engineregistry.SignatureFile: ed25519.Sign(k.ed25519, text)}
+
+	if k.mldsa65 != nil {
+		signature, err := k.mldsa65.Sign(nil, text, crypto.Hash(0))
+		require.NoError(t, err)
+
+		signatures[engineregistry.SignatureFileMLDSA65] = signature
+	}
+
+	return signatures
 }
 
 func Tool(t *testing.T, directory, address string, program []byte) registrytypes.Tool {
@@ -89,6 +137,10 @@ func Write(t *testing.T, directory string, key Key, repository, version string, 
 	})
 	require.NoError(t, err)
 
-	require.NoError(t, os.WriteFile(filepath.Join(directory, "index.json"), text, 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(directory, "index.json.sig"), ed25519.Sign(key.key, text), 0o600))
+	files := key.Sign(t, text)
+	files[engineregistry.IndexFile] = text
+
+	for name, content := range files {
+		require.NoError(t, os.WriteFile(filepath.Join(directory, name), content, 0o600))
+	}
 }

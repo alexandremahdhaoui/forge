@@ -51,7 +51,7 @@ func TestMain(m *testing.M) {
 			Cache:   filepath.Join(directory, "cache"),
 			Store:   filepath.Join(directory, "store"),
 			Mirror:  directory,
-			Keys:    []ed25519.PublicKey{public},
+			Keys:    engineregistry.Keys{Ed25519: []ed25519.PublicKey{public}},
 		}, nil
 	}
 

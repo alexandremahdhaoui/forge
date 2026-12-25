@@ -74,7 +74,17 @@ sha256sum testenv-kind_linux_amd64
 grep -B 2 '"testenv-kind_linux_amd64"' index.json
 ```
 
-The command `openssl` reads only the first key of the file. The newest key therefore stands first in `public-keys.pem`, and the newest key signed the release.
+The command `openssl` reads only the first key of the file. The newest Ed25519 key therefore stands first in `public-keys.pem`, and the newest key signed the release.
+
+A release can carry a second signature in the file `index.json.mldsa65.sig`. ML-DSA-65 creates the second signature. ML-DSA is the standard FIPS 204, and a quantum computer cannot forge its signatures with any known method. A forge that holds an ML-DSA-65 key demands both signatures for every release after `LastReleaseWithOneSignature`. An older forge reads only `index.json.sig` and keeps working. The newest ML-DSA-65 key stands before all older ML-DSA-65 keys and after the Ed25519 keys.
+
+Check the second signature with openssl 3.5 or newer. The command `awk` takes the first ML-DSA-65 key from the file, because its text is longer than the text of an Ed25519 key:
+
+```sh
+curl -fsSLO "$release/index.json.mldsa65.sig"
+awk 'BEGIN { RS = "-----END PUBLIC KEY-----\n" } length($0) > 1000 { printf "%s%s", $0, RS; exit }' key.pem > second-key.pem
+openssl pkeyutl -verify -pubin -inkey second-key.pem -rawin -in index.json -sigfile index.json.mldsa65.sig
+```
 
 ## Registry without GitHub
 
