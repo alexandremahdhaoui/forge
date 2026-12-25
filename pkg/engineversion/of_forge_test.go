@@ -29,7 +29,8 @@ func TestAnEngineOfAnotherRepositoryNamesTheVersionOfItsForgeAndNotItsOwn(t *tes
 	}
 
 	assert.Equal(t, "v0.60.0", versionOfForgeIn(builtWith(&debug.Module{Path: forgeModule, Version: "v0.60.0"}), "v0.1.0"))
-	assert.Equal(t, "dev", versionOfForgeIn(builtWith(&debug.Module{Path: forgeModule, Version: "v0.60.0", Replace: &debug.Module{Path: "../forge"}}), "v0.1.0"))
+	assert.Equal(t, "dev", versionOfForgeIn(builtWith(&debug.Module{Path: forgeModule, Version: "(devel)"}), "v0.1.0"))
+	assert.Equal(t, "dev", versionOfForgeIn(builtWith(&debug.Module{Path: forgeModule, Version: "v0.60.0", Replace: &debug.Module{Path: "../forge", Version: "(devel)"}}), "v0.1.0"))
 	assert.Equal(t, "v0.54.0", versionOfForgeIn(&debug.BuildInfo{Main: debug.Module{Path: forgeModule}}, "v0.54.0"))
 	assert.Equal(t, "v0.54.0", versionOfForgeIn(nil, "v0.54.0"))
 }

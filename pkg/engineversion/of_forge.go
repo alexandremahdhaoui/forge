@@ -14,14 +14,12 @@
 
 package engineversion
 
-import (
-	"cmp"
-	"runtime/debug"
-)
+import "runtime/debug"
 
 const (
-	forgeModule = "github.com/alexandremahdhaoui/forge"
-	unreleased  = "dev"
+	forgeModule   = "github.com/alexandremahdhaoui/forge"
+	fromACheckout = "(devel)"
+	unreleased    = "dev"
 )
 
 func OfForge(versionOfTheProgram string) string {
@@ -44,7 +42,11 @@ func versionOfForgeIn(program *debug.BuildInfo, versionOfTheProgram string) stri
 			module = module.Replace
 		}
 
-		return cmp.Or(module.Version, unreleased)
+		if module.Version == "" || module.Version == fromACheckout {
+			return unreleased
+		}
+
+		return module.Version
 	}
 
 	return versionOfTheProgram
