@@ -1,0 +1,284 @@
+//go:build unit
+
+// Copyright 2026 Alexandre Mahdhaoui
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package engineregistry_test
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
+	"github.com/alexandremahdhaoui/forge/pkg/registrytest"
+	"github.com/alexandremahdhaoui/forge/pkg/registrytypes"
+)
+
+const (
+	probe    = "github.com/alexandremahdhaoui/forge-engine-probe/cmd/probe"
+	platform = "linux/amd64"
+)
+
+var programOfProbe = []byte("the program of probe")
+
+type published struct {
+	directory string
+	reader    engineregistry.Reader
+	key       registrytest.Key
+	asked     *int
+}
+
+func publish(t *testing.T) published {
+	t.Helper()
+	allowlisttest.Allow(t)
+
+	directory, key, asked := t.TempDir(), registrytest.NewKey(t), 0
+	tool := registrytest.Tool(t, directory, probe, programOfProbe)
+	for _, release := range tool.Platforms {
+		tool.Platforms = map[string]registrytypes.Platform{platform: release}
+	}
+
+	registrytest.Write(t, directory, key, engineregistry.Toolchain, "v0.59.0", tool, registrytypes.Tool{Name: "git-lfs"})
+
+	files := http.FileServer(http.Dir(directory))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		files.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	return published{directory: directory, key: key, asked: &asked, reader: engineregistry.Reader{
+		Address: engineregistry.Toolchain, Cache: t.TempDir(), Store: t.TempDir(), Mirror: server.URL, Keys: key.PublicKeys,
+	}}
+}
+
+func (p published) change(t *testing.T, file string, change func([]byte) []byte) {
+	t.Helper()
+
+	content, err := os.ReadFile(filepath.Join(p.directory, file))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(p.directory, file), change(content), 0o600))
+}
+
+func (p published) start(t *testing.T) (string, error) {
+	t.Helper()
+
+	index, err := p.reader.Read(t.Context(), "v0.59.0")
+	if err != nil {
+		return "", err
+	}
+
+	tool, err := engineregistry.Find(index, "probe")
+	if err != nil {
+		return "", err
+	}
+
+	program, _, err := p.reader.Program(t.Context(), index, tool, platform)
+
+	return program, err
+}
+
+func changeOneByte(content []byte) []byte {
+	changed := append([]byte{}, content...)
+	changed[len(changed)/2] ^= 1
+
+	return changed
+}
+
+func TestASignedRegistryGivesTheAddressAndTheProgramAndNeedsTheNetworkOnlyOnce(t *testing.T) {
+	release := publish(t)
+
+	program, err := release.start(t)
+	require.NoError(t, err)
+
+	content, err := os.ReadFile(program)
+	require.NoError(t, err)
+	require.Equal(t, programOfProbe, content)
+	require.Equal(t, 3, *release.asked)
+
+	release.reader.Mirror = "http://127.0.0.1:1"
+	again, err := release.start(t)
+	require.NoError(t, err)
+	require.Equal(t, program, again)
+}
+
+func TestOneChangedByteInAProgramIsRefusedAlthoughOnlyTheRegistryIsSigned(t *testing.T) {
+	release := publish(t)
+	release.change(t, "probe_linux_amd64", changeOneByte)
+
+	_, err := release.start(t)
+	require.ErrorContains(t, err, "the program probe_linux_amd64 has the digest sha256:")
+	require.ErrorContains(t, err, "so forge does not start it")
+
+	files, err := filepath.Glob(filepath.Join(release.reader.Store, "blobs", "sha256", "*"))
+	require.NoError(t, err)
+	require.Empty(t, files, "a refused program stays out of the store")
+}
+
+func TestOneChangedByteInAKeptProgramIsRepairedFromTheRelease(t *testing.T) {
+	release := publish(t)
+
+	program, err := release.start(t)
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(program, 0o755))
+	require.NoError(t, os.WriteFile(program, changeOneByte(programOfProbe), 0o755))
+
+	again, err := release.start(t)
+	require.NoError(t, err)
+
+	content, err := os.ReadFile(again)
+	require.NoError(t, err)
+	require.Equal(t, programOfProbe, content)
+}
+
+func TestOneChangedByteInTheRegistryOrInItsSignatureIsRefused(t *testing.T) {
+	for _, file := range []string{"index.json", "index.json.sig"} {
+		release := publish(t)
+		release.change(t, file, changeOneByte)
+
+		_, err := release.start(t)
+		require.ErrorIs(t, err, engineregistry.ErrUnproven, file)
+	}
+}
+
+func TestARegistryThatChangedInTheCacheIsNeverUsed(t *testing.T) {
+	release := publish(t)
+
+	_, err := release.start(t)
+	require.NoError(t, err)
+
+	kept := filepath.Join(release.reader.Cache, engineregistry.Toolchain, "v0.59.0", "index.json")
+	content, err := os.ReadFile(kept)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(kept, []byte(strings.Replace(string(content), "forge-engine-probe", "forge-engine-other", 1)), 0o600))
+
+	index, err := release.reader.Read(t.Context(), "v0.59.0")
+	require.NoError(t, err)
+	require.Equal(t, probe, index.Tools[0].Address)
+}
+
+func TestARegistryWithTheKeyOfAStrangerIsRefused(t *testing.T) {
+	release := publish(t)
+	release.reader.Keys = registrytest.NewKey(t).PublicKeys
+
+	_, err := release.start(t)
+	require.ErrorIs(t, err, engineregistry.ErrUnproven)
+}
+
+func TestAnOldRegistryUnderANewVersionIsNoRegistryOfThisVersion(t *testing.T) {
+	release := publish(t)
+
+	_, err := release.reader.Read(t.Context(), "v0.60.0")
+	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
+	require.ErrorContains(t, err, "Its source answers with the registry "+engineregistry.Toolchain+" v0.59.0")
+}
+
+func TestAReleaseWithoutSignatureHasNoRegistryAlsoWithoutNetworkLater(t *testing.T) {
+	release := publish(t)
+	require.NoError(t, os.Remove(filepath.Join(release.directory, "index.json.sig")))
+
+	_, err := release.start(t)
+	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
+
+	release.reader.Mirror = "http://127.0.0.1:1"
+	_, err = release.start(t)
+	require.ErrorIs(t, err, engineregistry.ErrNoRegistry)
+}
+
+func TestAFailedDownloadIsNoProofThatTheReleaseHasNoRegistry(t *testing.T) {
+	release := publish(t)
+	release.reader.Mirror = "http://127.0.0.1:1"
+
+	_, err := release.start(t)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, engineregistry.ErrNoRegistry)
+}
+
+func TestARegistryOutsideOfTheAllowListIsNeverRead(t *testing.T) {
+	release := publish(t)
+	release.reader.Address = "example.org/stranger/factory"
+
+	_, err := release.start(t)
+	require.ErrorContains(t, err, "is not on your allow list")
+	require.Zero(t, *release.asked)
+}
+
+func TestAProgramNamedInTheRegistryButAbsentFromTheReleaseIsRefused(t *testing.T) {
+	release := publish(t)
+	require.NoError(t, os.Remove(filepath.Join(release.directory, "probe_linux_amd64")))
+
+	_, err := release.start(t)
+	require.ErrorContains(t, err, "downloading the program of the engine probe")
+	require.NotErrorIs(t, err, engineregistry.ErrNoRegistry)
+}
+
+func TestAnUnknownNameIsRefusedWithSimilarNamesAndAProgramThatIsNoEngineToo(t *testing.T) {
+	release := publish(t)
+
+	index, err := release.reader.Read(t.Context(), "v0.59.0")
+	require.NoError(t, err)
+
+	_, err = engineregistry.Find(index, "prob")
+	require.ErrorIs(t, err, engineregistry.ErrUnknownEngine)
+	require.ErrorContains(t, err, "the registry "+engineregistry.Toolchain+" v0.59.0 has no engine prob. Similar names: probe")
+
+	_, err = engineregistry.Find(index, "git-lfs")
+	require.ErrorContains(t, err, "git-lfs is a program and no engine")
+}
+
+func TestSignRefusesAKeyThatForgeDoesNotKnowAndNeverPrintsIt(t *testing.T) {
+	key, stranger := registrytest.NewKey(t), registrytest.NewKey(t)
+
+	signature, err := engineregistry.Sign([]byte("{}"), key.Private, key.PublicKeys)
+	require.NoError(t, err)
+	require.Len(t, signature, 64)
+
+	_, err = engineregistry.Sign([]byte("{}"), stranger.Private, key.PublicKeys)
+	require.ErrorContains(t, err, "Add the public key to pkg/engineregistry/public-keys.pem of forge")
+
+	curve, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	der, err := x509.MarshalPKCS8PrivateKey(curve)
+	require.NoError(t, err)
+
+	for _, text := range []string{"", "SECRET", "-----BEGIN PRIVATE KEY-----\nU0VDUkVU\n-----END PRIVATE KEY-----\n", string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))} {
+		_, err := engineregistry.Sign([]byte("{}"), text, key.PublicKeys)
+		require.Error(t, err)
+		require.NotContains(t, err.Error(), "SECRET")
+		require.NotContains(t, err.Error(), "U0VDUkVU")
+	}
+}
+
+func TestSeveralPublicKeysAreReadAndNoKeyIsRefused(t *testing.T) {
+	old, current := registrytest.NewKey(t), registrytest.NewKey(t)
+
+	keys, err := engineregistry.ParsePublicKeys([]byte(old.PublicPEM + current.PublicPEM))
+	require.NoError(t, err)
+	require.Equal(t, append(old.PublicKeys, current.PublicKeys...), keys)
+
+	_, err = engineregistry.ParsePublicKeys(nil)
+	require.ErrorIs(t, err, engineregistry.ErrNoKey)
+}

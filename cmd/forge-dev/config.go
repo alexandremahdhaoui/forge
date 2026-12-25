@@ -24,6 +24,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/api"
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 )
 
 const ConfigFileName = "forge-dev.yaml"
@@ -217,7 +218,7 @@ func isContractKind(kind string) bool {
 }
 
 func isEngineKind(kind string) bool {
-	return kind == KindMCPServer || isContractKind(kind)
+	return engineregistry.IsKindOfEngine(kind)
 }
 
 func isBuiltinKind(kind string) bool {
