@@ -135,6 +135,7 @@ var placesBehindACheck = map[string]string{
 	"internal/engineresolver/registry.go locateRegistered":                 noAddress,
 	"internal/engineresolver/registry.go member":                           located,
 	"internal/engineresolver/registry.go refuseUnknownOwnEngine":           located,
+	"internal/engineresolver/resolver.go locateBuiltin":                    located,
 	"internal/engineresolver/resolver.go locateForeignEngine":              located,
 	"internal/engineresolver/resolver.go locateInRegistry":                 located,
 	"internal/engineresolver/resolver.go locateMember":                     located,
