@@ -61,19 +61,40 @@ func checkWorkspaceModules() error {
 }
 
 func checkReplacedModules(moduleRoot string) error {
+	replacements, err := replacementsOf(moduleRoot)
+	if err != nil {
+		return err
+	}
+
+	return checkReplacements(filepath.Join(moduleRoot, "go.mod"), replacements)
+}
+
+func replacementsOf(moduleRoot string) ([]*modfile.Replace, error) {
 	goMod := filepath.Join(moduleRoot, "go.mod")
 
 	content, err := os.ReadFile(goMod)
 	if err != nil {
-		return fmt.Errorf("reading go.mod: %w", err)
+		return nil, fmt.Errorf("reading go.mod: %w", err)
 	}
 
 	module, err := modfile.Parse(goMod, content, nil)
 	if err != nil {
-		return fmt.Errorf("parsing go.mod: %w", err)
+		return nil, fmt.Errorf("parsing go.mod: %w", err)
 	}
 
-	return checkReplacements(goMod, module.Replace)
+	return module.Replace, nil
+}
+
+func sourceOfForgeIn(moduleRoot string) string {
+	replacements, _ := replacementsOf(moduleRoot)
+
+	for _, replacement := range replacements {
+		if replacement.Old.Path == forgeModule && replacement.New.Version == "" {
+			return from(moduleRoot, replacement.New.Path)
+		}
+	}
+
+	return moduleRoot
 }
 
 func checkReplacements(file string, replacements []*modfile.Replace) error {

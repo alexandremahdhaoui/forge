@@ -299,7 +299,7 @@ func BuildEngineFromSource(pkgDir, name string) (string, error) {
 }
 
 func SourceDirLDFlag(moduleRoot string) string {
-	return "-X " + forgeModule + "/internal/forgepath.SourceDir=" + moduleRoot
+	return "-X " + forgeModule + "/internal/forgepath.SourceDir=" + sourceOfForgeIn(moduleRoot)
 }
 
 func ModuleRootOf(dir workdir.Directory) (workdir.Directory, bool) {
