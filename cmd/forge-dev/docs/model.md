@@ -8,7 +8,7 @@ forge engine, so a new cell never touches forge-dev.
 ## What core owns and generators never do
 
 forge-dev core parses `forge-dev.yaml` and the OpenAPI spec, validates
-them, computes the source checksum, skips fresh outputs, emits
+them, computes the source checksum, emits
 `zz_generated.runnable.yaml` and the shared docs, and writes files. A
 generator only answers file contents. This split is the contract: a
 generator cannot weaken freshness, escape the engine directory, or
@@ -81,9 +81,13 @@ record. forge-dev records both after the generator wrote its files. A listed
 path that does not exist fails the build before forge-dev writes the files
 of the generator.
 
-A generator that reads nothing on its own answers an empty list. forge never
-skips a cell whose generator answers no list, because forge cannot know
-which files count.
+A generator that reads nothing on its own answers an empty list. When a
+generator answers no list, forge-dev cannot know which files count, so the
+record of the cell names no input.
+
+forge runs every generator at every build today, because forge-dev does not
+declare the capability `incremental`. The list `reads` fills only the record
+of the build.
 
 Paths in `files` are relative to the engine directory and never escape it. The
 generator resolves like every engine: `forge://` through the factory and

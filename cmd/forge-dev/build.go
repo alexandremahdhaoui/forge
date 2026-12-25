@@ -171,7 +171,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 	var readByGenerators []string
 
-	forgeMaySkip := true
+	everyInputIsKnown := true
 
 	runGenerator := func(call externalCall) error {
 		answer, err := generateExternal(call)
@@ -183,9 +183,9 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		readByGenerators = append(readByGenerators, answer.read...)
 
 		if answer.read == nil {
-			log.Printf("forge-dev: %s answered no list reads, so forge generates %s at every build", call.generator, config.Name)
+			log.Printf("forge-dev: %s answered no list reads, so the record of %s names no input", call.generator, config.Name)
 
-			forgeMaySkip = false
+			everyInputIsKnown = false
 		}
 
 		return nil
@@ -218,7 +218,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return nil, err
 		}
 
-		if !forgeMaySkip {
+		if !everyInputIsKnown {
 			dependencies = nil
 		}
 
