@@ -214,9 +214,48 @@ components:
           type: object
           x-spec-of: engine
           description: Settings of the engine
+          properties:
+            envPropagation:
+              $ref: "#/components/schemas/EnvPropagation"
         deferTemplates:
           type: boolean
           description: The engine receives a text with {{ }} as written, and forge does not fill in the text
+    EnvPropagation:
+      type: object
+      description: Filter for the environment variables that this engine hands to the next engine. forge applies the filter, and the engine never sees it
+      properties:
+        disabled:
+          type: boolean
+          description: Hand over no variable
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 99999
+          description: The variable with the lowest number wins when two engines set the same variable
+        whitelist:
+          type: array
+          description: Hand over only these variables. Exclude blacklist
+          items:
+            type: string
+        blacklist:
+          type: array
+          description: Hand over every variable except these. Exclude whitelist
+          items:
+            type: string
+        envs:
+          type: object
+          description: Settings for one variable, by its name
+          additionalProperties:
+            $ref: "#/components/schemas/EnvPropagationOverride"
+    EnvPropagationOverride:
+      type: object
+      description: Settings for one variable
+      properties:
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 99999
+          description: Priority of this variable in place of the common priority
     Command:
       type: object
       description: Command that starts the program. Without command, forge starts the built artifact
