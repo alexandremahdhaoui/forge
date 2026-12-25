@@ -45,6 +45,7 @@ type GeneratorModel struct {
 type GeneratorOutput struct {
 	Files    []GeneratedFile `json:"files"`
 	Manifest bool            `json:"manifest,omitempty"`
+	Reads    []string        `json:"reads,omitempty"`
 }
 
 type GeneratedFile struct {
@@ -108,7 +109,11 @@ type externalCall struct {
 	configOnly  bool
 }
 
-func generateExternal(call externalCall) ([]string, error) {
+type externalAnswer struct {
+	written, read []string
+}
+
+func generateExternal(call externalCall) (*externalAnswer, error) {
 	srcDir, config, generatorURI := call.srcDir, call.config, call.generator
 
 	model := GeneratorModel{
@@ -166,6 +171,11 @@ func generateExternal(call externalCall) ([]string, error) {
 		return nil, fmt.Errorf("generator %s answered no files", generatorURI)
 	}
 
+	read, err := filesThatTheGeneratorRead(srcDir, generatorURI, output.Reads)
+	if err != nil {
+		return nil, err
+	}
+
 	placed := make([]GeneratedFile, 0, len(output.Files))
 
 	for _, file := range output.Files {
@@ -200,7 +210,32 @@ func generateExternal(call externalCall) ([]string, error) {
 		return nil, err
 	}
 
-	return written, nil
+	return &externalAnswer{written: written, read: read}, nil
+}
+
+func filesThatTheGeneratorRead(srcDir, generatorURI string, reads []string) ([]string, error) {
+	read := make([]string, 0, len(reads))
+
+	for _, name := range reads {
+		if name == "" || filepath.IsAbs(name) {
+			return nil, fmt.Errorf("generator %s answered the path %q under reads, write it relative to the engine directory", generatorURI, name)
+		}
+
+		path := filepath.Join(srcDir, name)
+
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, fmt.Errorf("generator %s answered a file under reads that forge-dev cannot find: %w", generatorURI, err)
+		}
+
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("generator %s answered %s under reads, and this is no file", generatorURI, name)
+		}
+
+		read = append(read, path)
+	}
+
+	return read, nil
 }
 
 func placeAnsweredPath(generatorURI, outputDir, answered string) (string, error) {

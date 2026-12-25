@@ -169,6 +169,20 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return sweepStaleGeneratedFiles(srcDir, previouslyGenerated)
 	}
 
+	var readByGenerators []string
+
+	runGenerator := func(call externalCall) error {
+		answer, err := generateExternal(call)
+		if err != nil {
+			return err
+		}
+
+		generatedFiles = append(generatedFiles, answer.written...)
+		readByGenerators = append(readByGenerators, answer.read...)
+
+		return nil
+	}
+
 	finish := func() (*forge.Artifact, error) {
 		if err := sweepStale(); err != nil {
 			return nil, err
@@ -186,7 +200,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		}
 
 		inputs := append([]string{configPath}, config.specPaths(srcDir)...)
-		inputs = append(inputs, usagePath)
+		inputs = append(append(inputs, usagePath), readByGenerators...)
 		if license.Path != "" {
 			inputs = append(inputs, license.Path)
 		}
@@ -222,7 +236,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return err
 		}
 
-		files, err := generateExternal(externalCall{
+		return runGenerator(externalCall{
 			srcDir:      srcDir,
 			config:      config,
 			generator:   config.ConfigGenerator.Engine,
@@ -231,13 +245,6 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			outputDir:   config.ConfigGenerator.OutputDir,
 			configOnly:  true,
 		})
-		if err != nil {
-			return err
-		}
-
-		generatedFiles = append(generatedFiles, files...)
-
-		return nil
 	}
 
 	// An external generator owns the whole cell: it answers the files and
@@ -248,18 +255,15 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return nil, err
 		}
 
-		files, err := generateExternal(externalCall{
+		if err := runGenerator(externalCall{
 			srcDir:      srcDir,
 			config:      config,
 			generator:   config.Generator,
 			checksum:    checksum,
 			openAPISpec: openAPISpec,
-		})
-		if err != nil {
+		}); err != nil {
 			return nil, err
 		}
-
-		generatedFiles = append(generatedFiles, files...)
 
 		if err := generateConfig(); err != nil {
 			return nil, err

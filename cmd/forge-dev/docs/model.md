@@ -69,11 +69,17 @@ normalized model and answers files:
 {"name","version","description","kind","language","packageName",
  "layout","runtime","openapiSpec","protoSpec","wiringSpec","checksum","srcDir"}
 // output
-{"files":[{"path":"zz_generated_gui.rs","content":"..."}],"manifest":false}
+{"files":[{"path":"zz_generated_gui.rs","content":"..."}],"manifest":false,
+ "reads":["../controllers.yaml"]}
 ```
 
-Paths are relative to the engine directory and never escape it. The
-generator resolves like every engine: `forge://` through the factory and
+Paths under `files` are relative to the engine directory and never escape
+it. `reads` names every file that the generator opened by itself through
+`srcDir`. forge builds the cell again when one of these files changes. A
+path under `reads` is relative to the engine directory and may lead out of
+it. forge-dev refuses a path that names no file. A new file in a directory
+that the generator lists does not start a build, because `reads` holds
+files only. The generator resolves like every engine: `forge://` through the factory and
 register, so a generator is versioned, proven and cached like anything
 else it generates for.
 
