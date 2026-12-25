@@ -23,13 +23,13 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
-func Decode(text string, into any) error {
-	source, roots, broken := readYAML("", text)
+func Decode(path, text string, into any) error {
+	source, roots, broken := readYAML(path, text)
 	if broken != nil {
 		return &Refusal{Findings: broken}
 	}
 
-	forms := &checker{text: source, answers: &answers{}}
+	forms := &checker{text: source, answers: &answers{}, forJSON: true}
 	if forms.checkForms(roots[0], topOfFile); len(forms.answers.findings) > 0 {
 		return &Refusal{Findings: forms.answers.findings}
 	}

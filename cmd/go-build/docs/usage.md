@@ -38,19 +38,17 @@ forge build
 
 ## How do I cross-compile?
 
-Use environment variables in the spec:
+List the platforms on the build entry. go-build refuses `GOOS` and `GOARCH` in `spec.env`:
 
 ```yaml
 build:
-  - name: myapp-linux-amd64
+  - name: myapp
     src: ./cmd/myapp
     dest: ./build/bin
     engine: forge://go-build
-    spec:
-      env:
-        GOOS: linux
-        GOARCH: amd64
-        CGO_ENABLED: "0"
+    platforms:
+      - linux/amd64
+      - darwin/arm64
 ```
 
 ## How do I add custom build flags?

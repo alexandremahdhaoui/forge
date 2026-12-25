@@ -129,7 +129,7 @@ func ReadSpecFromPath(path string) (Spec, error) {
 
 	out := Spec{} //nolint:exhaustruct
 
-	if err := documentcontroller.Decode(string(b), &out); err != nil {
+	if err := documentcontroller.Decode(path, string(b), &out); err != nil {
 		return Spec{}, flaterrors.Join(err, errReadingProjectConfig)
 	}
 

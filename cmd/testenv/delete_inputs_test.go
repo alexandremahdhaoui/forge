@@ -55,7 +55,7 @@ type recordedInputs map[engineCall]map[string]any
 func (r recordedInputs) commands(t *testing.T, answers map[engineCall]any) *testenvCommands {
 	t.Helper()
 
-	return &testenvCommands{callEngine: func(engine, tool string, params map[string]any) (any, error) {
+	return &testenvCommands{callEngine: func(_ context.Context, engine, tool string, params map[string]any) (any, error) {
 		written, err := json.Marshal(params)
 		require.NoError(t, err)
 
@@ -100,7 +100,7 @@ func TestDeleteReceivesWhatCreateReceivedAndReturned(t *testing.T) {
 	inputs := recordedInputs{}
 	commands := inputs.commands(t, answersOfTwoEngines())
 
-	testID, err := commands.cmdCreate("integration")
+	testID, err := commands.cmdCreate(t.Context(), "integration")
 	require.NoError(t, err)
 	require.NoError(t, commands.cmdDelete(testID))
 
@@ -123,7 +123,7 @@ func TestDeleteAfterAFailedCreateReceivesWhatCreateReceived(t *testing.T) {
 	answers[engineCall{"forge://two", "delete"}] = errors.New("two refuses at first")
 
 	first := recordedInputs{}
-	_, err := first.commands(t, answers).cmdCreate("integration")
+	_, err := first.commands(t, answers).cmdCreate(t.Context(), "integration")
 	require.ErrorContains(t, err, "two broke in the middle")
 	assert.Equal(t, first[engineCall{"forge://two", "create"}], first[engineCall{"forge://two", "delete"}])
 
@@ -149,7 +149,7 @@ func TestAnEnvironmentOfAStageThatLeftForgeYAMLIsStillDeletedByItsEngines(t *tes
 	inputs := recordedInputs{}
 	commands := inputs.commands(t, answersOfTwoEngines())
 
-	testID, err := commands.cmdCreate("integration")
+	testID, err := commands.cmdCreate(t.Context(), "integration")
 	require.NoError(t, err)
 
 	require.NoError(t, os.WriteFile(filepath.Join(directory, "forge.yaml"), []byte("name: test-project\nartifactStorePath: artifact-store.yaml\n"), 0o644))
@@ -181,7 +181,7 @@ test:
 			"valid":  false,
 			"errors": []any{map[string]any{"field": "spec.sise", "message": "unknown key, did you mean size"}},
 		},
-	}).cmdCreate("integration")
+	}).cmdCreate(t.Context(), "integration")
 
 	require.EqualError(t, err, "the spec of forge://two is wrong, so nothing was created: spec.sise: unknown key, did you mean size")
 	assert.NotContains(t, inputs, engineCall{"forge://one", "create"})
@@ -193,7 +193,7 @@ func TestASpecWithATemplateIsCheckedByCreateAndNotBefore(t *testing.T) {
 	projectOf(t, twoEnginesWithSpecs)
 
 	inputs := recordedInputs{}
-	_, err := inputs.commands(t, answersOfTwoEngines()).cmdCreate("integration")
+	_, err := inputs.commands(t, answersOfTwoEngines()).cmdCreate(t.Context(), "integration")
 	require.NoError(t, err)
 	assert.Contains(t, inputs, engineCall{"forge://one", "config-validate"})
 	assert.NotContains(t, inputs, engineCall{"forge://two", "config-validate"})

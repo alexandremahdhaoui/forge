@@ -48,6 +48,14 @@ func fakeRuntime(t *testing.T, script string) (calls string) {
 }
 
 func TestAStopDuringABuildWithKanikoStopsTheContainerAndRemovesItsFile(t *testing.T) {
+	for _, stop := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		t.Run(stop.String(), func(t *testing.T) { stopABuildWithKaniko(t, stop) })
+	}
+}
+
+func stopABuildWithKaniko(t *testing.T, stop syscall.Signal) {
+	t.Helper()
+
 	trial := newTrialBuild(t, "kaniko", "")
 	calls := fakeRuntime(t, "trap 'echo stopped >> "+trial.envs.KanikoCacheDir+"/stopped; exit 143' TERM\ntouch .ignore."+trial.spec.Name+".tar started\nwhile :; do sleep 0.05; done\n")
 
@@ -55,7 +63,7 @@ func TestAStopDuringABuildWithKanikoStopsTheContainerAndRemovesItsFile(t *testin
 	go func() { answer <- trial.build() }()
 
 	require.Eventually(t, func() bool { return slices.Contains(namesIn(t, trial.directory), "started") }, 30*time.Second, 10*time.Millisecond)
-	require.NoError(t, syscall.Kill(os.Getpid(), syscall.SIGTERM))
+	require.NoError(t, syscall.Kill(os.Getpid(), stop))
 
 	select {
 	case err := <-answer:

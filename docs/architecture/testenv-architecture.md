@@ -326,9 +326,10 @@ Example: testenv-helm-install
          - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install"
            spec:
              charts:
-               - name: my-chart
-                 sourceType: local
-                 path: ./charts/my-chart
+               - name: podinfo-release
+                 sourceType: helm-repo
+                 url: https://stefanprodan.github.io/podinfo
+                 chartName: podinfo
    ```
 
 ## Key Design Principles
@@ -361,7 +362,7 @@ Example: testenv-helm-install
 ## Migration from test-integration
 
 ### Old Approach
-```yaml
+```text
 # Old forge.yaml
 test:
   - name: integration

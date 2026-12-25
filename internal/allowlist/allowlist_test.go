@@ -394,6 +394,19 @@ func TestAnEntryThatIsNeitherAnAddressNorAnAbsoluteDirectoryIsRefusedByName(t *t
 	}
 }
 
+func TestABrokenRemoteHasNoAddressThatForgeCouldPrint(t *testing.T) {
+	assert.Equal(t, "github.com/team/tools", AddressOf(newRepository(t, t.TempDir(), "https://user:SECRET@github.com/team/tools.git")))
+
+	for _, broken := range []string{
+		"user:SECRET@github.com:team/tools.git",
+		"https:/user:SECRET@github.com/team/tools.git",
+		"https://github.com/user:SECRET@github.com/team/tools.git",
+		"https://github.com/team/%1B%5B31mtools.git",
+	} {
+		assert.Empty(t, AddressOf(newRepository(t, t.TempDir(), broken)), broken)
+	}
+}
+
 func TestAMachineWithoutAHomeDirectoryKeepsTheDefault(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("HOME", "")

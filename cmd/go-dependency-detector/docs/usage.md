@@ -10,14 +10,13 @@ Building Go binaries is fast, but unnecessary rebuilds waste time. This detector
 
 ## How do I use go-dependency-detector?
 
-You don't invoke it directly. Forge calls it automatically when configured in your build spec:
+You don't invoke it directly. go-build starts it by itself. container-build starts it when `dependsOn` names it:
 
 ```yaml
 build:
-  - name: myapp
-    src: ./cmd/myapp
-    dest: ./build/bin
-    engine: forge://go-build
+  - name: myapp-image
+    src: ./containers/myapp/Containerfile
+    engine: forge://container-build
     spec:
       dependsOn:
         - engine: forge://go-dependency-detector

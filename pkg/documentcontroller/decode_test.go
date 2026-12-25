@@ -27,7 +27,7 @@ import (
 
 func TestDecodeReadsEveryValueWithTheTypeThatTheCheckSees(t *testing.T) {
 	var got map[string]any
-	require.NoError(t, documentcontroller.Decode(`
+	require.NoError(t, documentcontroller.Decode("f.yaml", `
 texts:
   - "yes"
   - yEs
@@ -67,9 +67,9 @@ alias: *a
 func TestDecodeNamesTheTargetThatDoesNotFit(t *testing.T) {
 	var got struct{ A int }
 
-	require.ErrorContains(t, documentcontroller.Decode("a: x\n", &got), "reading the text into *struct { A int }")
-	require.ErrorContains(t, documentcontroller.Decode("a: [\n", &got), "did not find expected node content")
-	require.NoError(t, documentcontroller.Decode("", &got))
+	require.ErrorContains(t, documentcontroller.Decode("f.yaml", "a: x\n", &got), "reading the text into *struct { A int }")
+	require.ErrorContains(t, documentcontroller.Decode("f.yaml", "a: [\n", &got), "did not find expected node content")
+	require.NoError(t, documentcontroller.Decode("f.yaml", "", &got))
 }
 
 func TestRefuseFileAddsTheRepairOfAKeyThatTheFileLost(t *testing.T) {

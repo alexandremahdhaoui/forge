@@ -44,7 +44,7 @@ func TestAFormThatLosesItsMeaningIsRefusedInTypedAndInFreePlaces(t *testing.T) {
 			assert.Equal(t, test.Want, check(t, fileWithFreeSettings, test.Text))
 
 			var got any
-			refusal := documentcontroller.Decode(test.Text, &got)
+			refusal := documentcontroller.Decode("f.yaml", test.Text, &got)
 
 			for _, want := range test.Want {
 				_, message, _ := strings.Cut(want, ": ")
@@ -88,6 +88,8 @@ func TestAValueWithOneMeaningStaysAllowed(t *testing.T) {
 func TestDecodeRefusesANumberThatJSONCannotHold(t *testing.T) {
 	for _, number := range []string{".nan", ".inf", "-.INF", "1e400"} {
 		var got any
-		assert.ErrorContains(t, documentcontroller.Decode("a: "+number+"\n", &got), "unsupported value", number)
+		assert.EqualError(t, documentcontroller.Decode("f.yaml", "a:\n  - "+number+"\n", &got),
+			"f.yaml:2:5: the number "+number+" does not fit into JSON, write a smaller number, or write a text in quotes")
+		assert.NoError(t, documentcontroller.Decode("f.yaml", "a: \""+number+"\"\n", &got))
 	}
 }

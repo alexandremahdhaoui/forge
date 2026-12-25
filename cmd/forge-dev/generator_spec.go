@@ -17,6 +17,7 @@ package main
 import (
 	"bytes"
 	"go/format"
+	"slices"
 )
 
 // SpecTemplateData contains the data passed to the spec.go.tmpl template.
@@ -30,9 +31,8 @@ type SpecTemplateData struct {
 	// Properties contains all Spec properties (for backwards compatibility with simple schemas).
 	Properties []PropertySchema
 	// HasArrayOrMap indicates if any property is an array or map (needs fmt import).
-	HasArrayOrMap bool
-	// NeedsFmtImport indicates if the generated code needs the fmt import.
-	NeedsFmtImport bool
+	HasArrayOrMap   bool
+	NeedsJSONImport bool
 	// Registry provides access to all named schemas for multi-schema generation.
 	// When Registry is set, templates can iterate over Registry.GetGenerationOrder()
 	// to generate code for multiple schemas in dependency order.
@@ -45,24 +45,23 @@ type SpecTemplateData struct {
 }
 
 func GenerateSpecFileFromTypes(types []ForgeTypeDefinition, config *Config, checksum string, specTypesCtx *SpecTypesContext) ([]byte, error) {
-	// Determine package name: use specTypesCtx.PackageName when enabled, otherwise config.Generate.PackageName
 	packageName := config.Generate.PackageName
 	if specTypesCtx != nil {
 		packageName = specTypesCtx.PackageName
 	}
 
-	// Prepare template data
 	data := SpecTemplateData{
-		PackageName:      packageName,
-		ChecksumHeader:   ChecksumHeader(checksum),
-		EngineName:       config.Name,
-		Types:            types,
-		MainType:         "Spec",
-		NeedsFmtImport:   true, // every FromMap refuses an unknown key with fmt.Errorf
+		PackageName:    packageName,
+		ChecksumHeader: ChecksumHeader(checksum),
+		EngineName:     config.Name,
+		Types:          types,
+		MainType:       "Spec",
+		NeedsJSONImport: slices.ContainsFunc(types, func(definition ForgeTypeDefinition) bool {
+			return slices.ContainsFunc(definition.Properties, readsThroughJSON)
+		}),
 		SpecTypesContext: specTypesCtx,
 	}
 
-	// Parse and execute template
 	tmpl, err := parseTemplate("spec.go.tmpl")
 	if err != nil {
 		return nil, err
@@ -73,12 +72,16 @@ func GenerateSpecFileFromTypes(types []ForgeTypeDefinition, config *Config, chec
 		return nil, err
 	}
 
-	// Format the generated code
 	formatted, err := format.Source(buf.Bytes())
 	if err != nil {
-		// Return unformatted code for debugging
 		return buf.Bytes(), err
 	}
 
 	return formatted, nil
+}
+
+func readsThroughJSON(p ForgeProperty) bool {
+	readByTheTemplate := []string{"[]string", "[]int", "map[string]string", "map[string]interface{}"}
+
+	return (p.IsMap || p.IsArray) && !p.IsArrayOfRef && !slices.Contains(readByTheTemplate, p.GoType)
 }

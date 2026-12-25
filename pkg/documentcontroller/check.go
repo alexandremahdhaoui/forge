@@ -54,6 +54,7 @@ type checker struct {
 	documents Documents
 	answers   *answers
 	visited   map[visit]bool
+	forJSON   bool
 }
 
 type position struct {

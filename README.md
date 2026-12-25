@@ -178,7 +178,7 @@ See [Engine Development](./docs/dev/getting-started.md) and [forge-dev](./docs/d
 No. `generic-builder` wraps any shell command as a build step. `generic-test-runner` wraps any command as a test. Native engines exist for Go, but the architecture is language-agnostic.
 
 **How does lazy rebuild work?**
-`go-dependency-detector` scans Go AST to record file paths, modification timestamps, and `go.mod` package versions. On subsequent builds, Forge compares current state against stored dependencies and skips unchanged artifacts. See [lazy-rebuild.md](./docs/user/lazy-rebuild.md).
+A build records the sha256 digest of each file that it read and wrote. The next build compares these digests with the files on disk and skips an unchanged artifact when its engine declares the capability `incremental`. Forge runs every generator at every build. See [lazy-rebuild.md](./docs/user/lazy-rebuild.md).
 
 **Can AI agents use Forge directly?**
 Yes. Run `forge --mcp` to start Forge as an MCP server. All engines speak MCP natively. AI agents invoke builds, tests, and environment operations through JSON-RPC 2.0 without wrapper scripts.

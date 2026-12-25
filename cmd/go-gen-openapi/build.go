@@ -58,12 +58,10 @@ output-options:
 `
 )
 
-// Build implements the BuilderFunc for generating OpenAPI client and server code
-func Build(ctx context.Context, input mcptypes.BuildInput, _ *Spec) ([]forge.Artifact, error) {
+func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
 	log.Printf("Generating OpenAPI code for: %s", input.Name)
 
-	// Extract OpenAPI config from BuildInput.Spec
-	config, err := extractOpenAPIConfigFromInput(input)
+	config, err := extractOpenAPIConfig(spec.ToMap())
 	if err != nil {
 		return nil, fmt.Errorf("failed to extract config: %w", err)
 	}

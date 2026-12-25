@@ -176,6 +176,7 @@ func TestARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 		"run:\n  - name: a\n    src: .\n    factory: f\n  - name: b\n    src: .\n    factory: f\n    engine: forge://generic-runner\n": `forge\.yaml:10:5: .*\. forge\.yaml lost this key, delete the key, forge starts spec\.command itself`,
 		"engines:\n  - alias: a\n    type: test-runner\n    testRunner:\n      - engine: forge://go-test\n":                            `forge\.yaml lost this key, delete the alias and write its engine and its spec into the test stage`,
 		"engines:\n  - alias: a\n    type: dependency-detector\n    dependencyDetector:\n      - engine: forge://x\n":                  `forge\.yaml lost this key, delete the alias, no program uses it`,
+		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    depends:\n      - b\n":                                     `forge\.yaml:7:5:.*\. forge\.yaml lost this key, delete the key, forge builds the artifacts in the order of the list`,
 	} {
 		require.Regexp(t, repair, refusalOf(t, head+text))
 	}

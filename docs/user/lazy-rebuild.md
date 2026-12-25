@@ -89,11 +89,11 @@ forge build
   rebuilds every time.
 - **The toolchain is not an input**: a new compiler with the same sources
   does not rebuild on its own.
-- **Containers need explicit config**: images require `dependsOn`
-  configuration, and an image the engine cannot digest is judged on its
-  inputs alone.
+- **forge builds a container image every time**: container-build does not
+  record the Containerfile and the copied files. The key `dependsOn` changes
+  nothing about this.
 
 ## What's next?
 
-- [Schema Reference](./forge-yaml-schema.md) - `dependsOn` configuration for containers
+- [Schema Reference](./forge-yaml-schema.md) - Every key of `forge.yaml`
 - [Getting Started](./getting-started.md) - Basic forge setup

@@ -4,11 +4,12 @@
 
 package {{.PackageName}}
 
-{{if .NeedsFmtImport}}
 import (
+{{- if .NeedsJSONImport}}
+	"encoding/json"
+{{- end}}
 	"fmt"
 )
-{{end}}
 
 {{if .Types}}
 {{- /* New multi-type generation path using ForgeTypeDefinition and forge* functions */}}
@@ -207,23 +208,22 @@ func {{.Name}}FromMap(m map[string]interface{}) (*{{.Name}}, error) {
 		} else {
 			return nil, fmt.Errorf("field {{.JsonName}}: expected map[string]string, got %T", v)
 		}
-{{- else if forgeIsMap .}}
+{{- else if eq (forgeGoType .) "map[string]interface{}"}}
 		if mapVal, ok := v.(map[string]interface{}); ok {
-			s.{{.Name}} = make(map[string]{{forgeMapValueType .}}, len(mapVal))
+			s.{{.Name}} = make(map[string]interface{}, len(mapVal))
 			for key, val := range mapVal {
-				s.{{.Name}}[key] = val.({{forgeMapValueType .}})
+				s.{{.Name}}[key] = val
 			}
 		} else {
 			return nil, fmt.Errorf("field {{.JsonName}}: expected map, got %T", v)
 		}
-{{- else if forgeIsArray .}}
-		if arr, ok := v.([]interface{}); ok {
-			s.{{.Name}} = make([]{{forgeArrayItemType .}}, 0, len(arr))
-			for _, item := range arr {
-				s.{{.Name}} = append(s.{{.Name}}, item.({{forgeArrayItemType .}}))
-			}
-		} else {
-			return nil, fmt.Errorf("field {{.JsonName}}: expected array, got %T", v)
+{{- else if readsThroughJSON .}}
+		written, err := json.Marshal(v)
+		if err != nil {
+			return nil, fmt.Errorf("field {{.JsonName}}: %w", err)
+		}
+		if err := json.Unmarshal(written, &s.{{.Name}}); err != nil {
+			return nil, fmt.Errorf("field {{.JsonName}}: %w", err)
 		}
 {{- else}}
 		// Unsupported type {{forgeGoType .}} - store as-is

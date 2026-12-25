@@ -17,6 +17,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -53,7 +54,7 @@ func TestAStopDuringTheCreateOfAnEngineLeavesThisEngineOnTheRecordForTheDelete(t
 			writeForgeSpec(t, workDir, storePath, test.testenv, "forge://one", "forge://two")
 
 			var storeAtTheStop []byte
-			stopped := &testenvCommands{callEngine: func(engine, tool string, _ map[string]any) (any, error) {
+			stopped := &testenvCommands{callEngine: func(_ context.Context, engine, tool string, _ map[string]any) (any, error) {
 				if engine == test.stoppedIn && tool == "create" {
 					var err error
 					storeAtTheStop, err = os.ReadFile(storePath)
@@ -63,7 +64,7 @@ func TestAStopDuringTheCreateOfAnEngineLeavesThisEngineOnTheRecordForTheDelete(t
 				return map[string]any{}, nil
 			}}
 
-			_, err := stopped.cmdCreate("integration")
+			_, err := stopped.cmdCreate(t.Context(), "integration")
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(storePath, storeAtTheStop, 0o644))
 
@@ -87,7 +88,7 @@ func TestAnEngineThatNeverStartedIsNotDeleted(t *testing.T) {
 		{engine: "forge://two", tool: "create"}: fmt.Errorf("resolving forge://two: %w", errEngineNotStarted),
 	})
 
-	_, err := commands.cmdCreate("integration")
+	_, err := commands.cmdCreate(t.Context(), "integration")
 	require.ErrorIs(t, err, errEngineNotStarted)
 	assert.Equal(t, []engineCall{
 		{engine: "forge://one", tool: "create"},
@@ -98,7 +99,7 @@ func TestAnEngineThatNeverStartedIsNotDeleted(t *testing.T) {
 }
 
 func TestAProgramThatIsNoEngineNeverStarted(t *testing.T) {
-	_, err := callMCPEngine(engineInvocation{command: "true"}, "create", map[string]any{})
+	_, err := callMCPEngine(t.Context(), engineInvocation{command: "true"}, "create", map[string]any{})
 	require.ErrorIs(t, err, errEngineNotStarted)
 	assert.ErrorContains(t, err, "true")
 }
@@ -106,7 +107,7 @@ func TestAProgramThatIsNoEngineNeverStarted(t *testing.T) {
 func TestAnEngineThatDiesDuringItsCreateStarted(t *testing.T) {
 	t.Setenv(runAsAnEngineThatDies, "true")
 
-	_, err := callMCPEngine(engineInvocation{command: os.Args[0]}, "create", map[string]any{})
+	_, err := callMCPEngine(t.Context(), engineInvocation{command: os.Args[0]}, "create", map[string]any{})
 	require.ErrorContains(t, err, "MCP tool call failed")
 	assert.NotErrorIs(t, err, errEngineNotStarted)
 }
@@ -123,7 +124,7 @@ func TestAnEngineThatDiedDuringItsCreateIsDeletedAgainUntilItsDeleteSucceeds(t *
 		{engine: "forge://two", tool: "delete"}: errors.New("the rollback failed"),
 	})
 
-	_, err := commands.cmdCreate("integration")
+	_, err := commands.cmdCreate(t.Context(), "integration")
 	require.ErrorContains(t, err, "connection closed")
 	require.ErrorContains(t, err, "the rollback failed")
 

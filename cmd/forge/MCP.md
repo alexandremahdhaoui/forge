@@ -558,7 +558,8 @@ Return the OpenAPI document of each engine address. The schema `Spec` of a docum
 
 - forge finds an engine with the same rules as `forge build`, and the allow list decides before forge reads or starts an engine.
 - An engine in a directory does not start. forge reads the file that `openapi.specPath` names in its `forge-dev.yaml`.
-- A released engine starts once and answers through its tool `openapi`. forge keeps the document in `~/.cache/forge/documents` by package and version. A build keeps the document of each released engine that it starts. An empty file there means that the version has no tool `openapi`.
+- A released engine starts once and answers through its tool `openapi`. forge keeps the document in `~/.cache/forge/documents` by package and version. A build keeps the document of each released engine that it starts. The first line of the file is the sha256 checksum of the rest, so forge asks the engine again when the file is damaged. The file names a version that has no tool `openapi`.
+- forge waits at most 5 minutes for the start of an engine and 10 seconds for its document, and reads at most 1 MiB.
 - An alias with several builders has no single document and gets a refusal.
 - In a denied repository the tool returns an error and starts no engine.
 

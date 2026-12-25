@@ -15,6 +15,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -111,7 +112,7 @@ func (c *testenvCommands) deleteEngine(subengine forge.SubengineRecord, env *for
 	maps.Copy(metadata, subengine.Metadata)
 	subengine.Metadata = metadata
 
-	_, err := c.callEngine(subengine.Engine, "delete", inputsOf(subengine, env))
+	_, err := c.callEngine(context.Background(), subengine.Engine, "delete", inputsOf(subengine, env))
 
 	return err
 }

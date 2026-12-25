@@ -41,18 +41,17 @@ var templateFuncs = template.FuncMap{
 	"itemsUsePointer": itemsUsePointer,
 
 	// Template functions for ForgeProperty (new adapter types)
-	"forgeGoType":        forgeGoType,
-	"forgeIsRef":         forgeIsRef,
-	"forgeRefType":       forgeRefType,
-	"forgeIsArrayRef":    forgeIsArrayRef,
-	"forgeArrayRefType":  forgeArrayRefType,
-	"forgeUsePointer":    forgeUsePointer,
-	"forgeIsArray":       forgeIsArray,
-	"forgeArrayItemType": forgeArrayItemType,
-	"forgeIsMap":         forgeIsMap,
-	"forgeMapValueType":  forgeMapValueType,
-	"forgeIsEnum":        forgeIsEnum,
-	"forgeEnumValues":    forgeEnumValues,
+	"forgeGoType":       forgeGoType,
+	"forgeIsRef":        forgeIsRef,
+	"forgeRefType":      forgeRefType,
+	"forgeIsArrayRef":   forgeIsArrayRef,
+	"forgeArrayRefType": forgeArrayRefType,
+	"forgeUsePointer":   forgeUsePointer,
+	"forgeIsArray":      forgeIsArray,
+	"forgeIsMap":        forgeIsMap,
+	"readsThroughJSON":  readsThroughJSON,
+	"forgeIsEnum":       forgeIsEnum,
+	"forgeEnumValues":   forgeEnumValues,
 
 	// Template functions for ForgeTypeDefinition
 	"isUnion":        isUnion,
@@ -236,19 +235,9 @@ func forgeIsArray(p ForgeProperty) bool {
 	return p.IsArray
 }
 
-// forgeArrayItemType returns the array item type.
-func forgeArrayItemType(p ForgeProperty) string {
-	return p.ArrayItemType
-}
-
 // forgeIsMap returns true if the property is a map[string]T.
 func forgeIsMap(p ForgeProperty) bool {
 	return p.IsMap
-}
-
-// forgeMapValueType returns the map value type.
-func forgeMapValueType(p ForgeProperty) string {
-	return p.MapValueType
 }
 
 // forgeIsEnum returns true if the property has enum values.

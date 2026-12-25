@@ -144,7 +144,6 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 	// Step 6: Generate the files using templates
 	generatedFiles := []string{}
-	readByGenerators := []string{}
 
 	// The runnable contract is emitted for every language: the inputs a run
 	// needs, derived from runtime: and the spec's required keys.
@@ -175,6 +174,28 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return sweepStaleGeneratedFiles(srcDir, previouslyGenerated)
 	}
 
+	var readByGenerators []string
+
+	everyInputIsKnown := true
+
+	runGenerator := func(call externalCall) error {
+		answer, err := generateExternal(call)
+		if err != nil {
+			return err
+		}
+
+		generatedFiles = append(generatedFiles, answer.written...)
+		readByGenerators = append(readByGenerators, answer.read...)
+
+		if answer.read == nil {
+			log.Printf("forge-dev: %s answered no list reads, so the record of %s names no input", call.generator, config.Name)
+
+			everyInputIsKnown = false
+		}
+
+		return nil
+	}
+
 	finish := func() (*forge.Artifact, error) {
 		if err := sweepStale(); err != nil {
 			return nil, err
@@ -192,8 +213,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		}
 
 		inputs := append([]string{configPath}, config.specPaths(srcDir)...)
-		inputs = append(inputs, usagePath)
-		inputs = append(inputs, readByGenerators...)
+		inputs = append(append(inputs, usagePath), readByGenerators...)
 		if license.Path != "" {
 			inputs = append(inputs, license.Path)
 		}
@@ -201,6 +221,10 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		dependencies, err := recordedFiles(append(inputs, outputs...))
 		if err != nil {
 			return nil, err
+		}
+
+		if !everyInputIsKnown {
+			dependencies = nil
 		}
 
 		return &forge.Artifact{
@@ -229,7 +253,7 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return err
 		}
 
-		paths, err := generateExternal(externalCall{
+		return runGenerator(externalCall{
 			srcDir:      srcDir,
 			config:      config,
 			generator:   config.ConfigGenerator.Engine,
@@ -238,14 +262,6 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			outputDir:   config.ConfigGenerator.OutputDir,
 			configOnly:  true,
 		})
-		if err != nil {
-			return err
-		}
-
-		generatedFiles = append(generatedFiles, paths.written...)
-		readByGenerators = append(readByGenerators, paths.read...)
-
-		return nil
 	}
 
 	// An external generator owns the whole cell: it answers the files and
@@ -256,19 +272,15 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			return nil, err
 		}
 
-		paths, err := generateExternal(externalCall{
+		if err := runGenerator(externalCall{
 			srcDir:      srcDir,
 			config:      config,
 			generator:   config.Generator,
 			checksum:    checksum,
 			openAPISpec: openAPISpec,
-		})
-		if err != nil {
+		}); err != nil {
 			return nil, err
 		}
-
-		generatedFiles = append(generatedFiles, paths.written...)
-		readByGenerators = append(readByGenerators, paths.read...)
 
 		if err := generateConfig(); err != nil {
 			return nil, err
