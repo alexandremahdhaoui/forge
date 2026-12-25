@@ -34,7 +34,7 @@ import (
 type LintInput struct {
 	Path string  `json:"path,omitempty" jsonschema:"Path of the file, for example forge.yaml, forge-dev.yaml, forge-factory.yaml, forge-ci.yaml or a spec file of a cell. Defaults to forge.yaml in the project directory."`
 	Text *string `json:"text,omitempty" jsonschema:"Unsaved text of the file. forge reads the file when the text is absent."`
-	CWD  string  `json:"cwd,omitempty" jsonschema:"Absolute or relative path to the project directory containing forge.yaml. Overrides the server working directory."`
+	CWD  string  `json:"cwd,omitempty" jsonschema:"Absolute or relative path to the project directory containing forge.yaml. Defaults to the nearest directory with a forge.yaml above an absolute path, or to the server working directory."`
 }
 
 type LintOutput struct {
@@ -43,13 +43,13 @@ type LintOutput struct {
 }
 
 func handleLintTool(ctx context.Context, _ *mcp.CallToolRequest, input LintInput) (*mcp.CallToolResult, any, error) {
-	cleanup, err := setupCWD(ctx, input.CWD)
+	path := cmp.Or(input.Path, forge.ConfigPath)
+
+	cleanup, err := setupCWD(ctx, cmp.Or(input.CWD, projectAbove(path)))
 	if err != nil {
 		return mcputil.ErrorResult(err.Error()), nil, nil
 	}
 	defer cleanup()
-
-	path := cmp.Or(input.Path, forge.ConfigPath)
 
 	output, err := lintFile(path, input.Text)
 	if err != nil {
@@ -59,6 +59,22 @@ func handleLintTool(ctx context.Context, _ *mcp.CallToolRequest, input LintInput
 	result, artifact := mcputil.SuccessResultWithArtifact(fmt.Sprintf("Found %d mistake(s) in %s", len(output.Findings), path), output)
 
 	return result, artifact, nil
+}
+
+func projectAbove(path string) string {
+	if !filepath.IsAbs(path) {
+		return ""
+	}
+
+	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+		if cwdIsARepo(dir) {
+			return dir
+		}
+
+		if dir == filepath.Dir(dir) {
+			return ""
+		}
+	}
 }
 
 func lintFile(path string, unsaved *string) (LintOutput, error) {

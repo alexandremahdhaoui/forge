@@ -133,16 +133,50 @@ func TestTheToolLintSaysWhenNoCellGetsTheTextOfAFile(t *testing.T) {
 	output := lint(t, LintInput{CWD: dir, Path: "orphan/cli.yaml"})
 	require.Equal(t, []string{"no build entry has a cell that reads orphan/cli.yaml, so forge lints nothing"}, output.Warnings)
 
-	output = lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml"})
+	unsaved := "unsaved: true\n"
+	output = lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml", Text: &unsaved})
 	require.Equal(t, dir+"/tool/wiring.yaml", output.Findings[0].Path)
-	require.Len(t, output.Warnings, 1)
-	require.Contains(t, output.Warnings[0], "forge-dev hands no text of tool/controllers.yaml to the generator")
+	require.Equal(t, []string{"forge linted the saved text of tool/controllers.yaml, save the file to lint your changes"}, output.Warnings)
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "client", "forge-dev.yaml"), []byte("openapi: ["), 0o600))
 	require.Contains(t, lint(t, LintInput{CWD: dir, Path: "api/memo.v1.yaml"}).Warnings[0], "forge does not know the files of the cell "+dir+"/client")
 
 	require.NoError(t, os.Remove(filepath.Join(dir, "forge.yaml")))
 	require.Contains(t, lint(t, LintInput{CWD: dir, Path: "tool/wiring.yaml"}).Warnings[0], "forge finds the cell of tool/wiring.yaml through the build entries")
+}
+
+func TestTheToolLintFindsTheProjectOfAnAbsolutePath(t *testing.T) {
+	dir := writeProject(t)
+	nested := filepath.Join(dir, "client", "forge.yaml")
+	require.NoError(t, os.WriteFile(nested, []byte("name: nested\nartifactStorePath: .forge/artifact-store.yaml\n"), 0o600))
+	t.Chdir(t.TempDir())
+
+	asked := withForgeDev(t, func(cell cellOfFile) (any, error) { return findingIn(cell.Path), nil })
+	output := lint(t, LintInput{Path: dir + "/tool/wiring.yaml"})
+
+	require.Equal(t, []cellOfFile{{Src: dir + "/tool"}}, *asked)
+	require.Empty(t, output.Warnings)
+
+	require.Empty(t, lint(t, LintInput{Path: nested}).Findings)
+
+	output = lint(t, LintInput{Path: dir + "/client/cli.yaml", Text: new(string)})
+	require.Contains(t, strings.Join(output.Warnings, "\n"), "forge linted the saved text of "+dir+"/client/cli.yaml", "the project nearest to the file counts")
+
+	foreign := filepath.Join(t.TempDir(), "cli.yaml")
+	output = lint(t, LintInput{Path: foreign, Text: new(string)})
+	require.Contains(t, output.Warnings[0], "forge finds the cell of "+foreign+" through the build entries")
+}
+
+func TestTheToolLintGivesNoWarningForATextThatIsSaved(t *testing.T) {
+	dir := writeProject(t)
+	withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/controllers.yaml"), nil })
+
+	saved := "controllers: {}\n"
+	output := lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml", Text: &saved})
+	require.Len(t, output.Findings, 1)
+	require.Empty(t, output.Warnings)
+
+	require.Empty(t, lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml"}).Warnings)
 }
 
 func TestTheToolLintStartsNoForgeDevInADeniedRepository(t *testing.T) {

@@ -105,8 +105,7 @@ func cellsThatRead(path string) ([]cellOfFile, []string) {
 	}
 
 	if beside, err := readCell(dir); err == nil && beside != nil {
-		return []cellOfFile{{Src: dir, generator: beside.Generator}}, append(warnings, fmt.Sprintf(
-			"forge-dev hands no text of %s to the generator, so the tool lint uses the saved file, and a mistake in it stands at the start of another file of the cell", path))
+		return []cellOfFile{{Src: dir, generator: beside.Generator}}, warnings
 	}
 
 	return nil, append(warnings, fmt.Sprintf("no build entry has a cell that reads %s, so forge lints nothing", path))
@@ -183,8 +182,13 @@ func lintCells(path string, unsaved *string) (LintOutput, error) {
 
 	for _, cell := range cells {
 		question := cellOfFile{Src: cell.Src}
-		if unsaved != nil && cell.Path != "" {
+
+		switch {
+		case unsaved == nil:
+		case cell.Path != "":
 			question.Path, question.Text = cell.Path, *unsaved
+		case !isSaved(path, *unsaved):
+			output.Warnings = append(output.Warnings, fmt.Sprintf("forge linted the saved text of %s, save the file to lint your changes", path))
 		}
 
 		findings, err := findingsOfCell(question)
@@ -204,6 +208,12 @@ func lintCells(path string, unsaved *string) (LintOutput, error) {
 	output.Findings = documentcontroller.Sorted(output.Findings)
 
 	return output, nil
+}
+
+func isSaved(path, text string) bool {
+	saved, err := os.ReadFile(path)
+
+	return err == nil && string(saved) == text
 }
 
 func findingsOfCell(cell cellOfFile) ([]documenttypes.Finding, error) {
