@@ -26,7 +26,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 )
 
-// loadConfig loads the forge configuration from forge.yaml or custom path.
 func loadConfig() (forge.Spec, error) {
 	if configPath != "" {
 		return forge.ReadSpecFromPath(configPath)
@@ -34,7 +33,6 @@ func loadConfig() (forge.Spec, error) {
 	return forge.ReadSpec()
 }
 
-// runConfig handles the config command
 func runConfig(args []string) error {
 	if len(args) < 1 {
 		return fmt.Errorf("config subcommand required (validate)")
@@ -50,9 +48,7 @@ func runConfig(args []string) error {
 	}
 }
 
-// runConfigValidate validates the forge.yaml configuration
 func runConfigValidate(args []string) error {
-	// Determine config path (default: forge.yaml)
 	cfgPath := "forge.yaml"
 	if len(args) > 0 {
 		cfgPath = args[0]
@@ -78,7 +74,6 @@ func runConfigValidate(args []string) error {
 		fmt.Printf("Test stages: %d\n", len(spec.Test))
 		fmt.Printf("Engine configs: %d\n", len(spec.Engines))
 
-		// Print warnings if any
 		if len(combined.Warnings) > 0 {
 			fmt.Printf("\nWarnings (%d):\n", len(combined.Warnings))
 			for _, w := range combined.Warnings {
@@ -93,15 +88,12 @@ func runConfigValidate(args []string) error {
 		return nil
 	}
 
-	// Validation failed - print errors
 	fmt.Fprintf(os.Stderr, "Configuration is invalid\n\n")
 	fmt.Fprintf(os.Stderr, "Errors (%d):\n", len(combined.Errors))
 	for _, e := range combined.Errors {
-		// Use the String() method which formats with full path context
 		fmt.Fprintf(os.Stderr, "  - %s\n", e.String())
 	}
 
-	// Print warnings if any
 	if len(combined.Warnings) > 0 {
 		fmt.Fprintf(os.Stderr, "\nWarnings (%d):\n", len(combined.Warnings))
 		for _, w := range combined.Warnings {
@@ -174,13 +166,13 @@ func checkConfig(cfgPath string, starting func(engineReference)) (forge.Spec, *m
 		return spec, nil, fmt.Errorf("reading %s: %w", cfgPath, err)
 	}
 
-	documents := readEngineDocuments(&spec)
-	if err := forge.RefuseText(cfgPath, string(content), documents.of); err != nil {
+	warnings, err := refuseMistakes(cfgPath, string(content), &spec)
+	if err != nil {
 		return spec, nil, err
 	}
 
 	combined := aggregateResults(askEveryEngine(refs, &spec, cfgPath, starting))
-	for _, warning := range documents.warnings {
+	for _, warning := range warnings {
 		combined.Warnings = append(combined.Warnings, mcptypes.ValidationWarning{Message: warning})
 	}
 

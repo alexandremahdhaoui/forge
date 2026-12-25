@@ -18,6 +18,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -25,62 +26,56 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// engineReference represents a reference to an engine extracted from forge.Spec.
-// It captures the URI, the type of spec (build/test/testenv), the spec name,
-// and the spec configuration to pass to the engine for validation.
 type engineReference struct {
-	// URI is the engine URI (e.g., "forge://go-build", "alias://my-engine")
-	URI string
-
-	// SpecType is the type of spec this reference came from: "build", "test", or "testenv"
-	SpecType string
-
-	// SpecName is the name of the build/test spec this reference came from
-	SpecName string
-
-	// Platforms is what a build entry declares it builds for; empty for a
-	// test or testenv reference.
+	URI       string
+	SpecType  string
+	SpecName  string
 	Platforms []string
-
-	// Spec is the engine-specific configuration to pass for validation.
-	// For build engines: BuildSpec.Spec
-	// For test runners: TestSpec.Spec
-	// For testenv: nil (testenv gets forgeSpec instead)
-	Spec map[string]interface{}
-
-	// Src is the build entry's source directory, handed to the engine as
-	// DirectoryParams.RootDir. An engine that validates files under the
-	// entry's directory - forge-dev reads forge-dev.yaml and the OpenAPI
-	// spec there - refused every entry without it, because the build passes
-	// the directory and the validation never did.
-	Src string
+	Spec      map[string]any
+	Src       string
+	Steps     []any
 }
 
 func extractEngineURIs(spec forge.Spec) []engineReference {
+	return withoutRepetition(everyEngineOf(&spec))
+}
+
+func everyEngineOf(spec *forge.Spec) []engineReference {
 	var all []engineReference
 
-	for _, bs := range spec.Build {
+	for i, bs := range spec.Build {
 		entry := engineReference{
 			URI: bs.Engine, SpecType: "build", SpecName: bs.Name, Spec: bs.Spec, Src: bs.Src, Platforms: bs.Platforms,
+			Steps: []any{"build", i},
 		}
-		all = append(all, enginesOfBuild(entry, aliasOf(bs.Engine, &spec))...)
+		all = append(all, enginesOfBuild(entry, aliasOf(bs.Engine, spec))...)
 	}
 
-	for _, ts := range spec.Test {
+	for i, ts := range spec.Test {
 		all = append(all,
-			engineReference{URI: ts.Runner, SpecType: "test", SpecName: ts.Name, Spec: ts.Spec},
-			engineReference{URI: ts.Testenv, SpecType: "testenv", SpecName: ts.Name})
+			engineReference{URI: ts.Runner, SpecType: "test", SpecName: ts.Name, Spec: ts.Spec, Steps: []any{"test", i}},
+			engineReference{URI: ts.Testenv, SpecType: "testenv", SpecName: ts.Name, Steps: []any{"test", i}})
 	}
 
-	for _, alias := range spec.Engines {
-		for i, item := range alias.Testenv {
+	for i, alias := range spec.Engines {
+		for j, item := range alias.Testenv {
 			all = append(all, engineReference{
-				URI: item.Engine, SpecType: "testenv-subengine", SpecName: fmt.Sprintf("%s[%d]", alias.Alias, i), Spec: item.Spec,
+				URI: item.Engine, SpecType: "testenv-subengine", SpecName: fmt.Sprintf("%s[%d]", alias.Alias, j), Spec: specOfTheEngine(item.Spec),
+				Steps: []any{"engines", i, "testenv", j},
 			})
 		}
 	}
 
-	return withoutRepetition(all)
+	return all
+}
+
+const keyOfTestenv = "envPropagation"
+
+func specOfTheEngine(spec map[string]any) map[string]any {
+	own := maps.Clone(spec)
+	delete(own, keyOfTestenv)
+
+	return own
 }
 
 func aliasOf(address string, spec *forge.Spec) *forge.EngineConfig {
@@ -114,7 +109,7 @@ func withoutRepetition(all []engineReference) []engineReference {
 	seen := map[string]bool{}
 
 	return slices.DeleteFunc(all, func(ref engineReference) bool {
-		ref.SpecName = ""
+		ref.SpecName, ref.Steps = "", nil
 		question := fmt.Sprintf("%#v", ref)
 		repeated := ref.URI == "" || seen[question]
 		seen[question] = true
@@ -173,20 +168,16 @@ func validateEngineSpec(engine startOfEngine, ref engineReference, forgeSpec *fo
 }
 
 func envFileDidNotRun(spec *forge.Spec) string {
-	return fmt.Sprintf("forge config validate does not run %s. Set a variable that a check needs in your shell", cmp.Or(spec.EnvFile, ".envrc"))
+	return fmt.Sprintf("a check does not run %s. Set a variable that a check needs in your shell", cmp.Or(spec.EnvFile, ".envrc"))
 }
 
-// parseConfigValidateOutput parses the MCP tool result into a ConfigValidateOutput.
-// The result can be either a map[string]any or a struct that needs JSON conversion.
 func parseConfigValidateOutput(result interface{}) (*mcptypes.ConfigValidateOutput, error) {
 	if result == nil {
-		// No result - assume valid (engine may not have implemented config-validate)
 		return &mcptypes.ConfigValidateOutput{
 			Valid: true,
 		}, nil
 	}
 
-	// Convert result to JSON and back to ConfigValidateOutput
 	resultBytes, err := json.Marshal(result)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal result: %w", err)
@@ -200,29 +191,11 @@ func parseConfigValidateOutput(result interface{}) (*mcptypes.ConfigValidateOutp
 	return &output, nil
 }
 
-// validationResult pairs an engine reference with its validation output.
-// Used by aggregateResults to combine results from multiple engines.
 type validationResult struct {
 	Ref    engineReference
 	Output *mcptypes.ConfigValidateOutput
 }
 
-// aggregateResults combines validation results from multiple engines into a single output.
-// It handles infrastructure errors, validation errors, and warnings from all engines.
-//
-// The aggregation logic:
-//  1. Initializes combined output with Valid=true, empty Errors/Warnings
-//  2. For each result:
-//     a. If output.InfraError is set: creates ValidationError with Field="", Message=InfraError, Engine=ref.URI
-//     b. If output.Valid is false: sets Engine, SpecType, SpecName, and Path on each error
-//     c. Collects all warnings from all engines
-//  3. Returns combined ConfigValidateOutput
-//
-// Parameters:
-//   - results: slice of validationResult containing engine references and their outputs
-//
-// Returns:
-//   - *mcptypes.ConfigValidateOutput: the combined validation result
 func aggregateResults(results []validationResult) *mcptypes.ConfigValidateOutput {
 	combined := &mcptypes.ConfigValidateOutput{
 		Valid:    true,
@@ -235,11 +208,8 @@ func aggregateResults(results []validationResult) *mcptypes.ConfigValidateOutput
 			continue
 		}
 
-		// Build path context based on spec type
-		// This helps users locate errors in forge.yaml
 		basePath := buildPathContext(r.Ref)
 
-		// Handle infrastructure errors
 		if r.Output.InfraError != "" {
 			combined.Valid = false
 			combined.Errors = append(combined.Errors, mcptypes.ValidationError{
@@ -252,18 +222,14 @@ func aggregateResults(results []validationResult) *mcptypes.ConfigValidateOutput
 			})
 		}
 
-		// Handle validation errors
 		if !r.Output.Valid {
 			combined.Valid = false
 			for _, err := range r.Output.Errors {
-				// Set engine context if not already set
 				if err.Engine == "" {
 					err.Engine = r.Ref.URI
 				}
-				// Set spec context
 				err.SpecType = r.Ref.SpecType
 				err.SpecName = r.Ref.SpecName
-				// Prepend path context if not already set
 				if len(err.Path) == 0 {
 					err.Path = basePath
 				}
@@ -271,15 +237,12 @@ func aggregateResults(results []validationResult) *mcptypes.ConfigValidateOutput
 			}
 		}
 
-		// Collect all warnings
 		combined.Warnings = append(combined.Warnings, r.Output.Warnings...)
 	}
 
 	return combined
 }
 
-// buildPathContext creates a path slice for an engine reference.
-// This helps locate errors in the forge.yaml structure.
 func buildPathContext(ref engineReference) []string {
 	switch ref.SpecType {
 	case "build":
@@ -289,8 +252,6 @@ func buildPathContext(ref engineReference) []string {
 	case "testenv":
 		return []string{"test", ref.SpecName, "testenv"}
 	case "testenv-subengine":
-		// For testenv subengines, the path is more complex
-		// The SpecName might be like "integration[2]" indicating the subengine index
 		return []string{"testenv", ref.SpecName}
 	default:
 		if ref.SpecName != "" {

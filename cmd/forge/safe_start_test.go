@@ -237,6 +237,6 @@ func TestAFailedCheckSaysThatTheEnvFileDidNotRun(t *testing.T) {
 	output, err := cmd.CombinedOutput()
 	require.Error(t, err)
 	assert.Contains(t, string(output), "FORGE_RUN_LOCAL_ENABLED")
-	assert.Contains(t, string(output), "forge config validate does not run .envrc. Set a variable that a check needs in your shell")
+	assert.Contains(t, string(output), "a check does not run .envrc. Set a variable that a check needs in your shell")
 	assert.NoFileExists(t, repository.envrcRan)
 }

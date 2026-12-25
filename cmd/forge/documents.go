@@ -152,6 +152,96 @@ func addressesIn(spec *forge.Spec) []string {
 	return slices.DeleteFunc(addresses, func(address string) bool { return address == "" })
 }
 
+func refuseMistakes(path, text string, spec *forge.Spec) (warnings []string, err error) {
+	documents := readEngineDocuments(spec)
+	findings := findingsOf(forge.RefuseText(path, text, documents.of))
+	findings = append(findings, documents.mistakesBelowAliases(path, text, spec, findings)...)
+	findings = append(findings, documents.absentSpecs(path, text, spec)...)
+
+	if len(findings) == 0 {
+		return documents.warnings, nil
+	}
+
+	return documents.warnings, &documentcontroller.Refusal{Findings: documentcontroller.Sorted(findings)}
+}
+
+func findingsOf(err error) []documenttypes.Finding {
+	var refusal *documentcontroller.Refusal
+	if errors.As(err, &refusal) {
+		return refusal.Findings
+	}
+
+	return nil
+}
+
+func (d *engineDocuments) mistakesBelowAliases(path, text string, spec *forge.Spec, known []documenttypes.Finding) []documenttypes.Finding {
+	var findings []documenttypes.Finding
+
+	for _, config := range spec.Engines {
+		if len(config.Builder) < 2 {
+			continue
+		}
+
+		alias := "alias://" + config.Alias
+
+		for _, item := range config.Builder {
+			document, read := d.documents[item.Engine]
+			if !read || len(item.Spec) > 0 {
+				continue
+			}
+
+			below := findingsOf(forge.RefuseText(path, text, func(address string) (*documenttypes.Document, error) {
+				if address == alias {
+					return document, nil
+				}
+
+				return d.of(address)
+			}))
+
+			for _, finding := range below {
+				if !slices.Contains(known, finding) {
+					finding.Message += fmt.Sprintf(". %s starts %s with this spec", alias, item.Engine)
+					findings = append(findings, finding)
+				}
+			}
+		}
+	}
+
+	return findings
+}
+
+func (d *engineDocuments) absentSpecs(path, text string, spec *forge.Spec) []documenttypes.Finding {
+	var findings []documenttypes.Finding
+
+	for _, ref := range everyEngineOf(spec) {
+		document, read := d.documents[ref.URI]
+		if !read || len(ref.Spec) > 0 || document.Schemas["Spec"] == nil {
+			continue
+		}
+
+		key, reason := "spec", `the key "spec" is missing, %s needs it: `
+		if ref.SpecType == "testenv" {
+			key, reason = "", "%s gets no spec as the testenv of a stage: "
+		}
+
+		entry, absent := documentcontroller.EntryWithout(key, path, text, ref.Steps...)
+		if !absent {
+			continue
+		}
+
+		for _, mistake := range documentcontroller.CheckValue(document, "Spec", map[string]any{}) {
+			if mistake.Path == "" {
+				entry.Message = fmt.Sprintf(reason, ref.URI) + mistake.Message
+				mistake = entry
+			}
+
+			findings = append(findings, mistake)
+		}
+	}
+
+	return findings
+}
+
 type engineDocuments struct {
 	documents map[string]*documenttypes.Document
 	refused   map[string]error
@@ -177,7 +267,26 @@ func readEngineDocuments(spec *forge.Spec) *engineDocuments {
 		}
 	}
 
+	for _, alias := range spec.Engines {
+		for _, item := range alias.Testenv {
+			allowKeyOfTestenv(d.documents[item.Engine])
+		}
+	}
+
 	return d
+}
+
+func allowKeyOfTestenv(document *documenttypes.Document) {
+	if document == nil || document.Schemas["Spec"] == nil {
+		return
+	}
+
+	schema := document.Schemas["Spec"]
+	known := slices.ContainsFunc(schema.Properties, func(property documenttypes.Property) bool { return property.Name == keyOfTestenv })
+
+	if schema.Type == "object" && !known {
+		schema.Properties = append(schema.Properties, documenttypes.Property{Name: keyOfTestenv, Schema: &documenttypes.Schema{}})
+	}
 }
 
 func (d *engineDocuments) of(address string) (*documenttypes.Document, error) {

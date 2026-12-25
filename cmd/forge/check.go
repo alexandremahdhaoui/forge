@@ -83,10 +83,10 @@ func checkText(path, text string) CheckOutput {
 		return output.with(path, cmp.Or(forge.RefuseText(path, text, nil), spec.Validate()))
 	}
 
-	documents := readEngineDocuments(&spec)
-	output.Warnings = documents.warnings
+	warnings, err := refuseMistakes(path, text, &spec)
+	output.Warnings = warnings
 
-	return output.with(path, cmp.Or(forge.RefuseText(path, text, documents.of), spec.Validate()))
+	return output.with(path, cmp.Or(err, spec.Validate()))
 }
 
 func (o CheckOutput) with(path string, err error) CheckOutput {

@@ -29,6 +29,7 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
 const (
@@ -141,6 +142,125 @@ func TestAnEngineWithoutADocumentKeepsItsSpecAndGetsAWarning(t *testing.T) {
 	require.Empty(t, output.Findings)
 	require.Len(t, output.Warnings, 1)
 	require.Contains(t, output.Warnings[0], "forge://silent")
+}
+
+func TestBothChecksFindAnAbsentSpecAndAWrongSpecOfAnAliasAtTheSamePlace(t *testing.T) {
+	const documentOfNeeds = `openapi: 3.0.3
+components:
+  schemas:
+    Spec:
+      type: object
+      required:
+        - command
+      properties:
+        command:
+          type: string
+`
+
+	const engines = `name: small
+artifactStorePath: .forge/artifact-store.yaml
+engines:
+  - alias: own
+    engine: ./own
+  - alias: needs
+    engine: ./needs
+  - alias: one
+    type: builder
+    builder:
+      - engine: forge://needs
+  - alias: complete
+    type: builder
+    builder:
+      - engine: forge://needs
+        spec:
+          command: x
+  - alias: both
+    type: builder
+    builder:
+      - engine: forge://own
+      - engine: forge://needs
+  - alias: free
+    engine: ./free
+`
+
+	const absent = `the key "spec" is missing, forge://needs needs it: the key "command" is missing, add command`
+
+	for name, test := range map[string]struct {
+		rest string
+		want []string
+	}{
+		"an entry of build":                {"build:\n  - name: a\n    src: .\n    engine: forge://needs\n", []string{"26:5 " + absent}},
+		"the second of two equal stages":   {"test:\n  - name: a\n    runner: forge://own\n  - name: b\n    runner: forge://needs\n  - runner: forge://needs\n    name: c\n", []string{"28:5 " + absent, "30:5 " + absent}},
+		"an alias with one engine":         {"build:\n  - name: a\n    src: .\n    engine: alias://one\n", []string{"26:5 " + absent}},
+		"an alias that brings the spec":    {"build:\n  - name: a\n    src: .\n    engine: alias://complete\n", []string{}},
+		"an engine without a schema Spec":  {"build:\n  - name: a\n    src: .\n    engine: forge://free\n", []string{`28:13 the document of the engine "forge://free" has no schema Spec`}},
+		"an alias with two engines":        {"build:\n  - name: a\n    src: .\n    engine: alias://both\n", []string{"26:5 " + absent}},
+		"an engine below an alias testenv": {"  - alias: cluster\n    type: testenv\n    testenv:\n      - engine: forge://needs\n", []string{"28:9 " + absent}},
+		"the testenv of a stage": {"test:\n  - name: a\n    runner: forge://own\n    testenv: forge://needs\n    spec:\n      tags: x\n", []string{
+			`26:5 forge://needs gets no spec as the testenv of a stage: the key "command" is missing, add command`,
+		}},
+		"a wrong spec for two engines": {"build:\n  - name: a\n    src: .\n    engine: alias://both\n    spec:\n      command: x\n", []string{
+			`30:7 the key "command" is unknown, the keys are tags. alias://both starts forge://own with this spec`,
+		}},
+		"a wrong key for both engines": {"build:\n  - name: a\n    src: .\n    engine: alias://both\n    spec:\n      plant: 1\n", []string{
+			`29:5 the key "command" is missing, add command. alias://both starts forge://needs with this spec`,
+			`30:7 the key "plant" is unknown, the keys are command. alias://both starts forge://needs with this spec`,
+			`30:7 the key "plant" is unknown, the keys are tags. alias://both starts forge://own with this spec`,
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, configPath := projectWithStages(t, "")
+			for engine, document := range map[string]string{
+				"needs": documentOfNeeds, "free": "openapi: 3.0.3\ncomponents:\n  schemas:\n    Other:\n      type: object\n",
+			} {
+				require.NoError(t, os.MkdirAll(filepath.Join(dir, engine), 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, engine, "forge-dev.yaml"), []byte("openapi:\n  specPath: ./own.yaml\n"), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, engine, "own.yaml"), []byte(document), 0o600))
+			}
+			require.NoError(t, os.WriteFile(configPath, []byte(engines+test.rest), 0o600))
+
+			found := messagesOf(check(t, CheckInput{CWD: dir}))
+			require.Equal(t, test.want, found)
+
+			if len(test.want) == 0 {
+				return
+			}
+
+			askForDocuments(t, dir)
+
+			_, answer, err := checkConfig(configPath, func(ref engineReference) { t.Errorf("forge started %s", ref.URI) })
+			require.Nil(t, answer)
+
+			for _, message := range test.want {
+				place, text, _ := strings.Cut(message, " ")
+				require.ErrorContains(t, err, configPath+":"+place+": "+text)
+			}
+		})
+	}
+}
+
+func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.T) {
+	dir, configPath := projectWithStages(t, "")
+	cluster := strings.TrimSuffix(projectWithOwnEngine, "test:\n") + `  - alias: cluster
+    type: testenv
+    testenv:
+      - engine: forge://own
+        spec:
+          tags: x
+          envPropagation:
+            whitelist:
+              - HOME
+`
+	require.NoError(t, os.WriteFile(configPath, []byte(cluster), 0o600))
+	require.Empty(t, check(t, CheckInput{CWD: dir}).Findings)
+
+	spec, err := forge.ReadSpecFromPath(configPath)
+	require.NoError(t, err)
+
+	refs := extractEngineURIs(spec)
+	require.Len(t, refs, 1)
+	require.Equal(t, map[string]any{"tags": "x"}, refs[0].Spec)
+	require.Contains(t, spec.Engines[3].Testenv[0].Spec, "envPropagation")
 }
 
 func check(t *testing.T, input CheckInput) CheckOutput {
