@@ -19,6 +19,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 )
 
@@ -100,13 +101,12 @@ func EnvPropagationFromMap(m map[string]interface{}) (*EnvPropagation, error) {
 	}
 	// Parse envs
 	if v, ok := m["envs"]; ok && v != nil {
-		if mapVal, ok := v.(map[string]interface{}); ok {
-			s.Envs = make(map[string]EnvPropagationOverride, len(mapVal))
-			for key, val := range mapVal {
-				s.Envs[key] = val.(EnvPropagationOverride)
-			}
-		} else {
-			return nil, fmt.Errorf("field envs: expected map, got %T", v)
+		written, err := json.Marshal(v)
+		if err != nil {
+			return nil, fmt.Errorf("field envs: %w", err)
+		}
+		if err := json.Unmarshal(written, &s.Envs); err != nil {
+			return nil, fmt.Errorf("field envs: %w", err)
 		}
 	}
 	// Parse priority

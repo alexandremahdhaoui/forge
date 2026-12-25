@@ -58,9 +58,10 @@ func TestMain(m *testing.M) {
 }
 
 const (
-	neverStarts  = "never starts"
-	neverAnswers = "never answers"
-	tooLarge     = "too large"
+	neverStarts       = "never starts"
+	neverAnswers      = "never answers"
+	neverStopsWriting = "never stops writing"
+	tooLarge          = "too large"
 )
 
 func serve(behavior string) {
@@ -70,6 +71,11 @@ func serve(behavior string) {
 	switch behavior {
 	case neverStarts:
 		time.Sleep(time.Hour)
+	case neverStopsWriting:
+		for text := `"` + strings.Repeat("x", 64<<10); ; time.Sleep(time.Millisecond) {
+			_, _ = os.Stdout.WriteString(text)
+			text = strings.Trim(text, `"`)
+		}
 	case neverAnswers:
 		tool = mcptypes.OpenAPITool
 	case tooLarge:
@@ -122,9 +128,10 @@ func TestAnEngineThatHangsOrWritesTooMuchIsRefusedWithinTheLimitAndLeavesNoCopy(
 		start, answer time.Duration
 		refusal       string
 	}{
-		neverStarts:  {time.Second, time.Minute, "starting the engine: no answer within 1s"},
-		neverAnswers: {time.Minute, time.Second, "calling the tool openapi: no answer within 1s"},
-		tooLarge:     {time.Minute, time.Minute, "the engine wrote more than 1048576 bytes"},
+		neverStarts:       {time.Second, time.Minute, "starting the engine: no answer within 1s"},
+		neverAnswers:      {time.Minute, time.Second, "calling the tool openapi: no answer within 1s"},
+		neverStopsWriting: {3 * time.Second, time.Minute, "starting the engine: the engine wrote more than 1048576 bytes"},
+		tooLarge:          {time.Minute, time.Minute, "the engine wrote more than 1048576 bytes"},
 	} {
 		t.Run(behavior, func(t *testing.T) {
 			_, cache := releasedEngineWithTool(t, behavior)
@@ -350,7 +357,9 @@ func TestABuildWithManyEntriesAsksAHangingEngineOnlyOnce(t *testing.T) {
 
 	var entries sync.WaitGroup
 	for range 4 {
-		entries.Go(func() { Keep(t.Context(), "go", []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"}) })
+		entries.Go(func() {
+			Keep(t.Context(), "go", []string{"run", "github.com/alexandremahdhaoui/forge/cmd/go-build@v1.2.3"})
+		})
 	}
 
 	entries.Wait()
