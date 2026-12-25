@@ -109,6 +109,15 @@ func TestAnInstalledProgramOfAnotherBuildIsNeverStarted(t *testing.T) {
 	}
 }
 
+func TestTwoProgramsWithoutACommitNeverCountAsTheSameBuild(t *testing.T) {
+	withoutCommit := &debug.BuildInfo{Main: debug.Module{Path: "github.com/a/tools", Version: "(devel)"}}
+	require.False(t, isSameBuild(withoutCommit, withoutCommit))
+
+	withCommit := *withoutCommit
+	withCommit.Settings = []debug.BuildSetting{{Key: "vcs.revision", Value: "736271613b35"}}
+	require.True(t, isSameBuild(&withCommit, &withCommit))
+}
+
 func TestAnInstalledProgramNeverStartsForAReleasedVersion(t *testing.T) {
 	bin := outsideOfEveryWorkspace(t)
 	self := install(t, bin, "github.com/a/tools", "ci-state-git")
