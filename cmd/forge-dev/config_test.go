@@ -44,7 +44,7 @@ func readConfigText(t *testing.T, text string) (*Config, error) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(text), 0o600))
 
-	return ReadConfig(dir)
+	return ReadConfig(newCellFiles(nil), dir)
 }
 
 func TestTheDocumentOfForgeDevYamlAndTheGoTypesHaveTheSameKeys(t *testing.T) {
@@ -190,7 +190,7 @@ func TestAMistakeInForgeDevYamlIsNamedWithItsPlace(t *testing.T) {
 }
 
 func TestAMissingForgeDevYamlIsNamed(t *testing.T) {
-	_, err := ReadConfig(t.TempDir())
+	_, err := ReadConfig(newCellFiles(nil), t.TempDir())
 	require.ErrorContains(t, err, "reading config file")
 }
 

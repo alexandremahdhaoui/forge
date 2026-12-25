@@ -44,7 +44,7 @@ generate:
 | `kind` | string | Yes | What the program is. One of `mcp-server`, `rest-api`, `cli`, `binary`, or a custom kind owned by a `generator:` |
 | `profile` | enum | No | The contract kinds' old spelling, folded into `kind` on 2026-09-08. Read only so a file written before the fold still generates; refused once every repo has moved |
 | `generator` | string | No | A `forge://` engine that emits this kind and language cell instead of a builtin |
-| `layout` | object | No | The kind vocabulary: `tools` for mcp-server, `commands` for cli, anything for a custom kind |
+| `layout` | object | No | The kind vocabulary: `tools` for mcp-server and for the extra tools of a builder, `commands` for cli, anything for a custom kind |
 | `version` | string | Yes | Semantic version in format `x.y.z` |
 | `description` | string | No | Human-readable description of the engine |
 | `openapi.specPath` | string | Yes | Relative path to the OpenAPI spec file |
@@ -347,9 +347,10 @@ consumer joins it with a slash already.
 
 ## kind: mcp-server
 
-Every other engine type has its tools fixed by its family. A builder has
-`build`. A test runner has `run`. A generic engine declares its own, so a
-sibling repository can generate an engine forge has never heard of.
+Every other engine type has its tools fixed by its family. A test runner has
+`run`. A builder has `build` and may declare more tools. A generic engine
+declares all of its tools, so a sibling repository can generate an engine
+forge has never heard of.
 
 ```yaml
 name: ci-state-git

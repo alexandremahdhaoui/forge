@@ -32,12 +32,13 @@ shape, so forge-factory checks inputs without knowing kinds.
 
 A contract kind names the contract the engine implements. Its tools,
 their inputs and their outputs belong to that contract, so the file
-declares none of them: a `layout.tools` list beside a contract kind is a
-second authority over the same list and is refused.
+declares none of them. A builder may declare more tools in
+`layout.tools`, and forge-dev refuses the names `build` and `buildBatch`
+there. Every other contract kind refuses `layout.tools`.
 
 | Kind | Handler the author writes |
 |---|---|
-| builder | `Build(ctx, BuildInput, *Spec) (*Artifact, error)` |
+| builder | `Build(ctx, BuildInput, *Spec) ([]Artifact, error)`, and one handler per `layout.tools` entry |
 | test-runner | `Run(ctx, RunInput, *Spec) (*TestReport, error)` |
 | testenv-subengine | `Create` and `Delete` |
 | dependency-detector | the detect tool registration |
@@ -77,9 +78,8 @@ normalized model and answers files:
 own. A path in `reads` is relative to `srcDir` and may point outside of the
 engine directory. forge-dev records the digest of each file. forge-dev
 records the sorted names in a listed directory, so a new file changes the
-record. forge-dev records both after the generator wrote its files. A listed
-path that does not exist fails the build before forge-dev writes the files
-of the generator.
+record. forge-dev records both after forge-dev wrote the files. A listed
+path that does not exist fails the build before forge-dev writes a file.
 
 A generator that reads nothing on its own answers an empty list. When a
 generator answers no list, forge-dev cannot know which files count, so the
@@ -93,6 +93,52 @@ Paths in `files` are relative to the engine directory and never escape it. The
 generator resolves like every engine: `forge://` through the factory and
 register, so a generator is versioned, proven and cached like anything
 else it generates for.
+
+## Refusals of a generator
+
+A generator answers either `files` or `refusals`. A refusal is one mistake in
+a text that the generator received:
+
+```yaml
+refusals:
+  - document: openapi
+    path:
+      - paths
+      - /consent
+      - post
+      - x-ports
+      - 0
+      - instant
+    message: the key "instant" is unknown, the keys are adapters, kind, name, spec, remove instant
+```
+
+| Key | Value |
+|---|---|
+| `document` | `config` for `forge-dev.yaml`, or `openapi`, `proto` or `wiring` for the text of the same name |
+| `path` | Keys and indexes from the top of the document to the mistake. forge-dev finds the file, the line and the column from the path |
+| `message` | The mistake and its repair |
+
+- A path that goes deeper than the file stands at the last key that exists.
+- A refusal without a path stands on line 1.
+- A generator lists every mistake, because forge-dev shows all refusals at once.
+- An older generator returns one error. The error becomes one refusal on line 1
+  of the first document of the cell in the order wiring, proto, openapi.
+- A generator that does not start is marked at the key `generator`.
+
+## The tool check
+
+The tool `check` of forge-dev does everything that a build does and writes
+nothing. A build collects all files in memory and writes them after the last
+generator answered. A check stops before the writing, so both give the same
+refusals.
+
+- `src` names the directory of `forge-dev.yaml`.
+- `path` and `text` hold the unsaved text of one file of the cell.
+- The answer `findings` holds `path`, `line`, `column`, `endColumn`, `rule` and
+  `message` of each refusal.
+- forge-dev starts a generator only when the allow list carries the directory
+  and the address of the generator.
+- A generator that reads another file on its own reads the saved file.
 
 ## The wiring spec
 

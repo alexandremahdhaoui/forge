@@ -41,12 +41,12 @@ func TestComputeSourceChecksum(t *testing.T) {
 		}
 
 		// Compute checksum twice
-		checksum1, err := ComputeSourceChecksum(configPath, specPath)
+		checksum1, err := ComputeSourceChecksum(newCellFiles(nil), configPath, specPath)
 		if err != nil {
 			t.Fatalf("ComputeSourceChecksum failed: %v", err)
 		}
 
-		checksum2, err := ComputeSourceChecksum(configPath, specPath)
+		checksum2, err := ComputeSourceChecksum(newCellFiles(nil), configPath, specPath)
 		if err != nil {
 			t.Fatalf("ComputeSourceChecksum failed: %v", err)
 		}
@@ -81,7 +81,7 @@ func TestComputeSourceChecksum(t *testing.T) {
 			t.Fatalf("failed to write spec file: %v", err)
 		}
 
-		checksum1, err := ComputeSourceChecksum(configPath, specPath)
+		checksum1, err := ComputeSourceChecksum(newCellFiles(nil), configPath, specPath)
 		if err != nil {
 			t.Fatalf("ComputeSourceChecksum failed: %v", err)
 		}
@@ -91,7 +91,7 @@ func TestComputeSourceChecksum(t *testing.T) {
 			t.Fatalf("failed to write config file: %v", err)
 		}
 
-		checksum2, err := ComputeSourceChecksum(configPath, specPath)
+		checksum2, err := ComputeSourceChecksum(newCellFiles(nil), configPath, specPath)
 		if err != nil {
 			t.Fatalf("ComputeSourceChecksum failed: %v", err)
 		}
@@ -108,7 +108,7 @@ func TestComputeSourceChecksum(t *testing.T) {
 			t.Fatalf("failed to write spec file: %v", err)
 		}
 
-		checksum3, err := ComputeSourceChecksum(configPath, specPath)
+		checksum3, err := ComputeSourceChecksum(newCellFiles(nil), configPath, specPath)
 		if err != nil {
 			t.Fatalf("ComputeSourceChecksum failed: %v", err)
 		}
@@ -126,7 +126,7 @@ func TestComputeSourceChecksum(t *testing.T) {
 			t.Fatalf("failed to write spec file: %v", err)
 		}
 
-		_, err := ComputeSourceChecksum(filepath.Join(dir, "nonexistent.yaml"), specPath)
+		_, err := ComputeSourceChecksum(newCellFiles(nil), filepath.Join(dir, "nonexistent.yaml"), specPath)
 		if err == nil {
 			t.Error("Expected error for missing config file")
 		}
@@ -140,7 +140,7 @@ func TestComputeSourceChecksum(t *testing.T) {
 			t.Fatalf("failed to write config file: %v", err)
 		}
 
-		_, err := ComputeSourceChecksum(configPath, filepath.Join(dir, "nonexistent.yaml"))
+		_, err := ComputeSourceChecksum(newCellFiles(nil), configPath, filepath.Join(dir, "nonexistent.yaml"))
 		if err == nil {
 			t.Error("Expected error for missing spec file")
 		}

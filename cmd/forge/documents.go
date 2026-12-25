@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/alexandremahdhaoui/forge/api"
 	"github.com/alexandremahdhaoui/forge/internal/adapter/enginedocumentadapter"
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
@@ -36,7 +38,8 @@ import (
 )
 
 type DocumentsInput struct {
-	Addresses []string `json:"addresses" jsonschema:"Addresses of engines as forge.yaml writes them, for example forge://go-build or alias://setup"`
+	Addresses []string `json:"addresses,omitempty" jsonschema:"Addresses of engines as forge.yaml writes them, for example forge://go-build or alias://setup"`
+	Files     []string `json:"files,omitempty" jsonschema:"Paths of files whose document you need, for example forge.yaml, forge-dev.yaml or the wiring file of a cell"`
 	CWD       string   `json:"cwd,omitempty" jsonschema:"Absolute or relative path to the project directory containing forge.yaml. Overrides the server working directory."`
 }
 
@@ -46,8 +49,16 @@ type EngineDocument struct {
 	Refusal  string `json:"refusal,omitempty"`
 }
 
+type FileDocument struct {
+	File     string `json:"file"`
+	Document string `json:"document,omitempty"`
+	Schema   string `json:"schema,omitempty"`
+	Refusal  string `json:"refusal,omitempty"`
+}
+
 type DocumentsOutput struct {
 	Documents []EngineDocument `json:"documents"`
+	Files     []FileDocument   `json:"files,omitempty"`
 }
 
 var errSeveralEngines = fmt.Errorf("%w of its own, because the alias starts several engines", enginedocumentadapter.ErrNoDocument)
@@ -59,8 +70,9 @@ func handleDocumentsTool(ctx context.Context, _ *mcp.CallToolRequest, input Docu
 	}
 	defer cleanup()
 
-	if _, err := allowlist.Directory("."); err != nil {
-		return mcputil.ErrorResult(fmt.Sprintf("forge starts no engine here: %v", err)), nil, nil
+	_, denied := allowlist.Directory(".")
+	if denied != nil && len(input.Addresses) > 0 {
+		return mcputil.ErrorResult(fmt.Sprintf("forge starts no engine here: %v", denied)), nil, nil
 	}
 
 	if err := installEngineRegistry(); err != nil {
@@ -83,9 +95,41 @@ func handleDocumentsTool(ctx context.Context, _ *mcp.CallToolRequest, input Docu
 		}
 	}
 
-	result, artifact := mcputil.SuccessResultWithArtifact(fmt.Sprintf("Answered for %d address(es)", len(output.Documents)), output)
+	for _, path := range input.Files {
+		output.Files = append(output.Files, documentOfFile(path, denied))
+	}
+
+	message := fmt.Sprintf("Answered for %d address(es) and %d file(s)", len(output.Documents), len(output.Files))
+	result, artifact := mcputil.SuccessResultWithArtifact(message, output)
 
 	return result, artifact, nil
+}
+
+func documentOfFile(path string, denied error) FileDocument {
+	switch filepath.Base(path) {
+	case forge.ConfigPath:
+		return FileDocument{File: path, Document: api.Forge, Schema: "Spec"}
+	case cellFileName:
+		return FileDocument{File: path, Document: api.ForgeDev, Schema: "Config"}
+	}
+
+	cells, _ := cellsThatRead(path)
+
+	at := slices.IndexFunc(cells, func(cell cellOfFile) bool { return cell.isWiring && cell.generator != "" })
+	if at < 0 {
+		return FileDocument{File: path, Refusal: "no OpenAPI document describes this file"}
+	}
+
+	if denied != nil {
+		return FileDocument{File: path, Refusal: fmt.Sprintf("forge starts no engine here: %v", denied)}
+	}
+
+	text, err := documentOf(cells[at].generator, nil)
+	if err != nil {
+		return FileDocument{File: path, Refusal: err.Error()}
+	}
+
+	return FileDocument{File: path, Document: text}
 }
 
 func documentOf(address string, spec *forge.Spec) (string, error) {

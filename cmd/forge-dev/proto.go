@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -104,30 +105,64 @@ func warnMissingProto(config *Config, configPath string, warnings []mcptypes.Val
 	})
 }
 
-func loadCellTypes(config *Config, srcDir string) (*documenttypes.Document, []ForgeTypeDefinition, error) {
+func (c *Config) refuseAbsentSpecs(files *cellFiles, srcDir string) error {
+	var absent []ValidationError
+
+	for _, spec := range []struct{ field, path string }{
+		{"openapi.specPath", c.OpenAPI.SpecPath},
+		{"proto.specPath", c.Proto.SpecPath},
+		{"wiring.specPath", c.Wiring.SpecPath},
+	} {
+		if spec.path == "" {
+			continue
+		}
+
+		path := filepath.Join(srcDir, spec.path)
+
+		found, err := files.exists(path)
+		if err != nil {
+			return fmt.Errorf("looking for the spec file %s: %w", path, err)
+		}
+
+		if !found {
+			absent = append(absent, ValidationError{Field: spec.field, Message: fmt.Sprintf("the spec file %s does not exist", path)})
+		}
+	}
+
+	if absent == nil {
+		return nil
+	}
+
+	return refuseConfig(files, srcDir, documenttypes.RuleRefused, absent...)
+}
+
+func loadCellTypes(files *cellFiles, config *Config, srcDir string) (*documenttypes.Document, []ForgeTypeDefinition, error) {
 	if !config.declaresOpenAPI() {
 		return nil, nil, nil
 	}
 
-	spec, err := LoadOpenAPISpec(config.openAPISpecPath(srcDir))
+	document, err := config.openAPIDocument(files, srcDir)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	spec, err := LoadOpenAPISpec(files, document.path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("loading OpenAPI spec: %w", err)
 	}
 
 	types, err := GenerateForgeTypes(spec, config.Generate.PackageName)
 	if err != nil {
-		return nil, nil, fmt.Errorf("generating types: %w", err)
+		finding := document.finding(documenttypes.RuleDocument, err.Error(), "components", "schemas")
+
+		return nil, nil, fmt.Errorf("generating types: %w", &documentcontroller.Refusal{Findings: []documenttypes.Finding{finding}})
 	}
 
 	return spec, types, nil
 }
 
-func readSpecText(path string) (string, error) {
-	if path == "" {
-		return "", nil
-	}
-
-	raw, err := os.ReadFile(path)
+func readSpecText(files *cellFiles, path string) (string, error) {
+	raw, err := files.read(path)
 	if err != nil {
 		return "", fmt.Errorf("reading spec %s for the generator: %w", path, err)
 	}
@@ -135,18 +170,21 @@ func readSpecText(path string) (string, error) {
 	return string(raw), nil
 }
 
-func (c *Config) openAPISpecText(srcDir string) (string, error) {
+func (c *Config) openAPIDocument(files *cellFiles, srcDir string) (cellDocument, error) {
 	if !c.declaresOpenAPI() {
-		return "", nil
+		return cellDocument{}, nil
 	}
 
-	return readSpecText(c.openAPISpecPath(srcDir))
+	path := c.openAPISpecPath(srcDir)
+	content, err := readSpecText(files, path)
+
+	return cellDocument{"openapi", path, content}, err
 }
 
-func (c *Config) protoSpecText(srcDir string) (string, error) {
+func (c *Config) protoSpecText(files *cellFiles, srcDir string) (string, error) {
 	if !c.declaresProto() {
 		return "", nil
 	}
 
-	return readSpecText(c.protoSpecPath(srcDir))
+	return readSpecText(files, c.protoSpecPath(srcDir))
 }

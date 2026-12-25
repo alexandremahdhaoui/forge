@@ -27,6 +27,10 @@ type ValidationError struct {
 }
 
 func (e ValidationError) Error() string {
+	if e.Field == "" {
+		return e.Message
+	}
+
 	return fmt.Sprintf("%s: %s", e.Field, e.Message)
 }
 
@@ -139,18 +143,24 @@ var reservedToolNames = map[string]bool{
 	"docs-get":        true,
 }
 
+var toolsOfABuilder = map[string]bool{
+	"build":      true,
+	"buildBatch": true,
+}
+
 func validateTools(c *Config) []ValidationError {
 	if c.Generator != "" {
 		return nil
 	}
 
 	generic := c.Kind == KindMCPServer && c.engineType() == EngineTypeGeneric
+	builder := c.engineType() == EngineTypeBuilder
 
 	switch {
-	case !generic && len(c.tools()) > 0:
+	case !generic && !builder && len(c.tools()) > 0:
 		return []ValidationError{{
 			Field:   "layout.tools",
-			Message: "only kind: mcp-server declares tools; a contract kind's tools are the contract's",
+			Message: "only kind: mcp-server and kind: builder declare tools, the tools of another contract kind belong to its contract",
 		}}
 	case generic && len(c.tools()) == 0:
 		return []ValidationError{{
@@ -165,7 +175,7 @@ func validateTools(c *Config) []ValidationError {
 	for i, tool := range c.tools() {
 		field := fmt.Sprintf("layout.tools[%d].name", i)
 
-		if reservedToolNames[tool.Name] {
+		if reservedToolNames[tool.Name] || builder && toolsOfABuilder[tool.Name] {
 			mistakes = append(mistakes, ValidationError{
 				Field: field, Message: fmt.Sprintf("%q is reserved and registered automatically", tool.Name),
 			})

@@ -18,16 +18,15 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/alexandremahdhaoui/forge/internal/licenseheader"
+	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// Generated file names for forge-dev output.
 const (
 	GeneratedSpecFile       = "zz_generated.spec.go"
 	GeneratedMCPFile        = "zz_generated.mcp.go"
@@ -37,21 +36,30 @@ const (
 	replacedValidateFile    = "zz_generated.validate.go"
 )
 
-// configGeneratorSpecText prefers the schema the cell's main generator
-// wrote and falls back to the cell's own OpenAPI document.
-func configGeneratorSpecText(srcDir string, config *Config) (string, error) {
+func openAPIDocumentOfConfigGenerator(files *cellFiles, srcDir string, config *Config) (cellDocument, error) {
 	path := filepath.Join(srcDir, GeneratedConfigSpecFile)
 
-	_, err := os.Stat(path)
-	if err == nil {
-		return readSpecText(path)
+	found, err := files.exists(path)
+	if err != nil {
+		return cellDocument{}, fmt.Errorf("looking for %s: %w", GeneratedConfigSpecFile, err)
 	}
 
-	if !os.IsNotExist(err) {
-		return "", fmt.Errorf("looking for %s: %w", GeneratedConfigSpecFile, err)
+	if !found {
+		return config.openAPIDocument(files, srcDir)
 	}
 
-	return config.openAPISpecText(srcDir)
+	content, err := readSpecText(files, path)
+
+	return cellDocument{"openapi", path, content}, err
+}
+
+type generatedCell struct {
+	srcDir   string
+	checksum string
+	inputs   []string
+	outputs  []string
+
+	everyInputIsKnown bool
 }
 
 func Build(ctx context.Context, input mcptypes.BuildInput, _ *Spec) ([]forge.Artifact, error) {
@@ -63,48 +71,86 @@ func Build(ctx context.Context, input mcptypes.BuildInput, _ *Spec) ([]forge.Art
 	return []forge.Artifact{*artifact}, nil
 }
 
-func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
-	srcDir := input.Src
+func generate(_ context.Context, input mcptypes.BuildInput) (*forge.Artifact, error) {
+	log.Printf("forge-dev: generating code for %s", input.Src)
+
+	files := newCellFiles(nil)
+
+	cell, err := generateCellInto(files, input.Src)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := files.save(); err != nil {
+		return nil, err
+	}
+
+	log.Printf("forge-dev: successfully generated %d files for %s", len(cell.outputs), cell.srcDir)
+
+	dependencies, err := recordedFiles(append(cell.inputs, cell.outputs...))
+	if err != nil {
+		return nil, err
+	}
+
+	if !cell.everyInputIsKnown {
+		dependencies = nil
+	}
+
+	return &forge.Artifact{
+		Name:                     input.Name,
+		Type:                     forge.TypeGenerated,
+		Location:                 cell.srcDir,
+		Timestamp:                time.Now().UTC().Format(time.RFC3339),
+		Version:                  cell.checksum,
+		Dependencies:             dependencies,
+		DependencyDetectorEngine: "forge://forge-dev",
+	}, nil
+}
+
+func generateCellInto(files *cellFiles, srcDir string) (*generatedCell, error) {
 	if srcDir == "" {
 		return nil, fmt.Errorf("src directory is required")
 	}
 
-	// Make srcDir absolute if it isn't already
-	if !filepath.IsAbs(srcDir) {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return nil, fmt.Errorf("getting current directory: %w", err)
-		}
-		srcDir = filepath.Join(cwd, srcDir)
+	srcDir, err := filepath.Abs(srcDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolving the directory of the cell: %w", err)
 	}
 
-	log.Printf("forge-dev: generating code for %s", srcDir)
-
-	// Step 1: Read forge-dev.yaml from input.Src directory
-	config, err := ReadConfig(srcDir)
+	config, err := ReadConfig(files, srcDir)
 	if err != nil {
 		return nil, fmt.Errorf("reading forge-dev.yaml: %w", err)
 	}
 
-	// Validate configuration
-	if errs := ValidateConfig(config); len(errs) > 0 {
-		return nil, fmt.Errorf("invalid forge-dev.yaml: %v", errs[0])
+	if mistakes := ValidateConfig(config); len(mistakes) > 0 {
+		return nil, fmt.Errorf("invalid forge-dev.yaml: %w", refuseConfig(files, srcDir, documenttypes.RuleRefused, mistakes...))
 	}
 
-	// Resolve SpecTypesContext if specTypes is configured
 	var specTypesCtx *SpecTypesContext
 	if config.Generate.SpecTypes != nil && config.Generate.SpecTypes.Enabled {
-		var err error
 		specTypesCtx, err = ResolveSpecTypesContext(srcDir, config.Generate.SpecTypes)
 		if err != nil {
-			return nil, fmt.Errorf("resolving spec types context: %w", err)
+			mistake := ValidationError{Field: "generate.specTypes", Message: err.Error()}
+
+			return nil, fmt.Errorf("resolving spec types context: %w", refuseConfig(files, srcDir, documenttypes.RuleRefused, mistake))
 		}
 	}
 
-	// Validate docs/usage.md exists (required, not generated)
+	if err := config.refuseAbsentSpecs(files, srcDir); err != nil {
+		return nil, err
+	}
+
 	usagePath := filepath.Join(srcDir, "docs", "usage.md")
-	if _, err := os.Stat(usagePath); os.IsNotExist(err) {
-		return nil, fmt.Errorf("docs/usage.md is required but not found at %s", usagePath)
+
+	hasUsage, err := files.exists(usagePath)
+	if err != nil {
+		return nil, fmt.Errorf("looking for docs/usage.md: %w", err)
+	}
+
+	if !hasUsage {
+		mistake := ValidationError{Message: fmt.Sprintf("docs/usage.md is required but not found at %s", usagePath)}
+
+		return nil, refuseConfig(files, srcDir, documenttypes.RuleRefused, mistake)
 	}
 
 	license, err := licenseheader.LicenseAbove(srcDir)
@@ -117,41 +163,34 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 
 	configPath := filepath.Join(srcDir, ConfigFileName)
 
-	checksum, err := ComputeSourceChecksum(configPath, config.specPaths(srcDir)...)
+	checksum, err := ComputeSourceChecksum(files, configPath, config.specPaths(srcDir)...)
 	if err != nil {
 		return nil, fmt.Errorf("computing source checksum: %w", err)
 	}
 
-	// Whether to regenerate is not this engine's question. forge decides
-	// from the digests recorded below - every input this cell reads and
-	// every file it wrote - and calls here only when one of them changed.
-	// The checksum this engine used to read out of its own output could
-	// not see a hand-edited body under an intact header, which is why
-	// every generated-check gate needed a flag to force it.
-	spec, types, err := loadCellTypes(config, srcDir)
+	spec, types, err := loadCellTypes(files, config, srcDir)
 	if err != nil {
 		return nil, err
 	}
 
-	// A generic mcp-server names its inputs and outputs by schema. Cross
-	// reference them now, before anything is written, because a missing
-	// schema would otherwise surface as a compile error in generated code.
 	if isEngineKind(config.Kind) && config.Generator == "" {
-		if errs := ValidateGenericTools(config, types); len(errs) > 0 {
-			return nil, fmt.Errorf("invalid forge-dev.yaml: %s: %s", errs[0].Field, errs[0].Message)
+		if mistakes := ValidateGenericTools(config, types); len(mistakes) > 0 {
+			return nil, fmt.Errorf("invalid forge-dev.yaml: %w", refuseConfig(files, srcDir, documenttypes.RuleRefused, mistakes...))
 		}
 	}
 
-	// Step 6: Generate the files using templates
+	openAPI, err := config.openAPIDocument(files, srcDir)
+	if err != nil {
+		return nil, err
+	}
+
 	generatedFiles := []string{}
 
-	// The runnable contract is emitted for every language: the inputs a run
-	// needs, derived from runtime: and the spec's required keys.
 	runnableSchema := ForgeTypesToSpecSchema(types)
 
 	runnablePath := filepath.Join(srcDir, GeneratedRunnableFile)
 
-	previouslyGenerated, err := ReadGeneratedFiles(runnablePath)
+	previouslyGenerated, err := ReadGeneratedFiles(files, runnablePath)
 	if err != nil {
 		return nil, err
 	}
@@ -160,18 +199,21 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 	if err != nil {
 		return nil, fmt.Errorf("generating runnable manifest: %w", err)
 	}
-	if err := os.WriteFile(runnablePath, runnableContent, 0o644); err != nil {
-		return nil, fmt.Errorf("writing runnable manifest: %w", err)
+
+	write := func(name string, content []byte) {
+		files.write(filepath.Join(srcDir, name), content)
+
+		generatedFiles = append(generatedFiles, name)
 	}
-	generatedFiles = append(generatedFiles, GeneratedRunnableFile)
-	log.Printf("forge-dev: generated %s", runnablePath)
+
+	write(GeneratedRunnableFile, runnableContent)
 
 	sweepStale := func() error {
 		if config.Generator == "" && !config.declaresConfigGenerator() {
 			return nil
 		}
 
-		return sweepStaleGeneratedFiles(srcDir, previouslyGenerated)
+		return sweepStaleGeneratedFiles(files, srcDir, previouslyGenerated)
 	}
 
 	var readByGenerators []string
@@ -196,19 +238,21 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return nil
 	}
 
-	finish := func() (*forge.Artifact, error) {
+	finish := func() (*generatedCell, error) {
 		if err := sweepStale(); err != nil {
 			return nil, err
 		}
 
-		if err := generateSharedDocs(srcDir, config, types, checksum, &generatedFiles); err != nil {
+		if err := generateSharedDocs(config, types, checksum, write); err != nil {
 			return nil, err
 		}
 
-		log.Printf("forge-dev: successfully generated %d files for %s", len(generatedFiles), config.Name)
+		outputs, err := generatedPaths(files, srcDir, generatedFiles, specTypesCtx)
+		if err != nil {
+			return nil, err
+		}
 
-		outputs := generatedPaths(srcDir, generatedFiles, specTypesCtx)
-		if err := addLicenseHeaders(outputs, license.Copyright); err != nil {
+		if err := addLicenseHeaders(files, outputs, license.Copyright); err != nil {
 			return nil, err
 		}
 
@@ -218,66 +262,41 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 			inputs = append(inputs, license.Path)
 		}
 
-		dependencies, err := recordedFiles(append(inputs, outputs...))
-		if err != nil {
-			return nil, err
-		}
-
-		if !everyInputIsKnown {
-			dependencies = nil
-		}
-
-		return &forge.Artifact{
-			Name:                     input.Name,
-			Type:                     forge.TypeGenerated,
-			Location:                 srcDir,
-			Timestamp:                time.Now().UTC().Format(time.RFC3339),
-			Version:                  checksum,
-			Dependencies:             dependencies,
-			DependencyDetectorEngine: "forge://forge-dev",
+		return &generatedCell{
+			srcDir: srcDir, checksum: checksum, inputs: inputs, outputs: outputs, everyInputIsKnown: everyInputIsKnown,
 		}, nil
 	}
 
-	// A config generator fills only the config keys of a cell: the Spec
-	// schema decides the keys, the generator answers the loader, and the
-	// rest of the cell keeps everything else. A cell whose main generator
-	// wrote its own schema is read from that schema instead of the cell's
-	// openapi.specPath.
 	generateConfig := func() error {
 		if !config.declaresConfigGenerator() {
 			return nil
 		}
 
-		configSpec, err := configGeneratorSpecText(srcDir, config)
+		document, err := openAPIDocumentOfConfigGenerator(files, srcDir, config)
 		if err != nil {
 			return err
 		}
 
 		return runGenerator(externalCall{
-			srcDir:      srcDir,
-			config:      config,
-			generator:   config.ConfigGenerator.Engine,
-			checksum:    checksum,
-			openAPISpec: configSpec,
-			outputDir:   config.ConfigGenerator.OutputDir,
-			configOnly:  true,
+			files:      files,
+			srcDir:     srcDir,
+			config:     config,
+			generator:  config.ConfigGenerator.Engine,
+			checksum:   checksum,
+			openAPI:    document,
+			outputDir:  config.ConfigGenerator.OutputDir,
+			configOnly: true,
 		})
 	}
 
-	// An external generator owns the whole cell: it answers the files and
-	// core writes them. The manifest above and the docs below stay core's.
 	if config.Generator != "" {
-		openAPISpec, err := config.openAPISpecText(srcDir)
-		if err != nil {
-			return nil, err
-		}
-
 		if err := runGenerator(externalCall{
-			srcDir:      srcDir,
-			config:      config,
-			generator:   config.Generator,
-			checksum:    checksum,
-			openAPISpec: openAPISpec,
+			files:     files,
+			srcDir:    srcDir,
+			config:    config,
+			generator: config.Generator,
+			checksum:  checksum,
+			openAPI:   openAPI,
 		}); err != nil {
 			return nil, err
 		}
@@ -289,8 +308,6 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return finish()
 	}
 
-	// The binary kind is an entrypoint the author owns: the manifest, the
-	// docs and any generated config loader are the whole output.
 	if config.Kind == KindBinary {
 		if err := generateConfig(); err != nil {
 			return nil, err
@@ -299,21 +316,13 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return finish()
 	}
 
-	// The cli kind generates the dispatcher and the main; the author writes
-	// the handlers next to it.
 	if config.Kind == KindCLI {
 		cliContent, err := GenerateCLIFile(config, checksum)
 		if err != nil {
 			return nil, fmt.Errorf("generating cli dispatcher: %w", err)
 		}
 
-		cliPath := filepath.Join(srcDir, GeneratedCLIFile)
-		if err := os.WriteFile(cliPath, cliContent, 0o644); err != nil {
-			return nil, fmt.Errorf("writing cli dispatcher: %w", err)
-		}
-
-		generatedFiles = append(generatedFiles, GeneratedCLIFile)
-		log.Printf("forge-dev: generated %s", cliPath)
+		write(GeneratedCLIFile, cliContent)
 
 		if err := generateConfig(); err != nil {
 			return nil, err
@@ -322,22 +331,13 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return finish()
 	}
 
-	// The rest-api kind generates the handler set, the mux and the main
-	// from the OpenAPI paths; the author writes the handlers next to it.
-	// The spec is the route table's one source, so it cannot drift from it.
 	if config.Kind == KindRestAPI {
 		restContent, err := GenerateRESTFile(config, spec, checksum)
 		if err != nil {
 			return nil, fmt.Errorf("generating rest server: %w", err)
 		}
 
-		restPath := filepath.Join(srcDir, GeneratedRESTFile)
-		if err := os.WriteFile(restPath, restContent, 0o644); err != nil {
-			return nil, fmt.Errorf("writing rest server: %w", err)
-		}
-
-		generatedFiles = append(generatedFiles, GeneratedRESTFile)
-		log.Printf("forge-dev: generated %s", restPath)
+		write(GeneratedRESTFile, restContent)
 
 		if err := generateConfig(); err != nil {
 			return nil, err
@@ -346,24 +346,13 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return finish()
 	}
 
-	// A non-go language generates one MCP server file from its template set
-	// plus the shared docs; the Go code paths do not apply.
 	if config.Language != "" && config.Language != "go" {
-		openAPIDocument, err := config.openAPISpecText(srcDir)
-		if err != nil {
-			return nil, err
-		}
-
-		langName, langContent, err := GenerateLangMain(config, runnableSchema, checksum, openAPIDocument)
+		langName, langContent, err := GenerateLangMain(config, runnableSchema, checksum, openAPI.text)
 		if err != nil {
 			return nil, fmt.Errorf("generating %s server: %w", config.Language, err)
 		}
-		langPath := filepath.Join(srcDir, langName)
-		if err := os.WriteFile(langPath, langContent, 0o644); err != nil {
-			return nil, fmt.Errorf("writing %s server: %w", config.Language, err)
-		}
-		generatedFiles = append(generatedFiles, langName)
-		log.Printf("forge-dev: generated %s", langPath)
+
+		write(langName, langContent)
 
 		if err := generateConfig(); err != nil {
 			return nil, err
@@ -372,74 +361,41 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 		return finish()
 	}
 
-	// Generate zz_generated.spec.go
 	specContent, err := GenerateSpecFileFromTypes(types, config, checksum, specTypesCtx)
 	if err != nil {
 		return nil, fmt.Errorf("generating spec file: %w", err)
 	}
-	// Where the spec file lives: beside the cell, or under the external
-	// spec types' output directory; a non-go language carries it in its
-	// generated main file, a cli or rest cell in its own generated file.
-	specFilePath := filepath.Join(srcDir, GeneratedSpecFile)
-	if specTypesCtx != nil {
-		specFilePath = filepath.Join(specTypesCtx.OutputDir, GeneratedSpecFile)
+
+	if specTypesCtx == nil {
+		write(GeneratedSpecFile, specContent)
+	} else {
+		files.write(filepath.Join(specTypesCtx.OutputDir, GeneratedSpecFile), specContent)
+
+		generatedFiles = append(generatedFiles, GeneratedSpecFile)
 	}
 
-	// Ensure output directory exists (for external spec types)
-	if specTypesCtx != nil {
-		if err := os.MkdirAll(specTypesCtx.OutputDir, 0o755); err != nil {
-			return nil, fmt.Errorf("creating spec types directory: %w", err)
-		}
-	}
-	if err := os.WriteFile(specFilePath, specContent, 0o644); err != nil {
-		return nil, fmt.Errorf("writing spec file: %w", err)
-	}
-	generatedFiles = append(generatedFiles, GeneratedSpecFile)
-	log.Printf("forge-dev: generated %s", specFilePath)
+	files.remove(filepath.Join(srcDir, replacedValidateFile))
 
-	if err := os.Remove(filepath.Join(srcDir, replacedValidateFile)); err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("removing %s, which the OpenAPI document of the engine replaces: %w", replacedValidateFile, err)
-	}
-
-	openAPIDocument, err := config.openAPISpecText(srcDir)
-	if err != nil {
-		return nil, err
-	}
-
-	mcpFilePath := filepath.Join(srcDir, GeneratedMCPFile)
-	mcpContent, err := GenerateMCPFile(config, checksum, specTypesCtx, openAPIDocument)
+	mcpContent, err := GenerateMCPFile(config, checksum, specTypesCtx, openAPI.text)
 	if err != nil {
 		return nil, fmt.Errorf("generating mcp file: %w", err)
 	}
-	if err := os.WriteFile(mcpFilePath, mcpContent, 0o644); err != nil {
-		return nil, fmt.Errorf("writing mcp file: %w", err)
-	}
-	generatedFiles = append(generatedFiles, GeneratedMCPFile)
-	log.Printf("forge-dev: generated %s", mcpFilePath)
 
-	// Generate zz_generated.main.go
-	mainFilePath := filepath.Join(srcDir, GeneratedMainFile)
+	write(GeneratedMCPFile, mcpContent)
+
 	mainContent, err := GenerateMainFile(config, checksum, specTypesCtx)
 	if err != nil {
 		return nil, fmt.Errorf("generating main file: %w", err)
 	}
-	if err := os.WriteFile(mainFilePath, mainContent, 0o644); err != nil {
-		return nil, fmt.Errorf("writing main file: %w", err)
-	}
-	generatedFiles = append(generatedFiles, GeneratedMainFile)
-	log.Printf("forge-dev: generated %s", mainFilePath)
 
-	// Generate zz_generated.docs.go
-	docsFilePath := filepath.Join(srcDir, GeneratedDocsFile)
+	write(GeneratedMainFile, mainContent)
+
 	docsContent, err := GenerateDocsFile(config, checksum)
 	if err != nil {
 		return nil, fmt.Errorf("generating docs file: %w", err)
 	}
-	if err := os.WriteFile(docsFilePath, docsContent, 0o644); err != nil {
-		return nil, fmt.Errorf("writing docs file: %w", err)
-	}
-	generatedFiles = append(generatedFiles, GeneratedDocsFile)
-	log.Printf("forge-dev: generated %s", docsFilePath)
+
+	write(GeneratedDocsFile, docsContent)
 
 	if err := generateConfig(); err != nil {
 		return nil, err
@@ -448,56 +404,38 @@ func generate(ctx context.Context, input mcptypes.BuildInput) (*forge.Artifact, 
 	return finish()
 }
 
-// generateSharedDocs emits the language-agnostic docs: docs/schema.md and
-// docs/list.yaml. Both the Go path and the non-go language path use it.
-func generateSharedDocs(srcDir string, config *Config, types []ForgeTypeDefinition, checksum string, generatedFiles *[]string) error {
-	docsDir := filepath.Join(srcDir, "docs")
-	if err := os.MkdirAll(docsDir, 0o755); err != nil {
-		return fmt.Errorf("creating docs directory: %w", err)
-	}
-
-	schemaMDPath := filepath.Join(docsDir, "schema.md")
-	schema := ForgeTypesToSpecSchema(types)
-	schemaMDContent, err := GenerateSchemaMD(schema, config)
+func generateSharedDocs(config *Config, types []ForgeTypeDefinition, checksum string, write func(name string, content []byte)) error {
+	schema, err := GenerateSchemaMD(ForgeTypesToSpecSchema(types), config)
 	if err != nil {
 		return fmt.Errorf("generating schema.md: %w", err)
 	}
-	if err := os.WriteFile(schemaMDPath, schemaMDContent, 0o644); err != nil {
-		return fmt.Errorf("writing schema.md: %w", err)
-	}
-	*generatedFiles = append(*generatedFiles, "docs/schema.md")
-	log.Printf("forge-dev: generated %s", schemaMDPath)
 
-	listYAMLPath := filepath.Join(docsDir, "list.yaml")
-	listYAMLContent, err := GenerateListYAML(config, checksum)
+	write("docs/schema.md", schema)
+
+	list, err := GenerateListYAML(config, checksum)
 	if err != nil {
 		return fmt.Errorf("generating list.yaml: %w", err)
 	}
-	if err := os.WriteFile(listYAMLPath, listYAMLContent, 0o644); err != nil {
-		return fmt.Errorf("writing list.yaml: %w", err)
-	}
-	*generatedFiles = append(*generatedFiles, "docs/list.yaml")
-	log.Printf("forge-dev: generated %s", listYAMLPath)
+
+	write("docs/list.yaml", list)
 
 	return nil
 }
 
-func addLicenseHeaders(paths []string, copyright string) error {
+func addLicenseHeaders(files *cellFiles, paths []string, copyright string) error {
 	for _, path := range paths {
-		content, err := os.ReadFile(path)
+		content, err := files.read(path)
 		if err != nil {
 			return fmt.Errorf("reading %s for the license header: %w", path, err)
 		}
 
-		if err := os.WriteFile(path, licenseheader.AddToGenerated(path, content, copyright), 0o644); err != nil {
-			return fmt.Errorf("writing the license header of %s: %w", path, err)
-		}
+		files.write(path, licenseheader.AddToGenerated(path, content, copyright))
 	}
 
 	return nil
 }
 
-func generatedPaths(srcDir string, generated []string, specTypesCtx *SpecTypesContext) []string {
+func generatedPaths(files *cellFiles, srcDir string, generated []string, specTypesCtx *SpecTypesContext) ([]string, error) {
 	var paths []string
 
 	for _, name := range generated {
@@ -511,7 +449,12 @@ func generatedPaths(srcDir string, generated []string, specTypesCtx *SpecTypesCo
 		}
 
 		for _, candidate := range candidates {
-			if _, err := os.Stat(candidate); err == nil {
+			found, err := files.exists(candidate)
+			if err != nil {
+				return nil, fmt.Errorf("looking for the generated file %s: %w", candidate, err)
+			}
+
+			if found {
 				paths = append(paths, candidate)
 
 				break
@@ -519,7 +462,7 @@ func generatedPaths(srcDir string, generated []string, specTypesCtx *SpecTypesCo
 		}
 	}
 
-	return paths
+	return paths, nil
 }
 
 func recordedFiles(paths []string) ([]forge.ArtifactDependency, error) {

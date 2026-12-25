@@ -15,9 +15,7 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"sort"
 
@@ -59,21 +57,15 @@ type ForgeProperty struct {
 	IsPointer     bool
 }
 
-func LoadOpenAPISpec(path string) (*documenttypes.Document, error) {
-	content, err := os.ReadFile(path)
+func LoadOpenAPISpec(files *cellFiles, path string) (*documenttypes.Document, error) {
+	content, err := files.read(path)
 	if err != nil {
 		return nil, fmt.Errorf("loading OpenAPI spec from %s: %w", path, err)
 	}
 
 	document := documentcontroller.ReadDocument(path, string(content))
-
-	refusals := make([]error, len(document.Findings))
-	for i, finding := range document.Findings {
-		refusals[i] = fmt.Errorf("%s:%d:%d: %s", finding.Path, finding.Line, finding.Column, finding.Message)
-	}
-
-	if len(refusals) > 0 {
-		return nil, errors.Join(refusals...)
+	if len(document.Findings) > 0 {
+		return nil, &documentcontroller.Refusal{Findings: document.Findings}
 	}
 
 	return document, nil

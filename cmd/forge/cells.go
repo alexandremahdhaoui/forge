@@ -1,0 +1,225 @@
+// Copyright 2026 Alexandre Mahdhaoui
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"syscall"
+
+	"sigs.k8s.io/yaml"
+
+	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
+	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
+)
+
+const cellFileName = "forge-dev.yaml"
+
+type cellOfFile struct {
+	Src  string `json:"src"`
+	Path string `json:"path,omitempty"`
+	Text string `json:"text,omitempty"`
+
+	generator string
+	isWiring  bool
+}
+
+type cellDeclaration struct {
+	Generator string     `json:"generator"`
+	OpenAPI   specOfCell `json:"openapi"`
+	Proto     specOfCell `json:"proto"`
+	Wiring    specOfCell `json:"wiring"`
+}
+
+type specOfCell struct {
+	SpecPath string `json:"specPath"`
+}
+
+var askForgeDev = func(cell cellOfFile) (any, error) {
+	command, args, err := resolveEngine("forge://forge-dev", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return callMCPEngine(command, args, "check", cell)
+}
+
+func cellsThatRead(path string) ([]cellOfFile, []string) {
+	file := resolvedPath(path)
+	dir := filepath.Dir(file)
+
+	if filepath.Base(file) == cellFileName {
+		return []cellOfFile{{Src: dir, Path: file}}, nil
+	}
+
+	config, err := loadConfig()
+	if err != nil {
+		return nil, []string{fmt.Sprintf("forge finds the cell of %s through the build entries, and reading them failed: %v", path, err)}
+	}
+
+	var (
+		cells    []cellOfFile
+		warnings []string
+	)
+
+	seen := map[string]bool{}
+
+	for _, entry := range config.Build {
+		src := resolvedPath(entry.Src)
+		if seen[src] {
+			continue
+		}
+
+		seen[src] = true
+
+		declared, err := readCell(src)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("forge does not know the files of the cell %s: %v", src, err))
+			continue
+		}
+
+		if cell, reads := declared.reading(src, file); reads {
+			cells = append(cells, cell)
+		}
+	}
+
+	if len(cells) > 0 {
+		return cells, warnings
+	}
+
+	if beside, err := readCell(dir); err == nil && beside != nil {
+		return []cellOfFile{{Src: dir, generator: beside.Generator}}, append(warnings, fmt.Sprintf(
+			"forge-dev hands no text of %s to the generator, so the check uses the saved file, and a mistake in it stands at the start of another file of the cell", path))
+	}
+
+	return nil, append(warnings, fmt.Sprintf("no build entry has a cell that reads %s, so forge checks nothing", path))
+}
+
+func readCell(src string) (*cellDeclaration, error) {
+	content, err := os.ReadFile(filepath.Join(src, cellFileName))
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	var declared cellDeclaration
+	if err := yaml.Unmarshal(content, &declared); err != nil {
+		return nil, fmt.Errorf("reading %s: %w", cellFileName, err)
+	}
+
+	return &declared, nil
+}
+
+func (d *cellDeclaration) reading(src, file string) (cellOfFile, bool) {
+	if d == nil {
+		return cellOfFile{}, false
+	}
+
+	for _, spec := range []specOfCell{d.Wiring, d.Proto, d.OpenAPI} {
+		if spec.SpecPath == "" {
+			continue
+		}
+
+		if path := filepath.Join(src, spec.SpecPath); resolvedPath(path) == file {
+			return cellOfFile{Src: src, Path: path, generator: d.Generator, isWiring: spec == d.Wiring}, true
+		}
+	}
+
+	return cellOfFile{}, false
+}
+
+func resolvedPath(path string) string {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+
+	if whole, err := filepath.EvalSymlinks(absolute); err == nil {
+		return whole
+	}
+
+	if dir, err := filepath.EvalSymlinks(filepath.Dir(absolute)); err == nil {
+		return filepath.Join(dir, filepath.Base(absolute))
+	}
+
+	return absolute
+}
+
+func checkCells(path, text string) (CheckOutput, error) {
+	output := CheckOutput{Findings: []documenttypes.Finding{}}
+
+	cells, warnings := cellsThatRead(path)
+	output.Warnings = warnings
+
+	if len(cells) == 0 {
+		return output, nil
+	}
+
+	if err := errors.Join(checkEnginesMayStart(path), installEngineRegistry()); err != nil {
+		output.Warnings = append(output.Warnings, fmt.Sprintf("forge starts no engine here, so forge-dev checks nothing: %v", err))
+
+		return output, nil
+	}
+
+	for _, cell := range cells {
+		if cell.Path != "" {
+			cell.Text = text
+		}
+
+		findings, err := findingsOfCell(cell)
+		if err != nil {
+			return output, fmt.Errorf("checking the cell %s with forge-dev: %w", cell.Src, err)
+		}
+
+		for _, finding := range findings {
+			if finding.Path == cell.Path {
+				finding.Path = path
+			}
+
+			output.Findings = append(output.Findings, finding)
+		}
+	}
+
+	output.Findings = documentcontroller.Sorted(output.Findings)
+
+	return output, nil
+}
+
+func findingsOfCell(cell cellOfFile) ([]documenttypes.Finding, error) {
+	answer, err := askForgeDev(cell)
+	if err != nil {
+		return nil, err
+	}
+
+	content, err := json.Marshal(answer)
+	if err != nil {
+		return nil, fmt.Errorf("reading the answer: %w", err)
+	}
+
+	var output CheckOutput
+	if err := json.Unmarshal(content, &output); err != nil {
+		return nil, fmt.Errorf("reading the answer: %w", err)
+	}
+
+	return slices.Clip(output.Findings), nil
+}

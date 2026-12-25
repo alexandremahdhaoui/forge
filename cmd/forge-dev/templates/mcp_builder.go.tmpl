@@ -12,6 +12,9 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+{{- if .Tools}}
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+{{- end}}
 {{- if .SpecTypesContext}}
 	{{.SpecTypesContext.PackageName}} "{{.SpecTypesContext.ImportPath}}"
 {{- end}}
@@ -30,10 +33,12 @@ type BuildFunc func(ctx context.Context, input mcptypes.BuildInput, s *{{if .Spe
 // platform before anything builds and answers the declaration so the
 // caller learns what it may send.
 var Capabilities = engineframework.Capabilities{Platforms: {{.Platforms}}, Frozen: {{.Frozen}}, Incremental: {{.Incremental}}}
-
+{{if .Tools}}
+{{template "handlers" .}}
+{{- end}}
 // SetupMCPServer creates and configures the MCP server with all required tools.
 // It registers build, buildBatch, and config-validate tools.
-func SetupMCPServer(name string, version string, buildFn BuildFunc) (*mcpserver.Server, error) {
+func SetupMCPServer(name string, version string, buildFn BuildFunc{{if .Tools}}, handlers Handlers{{end}}) (*mcpserver.Server, error) {
 	server := mcpserver.New(name, version)
 
 	config := engineframework.BuilderConfig{
@@ -46,7 +51,7 @@ func SetupMCPServer(name string, version string, buildFn BuildFunc) (*mcpserver.
 	if err := engineframework.RegisterBuilderTools(server, config); err != nil {
 		return nil, fmt.Errorf("failed to register builder tools: %w", err)
 	}
-
+{{template "registerTools" .}}
 	{{template "describe" .}}
 	return server, nil
 }
@@ -65,4 +70,5 @@ func wrapBuildFunc(fn BuildFunc) engineframework.BuilderFunc {
 		return fn(ctx, input, spec)
 	}
 }
-{{template "document" .}}
+{{template "wrapTools" .}}
+{{- template "document" .}}

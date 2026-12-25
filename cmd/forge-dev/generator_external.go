@@ -16,13 +16,15 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/mcpcaller"
+	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"gopkg.in/yaml.v3"
 )
 
@@ -43,9 +45,10 @@ type GeneratorModel struct {
 }
 
 type GeneratorOutput struct {
-	Files    []GeneratedFile `json:"files"`
-	Manifest bool            `json:"manifest,omitempty"`
-	Reads    []string        `json:"reads,omitempty"`
+	Files    []GeneratedFile    `json:"files,omitempty"`
+	Refusals []GeneratorRefusal `json:"refusals,omitempty"`
+	Manifest bool               `json:"manifest,omitempty"`
+	Reads    []string           `json:"reads,omitempty"`
 }
 
 type GeneratedFile struct {
@@ -100,13 +103,14 @@ var newGeneratorCaller = func() generatorCaller {
 }
 
 type externalCall struct {
-	srcDir      string
-	config      *Config
-	generator   string
-	checksum    string
-	openAPISpec string
-	outputDir   string
-	configOnly  bool
+	files      *cellFiles
+	srcDir     string
+	config     *Config
+	generator  string
+	checksum   string
+	openAPI    cellDocument
+	outputDir  string
+	configOnly bool
 }
 
 type cellPaths struct {
@@ -125,18 +129,18 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 		Language:    config.Language,
 		PackageName: config.Generate.PackageName,
 		Runtime:     config.Runtime,
-		OpenAPISpec: call.openAPISpec,
+		OpenAPISpec: call.openAPI.text,
 		Checksum:    call.checksum,
 		SrcDir:      srcDir,
 	}
 
 	if !call.configOnly {
-		protoSpec, err := config.protoSpecText(srcDir)
+		protoSpec, err := config.protoSpecText(call.files, srcDir)
 		if err != nil {
 			return nil, err
 		}
 
-		wiringSpec, err := config.wiringSpecText(srcDir)
+		wiringSpec, err := config.wiringSpecText(call.files, srcDir)
 		if err != nil {
 			return nil, err
 		}
@@ -146,16 +150,27 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 		model.WiringSpec = wiringSpec
 	}
 
+	documents, err := documentsOf(call, model)
+	if err != nil {
+		return nil, err
+	}
+
 	caller := newGeneratorCaller()
 
 	command, args, err := caller.ResolveEngine(generatorURI)
 	if err != nil {
-		return nil, fmt.Errorf("resolving generator %s: %w", generatorURI, err)
+		return nil, call.refuseTheGenerator(fmt.Errorf("resolving generator %s: %w", generatorURI, err))
 	}
 
 	raw, err := caller.CallMCP(command, args, "generate", model)
+
+	var refused *mcpcaller.RefusedCall
+	if errors.As(err, &refused) {
+		return nil, refuseAsTheGenerator(generatorURI, []GeneratorRefusal{{Document: documents[0].name, Message: refused.Message}}, documents)
+	}
+
 	if err != nil {
-		return nil, fmt.Errorf("calling generator %s: %w", generatorURI, err)
+		return nil, call.refuseTheGenerator(fmt.Errorf("calling generator %s: %w", generatorURI, err))
 	}
 
 	encoded, err := json.Marshal(raw)
@@ -168,7 +183,12 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 		return nil, fmt.Errorf("decoding the generator answer: %w", err)
 	}
 
-	if len(output.Files) == 0 {
+	switch {
+	case len(output.Refusals) > 0 && len(output.Files) > 0:
+		return nil, fmt.Errorf("generator %s answered files and refusals, an answer holds only one of them", generatorURI)
+	case len(output.Refusals) > 0:
+		return nil, refuseAsTheGenerator(generatorURI, output.Refusals, documents)
+	case len(output.Files) == 0:
 		return nil, fmt.Errorf("generator %s answered no files", generatorURI)
 	}
 
@@ -187,7 +207,7 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 		return nil, err
 	}
 
-	read, err := existingReads(generatorURI, srcDir, output.Reads)
+	read, err := existingReads(call.files, generatorURI, srcDir, output.Reads)
 	if err != nil {
 		return nil, err
 	}
@@ -195,26 +215,28 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 	written := []string{}
 
 	for _, file := range placed {
-		full := filepath.Join(srcDir, file.Path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			return nil, fmt.Errorf("creating the directory of %s: %w", file.Path, err)
-		}
-
-		if err := os.WriteFile(full, []byte(file.Content), 0o644); err != nil {
-			return nil, fmt.Errorf("writing %s: %w", file.Path, err)
-		}
+		call.files.write(filepath.Join(srcDir, file.Path), []byte(file.Content))
 
 		written = append(written, file.Path)
 	}
 
-	if err := checkGeneratedAnswer(srcDir, generatorURI, output, written); err != nil {
+	if err := checkGeneratedAnswer(call.files, srcDir, generatorURI, output, written); err != nil {
 		return nil, err
 	}
 
 	return &cellPaths{written: written, read: read}, nil
 }
 
-func existingReads(generatorURI, srcDir string, listed []string) ([]string, error) {
+func (c externalCall) refuseTheGenerator(err error) error {
+	key := "generator"
+	if c.configOnly {
+		key = "configGenerator.engine"
+	}
+
+	return refuseConfig(c.files, c.srcDir, documenttypes.RuleUnknownEngine, ValidationError{Field: key, Message: err.Error()})
+}
+
+func existingReads(files *cellFiles, generatorURI, srcDir string, listed []string) ([]string, error) {
 	if listed == nil {
 		return nil, nil
 	}
@@ -228,10 +250,13 @@ func existingReads(generatorURI, srcDir string, listed []string) ([]string, erro
 
 		full := filepath.Join(srcDir, path)
 
-		if _, err := os.Stat(full); os.IsNotExist(err) {
-			return nil, fmt.Errorf("generator %s lists %s below reads, and %s does not exist", generatorURI, path, full)
-		} else if err != nil {
+		found, err := files.exists(full)
+		if err != nil {
 			return nil, fmt.Errorf("looking for %s, which generator %s lists below reads: %w", path, generatorURI, err)
+		}
+
+		if !found {
+			return nil, fmt.Errorf("generator %s lists %s below reads, and %s does not exist", generatorURI, path, full)
 		}
 
 		paths = append(paths, full)
@@ -264,28 +289,30 @@ func escapesEngineDir(clean string) bool {
 
 const GeneratedCellManifestFile = "zz_generated_cell.yaml"
 
-func checkGeneratedAnswer(srcDir, generatorURI string, output GeneratorOutput, written []string) error {
+func checkGeneratedAnswer(files *cellFiles, srcDir, generatorURI string, output GeneratorOutput, written []string) error {
 	if err := checkCellManifest(generatorURI, output, written); err != nil {
 		return err
 	}
 
 	runnablePath := filepath.Join(srcDir, GeneratedRunnableFile)
 
-	recorded, err := ReadGeneratedFiles(runnablePath)
+	recorded, err := ReadGeneratedFiles(files, runnablePath)
 	if err != nil {
 		return err
 	}
 
-	return recordGeneratedFiles(runnablePath, append(append([]string{}, recorded...), written...))
+	return recordGeneratedFiles(files, runnablePath, append(append([]string{}, recorded...), written...))
 }
 
-func sweepStaleGeneratedFiles(srcDir string, previous []string) error {
-	kept, err := ReadGeneratedFiles(filepath.Join(srcDir, GeneratedRunnableFile))
+func sweepStaleGeneratedFiles(files *cellFiles, srcDir string, previous []string) error {
+	kept, err := ReadGeneratedFiles(files, filepath.Join(srcDir, GeneratedRunnableFile))
 	if err != nil {
 		return err
 	}
 
-	return removeStaleGeneratedFiles(srcDir, previous, kept)
+	removeStaleGeneratedFiles(files, srcDir, previous, kept)
+
+	return nil
 }
 
 var generatedRootNames = map[string]bool{
@@ -338,7 +365,7 @@ func checkCellManifest(generatorURI string, output GeneratorOutput, written []st
 		generatorURI, GeneratedCellManifestFile)
 }
 
-func removeStaleGeneratedFiles(srcDir string, previous, written []string) error {
+func removeStaleGeneratedFiles(files *cellFiles, srcDir string, previous, written []string) {
 	kept := map[string]bool{}
 	for _, path := range written {
 		kept[path] = true
@@ -349,23 +376,19 @@ func removeStaleGeneratedFiles(srcDir string, previous, written []string) error 
 			continue
 		}
 
-		if !removableGeneratedPath(srcDir, path) {
+		if !removableGeneratedPath(files, srcDir, path) {
 			log.Printf("forge-dev: skipped the recorded entry %s, it is not removable, it must be named zz_generated or be a generated root carrying the generated header, and stay inside the engine directory", path)
 
 			continue
 		}
 
-		if err := os.Remove(filepath.Join(srcDir, path)); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("removing the stale generated file %s: %w", path, err)
-		}
+		files.remove(filepath.Join(srcDir, path))
 
-		log.Printf("forge-dev: removed the stale generated file %s", path)
+		files.note("forge-dev: removed the stale generated file %s", path)
 	}
-
-	return nil
 }
 
-func removableGeneratedPath(srcDir, path string) bool {
+func removableGeneratedPath(files *cellFiles, srcDir, path string) bool {
 	clean := filepath.Clean(path)
 	if escapesEngineDir(clean) {
 		return false
@@ -380,16 +403,16 @@ func removableGeneratedPath(srcDir, path string) bool {
 		return false
 	}
 
-	raw, err := os.ReadFile(filepath.Join(srcDir, clean))
-	if os.IsNotExist(err) {
+	raw, err := files.read(filepath.Join(srcDir, clean))
+	if errors.Is(err, fs.ErrNotExist) {
 		return true
 	}
 
 	return err == nil && HasGeneratedHeader(string(raw))
 }
 
-func recordGeneratedFiles(runnablePath string, written []string) error {
-	raw, err := os.ReadFile(runnablePath)
+func recordGeneratedFiles(files *cellFiles, runnablePath string, written []string) error {
+	raw, err := files.read(runnablePath)
 	if err != nil {
 		return fmt.Errorf("reading the runnable manifest %s: %w", runnablePath, err)
 	}
@@ -399,9 +422,7 @@ func recordGeneratedFiles(runnablePath string, written []string) error {
 		body += "  - " + path + "\n"
 	}
 
-	if err := os.WriteFile(runnablePath, []byte(body), 0o644); err != nil {
-		return fmt.Errorf("writing the runnable manifest %s: %w", runnablePath, err)
-	}
+	files.write(runnablePath, []byte(body))
 
 	return nil
 }
@@ -417,10 +438,10 @@ func stripFilesBlock(text string) string {
 	return text
 }
 
-func ReadGeneratedFiles(runnablePath string) ([]string, error) {
-	raw, err := os.ReadFile(runnablePath)
+func ReadGeneratedFiles(files *cellFiles, runnablePath string) ([]string, error) {
+	raw, err := files.read(runnablePath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
 		}
 

@@ -120,7 +120,7 @@ func TestTheConfigGeneratorAnswerJoinsTheRecordedListInsteadOfReplacingIt(t *tes
 	_, err := generate(context.Background(), mcptypes.BuildInput{Name: "fixture-gui", Src: dir, Engine: "forge://forge-dev"})
 	require.NoError(t, err)
 
-	recorded, err := ReadGeneratedFiles(filepath.Join(dir, GeneratedRunnableFile))
+	recorded, err := ReadGeneratedFiles(newCellFiles(nil), filepath.Join(dir, GeneratedRunnableFile))
 	require.NoError(t, err)
 	require.Equal(t, []string{"zz_generated_lib.rs", "zz_generated_config.rs"}, recorded)
 }
@@ -262,7 +262,7 @@ func TestTheConfigGeneratorFilesLandUnderTheOutputDirectoryTheCellNames(t *testi
 	require.FileExists(t, filepath.Join(dir, "src", "config", "zz_generated_config.rs"))
 	require.NoFileExists(t, filepath.Join(dir, "zz_generated_config.rs"))
 
-	recorded, err := ReadGeneratedFiles(filepath.Join(dir, GeneratedRunnableFile))
+	recorded, err := ReadGeneratedFiles(newCellFiles(nil), filepath.Join(dir, GeneratedRunnableFile))
 	require.NoError(t, err)
 	require.Contains(t, recorded, "src/config/zz_generated_config.rs")
 }
