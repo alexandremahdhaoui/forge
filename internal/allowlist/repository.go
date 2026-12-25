@@ -100,7 +100,10 @@ func AddressOf(root string) string {
 		return ""
 	}
 
-	address, _ := addressOfRemote(origins[0])
+	address, ok := addressOfRemote(origins[0])
+	if !ok {
+		return ""
+	}
 
 	return address
 }
