@@ -30,7 +30,7 @@ func TestANewGoFileStartsANewBuild(t *testing.T) {
 	f.expectSkipped(t, f.build(t))
 
 	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "cmd", "app", "new.go"), []byte("package main\n"), 0o600))
-	f.expectBuilt(t, f.build(t), "a file in "+filepath.Join(f.dir, "cmd", "app")+"/ is new or deleted")
+	f.expectBuilt(t, f.build(t), "a file in "+filepath.Join(f.dir, "cmd", "app")+" is new or deleted")
 	f.expectSkipped(t, f.build(t))
 }
 

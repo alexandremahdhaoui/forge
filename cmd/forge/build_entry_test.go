@@ -17,12 +17,35 @@
 package main
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
+
+func TestTheReasonForABuildTellsAnEditedFileFromANewOne(t *testing.T) {
+	directory := t.TempDir()
+	page, program := filepath.Join(directory, "[id].html"), filepath.Join(directory, "app")
+	writeFile(t, page, "page")
+	writeFile(t, program, "program")
+
+	reasonAfter := func(dependency forge.ArtifactDependency) string {
+		_, reason, err := shouldRebuild("test-artifact", []string{hostPlatform()}, storeWith(binaryArtifact(t, program, dependency)))
+		require.NoError(t, err)
+
+		return reason
+	}
+
+	content, names := recorded(t, page), recorded(t, filepath.Join(directory, "*.html"))
+
+	writeFile(t, page, "edited")
+	require.Equal(t, "dependency "+page+" changed", reasonAfter(content))
+
+	writeFile(t, filepath.Join(directory, "new.html"), "new")
+	require.Equal(t, "a file in "+directory+" is new or deleted", reasonAfter(names))
+}
 
 func TestTheDigestOfABuildEntryHoldsEachOfItsSettings(t *testing.T) {
 	digestAfter := func(change func(directory *string, entry *forge.BuildSpec, alias *forge.EngineConfig)) string {

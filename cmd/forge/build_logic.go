@@ -379,13 +379,15 @@ func platformNeedsRebuild(artifactName, platform string, store forge.ArtifactSto
 			return true, fmt.Sprintf("cannot read dependency %s: %v", dep.Path, err), nil
 		}
 
-		if directory, name := filepath.Split(dep.Path); !fresh && forge.HasPattern(name) {
-			return true, fmt.Sprintf("a file in %s is new or deleted", directory), nil
+		if fresh {
+			continue
 		}
 
-		if !fresh {
-			return true, fmt.Sprintf("dependency %s changed", dep.Path), nil
+		if _, err := os.Stat(dep.Path); err != nil {
+			return true, fmt.Sprintf("a file in %s is new or deleted", filepath.Dir(dep.Path)), nil
 		}
+
+		return true, fmt.Sprintf("dependency %s changed", dep.Path), nil
 	}
 
 	if artifact.Digest != "" {

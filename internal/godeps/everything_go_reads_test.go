@@ -218,10 +218,11 @@ func TestTheLongestModuleNameHoldsAPackage(t *testing.T) {
 func TestTheModuleFileOfTheBuildEntryIsRecordedInsteadOfGoMod(t *testing.T) {
 	alternative := requiresTheLibrary + "\nreplace example.com/lib => ../workspace\n"
 
-	for name, args := range map[string][]string{
-		"one word":  {"-trimpath", "-modfile=alt.mod"},
-		"two words": {"-modfile", "alt.mod"},
-		"two lines": {"--modfile=alt.mod"},
+	for name, settings := range map[string]map[string]any{
+		"one word":    {"args": []string{"-trimpath", "-modfile=alt.mod"}},
+		"two words":   {"args": []string{"-modfile", "alt.mod"}},
+		"two hyphens": {"args": []string{"--modfile=alt.mod"}},
+		"GOFLAGS":     {"env": map[string]string{"GOFLAGS": "-trimpath -modfile=alt.mod"}},
 	} {
 		for changed, content := range map[string]string{
 			"app/alt.mod":          alternative + "\ngodebug default=go1.21\n",
@@ -233,7 +234,7 @@ func TestTheModuleFileOfTheBuildEntryIsRecordedInsteadOfGoMod(t *testing.T) {
 				t.Setenv("GOWORK", "off")
 				t.Chdir(filepath.Join(root, "app"))
 
-				record := recordWith(t, root, map[string]any{"args": args})
+				record := recordWith(t, root, settings)
 				writeBoundaryFixture(t, root, "replaced/sub/sub.go", otherSub)
 				require.True(t, isFresh(t, record))
 
