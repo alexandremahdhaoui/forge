@@ -15,15 +15,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
+	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/internal/runnerexec"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
@@ -117,8 +120,26 @@ func targetNeedsContext(target string) bool {
 	return runSpec != nil
 }
 
+func placeOfTheProject() string {
+	directory, err := filepath.Abs(".")
+	if err != nil {
+		directory = "."
+	}
+
+	version, err := gitutil.Command(context.Background(), ".", "describe", "--tags", "--always").Output()
+	if err != nil {
+		return directory
+	}
+
+	return strings.Join(strings.Fields(fmt.Sprintf("%s %s in %s", allowlist.AddressOf("."), version, directory)), " ")
+}
+
 func runLocalTarget(target string, extra []string) error {
 	spec, err := loadConfig()
+	if err != nil && os.Getenv(materializedEnvVar) != "" {
+		return fmt.Errorf("reading the forge.yaml of %s: %w", placeOfTheProject(), err)
+	}
+
 	if err != nil {
 		return err
 	}

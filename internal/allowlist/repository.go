@@ -94,6 +94,17 @@ func originsOf(root string) ([]string, error) {
 	return nil, fmt.Errorf("forge denies the repository %q, because git cannot read its remote origin: %w: %q", root, err, strings.TrimSpace(stderr.String()))
 }
 
+func AddressOf(root string) string {
+	origins, err := originsOf(root)
+	if err != nil || len(origins) == 0 {
+		return ""
+	}
+
+	address, _ := addressOfRemote(origins[0])
+
+	return address
+}
+
 func belongsToAnotherUser(root string) bool {
 	for _, name := range []string{root, filepath.Join(root, ".git")} {
 		info, err := os.Lstat(name)
