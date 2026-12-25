@@ -567,7 +567,7 @@ func handleTestCreateTool(
 	// Return structured TestEnvironment data
 	mcpResult, artifact := mcputil.SuccessResultWithArtifact(
 		fmt.Sprintf("Successfully created test environment for stage: %s", input.Stage),
-		env,
+		testEnvironmentToMap(env),
 	)
 	return mcpResult, artifact, nil
 }
@@ -640,7 +640,7 @@ func handleTestGetTool(
 	// Return structured TestEnvironment data
 	result, artifact := mcputil.SuccessResultWithArtifact(
 		fmt.Sprintf("Successfully retrieved test environment: %s", input.TestID),
-		env,
+		testEnvironmentToMap(env),
 	)
 	return result, artifact, nil
 }

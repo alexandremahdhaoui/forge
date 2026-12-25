@@ -303,8 +303,10 @@ func TestCreateBindsTheDeclaredPortsPutsThemInTheArgsExportsThemAndRunsTheAfterC
 		t.Errorf("env: %v", artifact.Env)
 	}
 
-	if artifact.Metadata["testenv-stack.hello.export.STORE_ID"] != "01STORE" || artifact.Metadata["testenv-stack.hello.export.MODEL_ID"] != "m-01STORE" {
-		t.Errorf("metadata: %v", artifact.Metadata)
+	for name, value := range artifact.Metadata {
+		if strings.Contains(value, "01STORE") {
+			t.Errorf("the metadata %s shows the exported secret: %s", name, value)
+		}
 	}
 
 	log, _ := os.ReadFile(filepath.Join(tmpDir, "hello.log"))

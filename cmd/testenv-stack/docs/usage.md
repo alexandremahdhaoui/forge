@@ -100,8 +100,8 @@ a numeric segment indexes an array. A pattern that matches nothing, a
 path that names nothing, and a regex with the wrong number of groups are
 each refused by name.
 
-Every export lands in the artifact env and in the metadata as
-`testenv-stack.<name>.export.<KEY>`.
+Every export lands in the artifact env, and never in the metadata, because an
+exported value can be a secret and forge prints the metadata.
 
 ## Teardown
 

@@ -17,6 +17,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -140,6 +141,36 @@ func TestGetEnvPrintsEachVariableAndHidesASecret(t *testing.T) {
 		"TOKEN":     "hidden",
 		"OLD":       "hidden, because the engine does not name the kind of this variable",
 	}, printed["env"])
+}
+
+func TestTheToolTestGetHidesASecret(t *testing.T) {
+	directory := t.TempDir()
+	storePath := filepath.Join(directory, "artifact-store.yaml")
+	require.NoError(t, os.WriteFile(filepath.Join(directory, "forge.yaml"),
+		[]byte("name: fixture\nartifactStorePath: "+storePath+"\ntest:\n  - name: integration\n    runner: forge://go-test\n"), 0o644))
+	t.Chdir(directory)
+
+	store, err := forge.ReadOrCreateArtifactStore(storePath)
+	require.NoError(t, err)
+
+	secret := map[string]string{"TOKEN": "top-secret"}
+	forge.AddOrUpdateTestEnvironment(&store, &forge.TestEnvironment{
+		ID:         "env-1",
+		Name:       "integration",
+		Env:        secret,
+		Provides:   []forge.ProvidedName{{Name: "TOKEN", Kind: forge.ProvidedSecret}},
+		Subengines: []forge.SubengineRecord{{Engine: "forge://second", Env: secret}},
+	})
+	require.NoError(t, forge.WriteArtifactStore(storePath, store))
+
+	result, answer, err := handleTestGetTool(t.Context(), nil, TestGetInput{Stage: "integration", TestID: "env-1"})
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	written, err := json.Marshal([]any{result, answer})
+	require.NoError(t, err)
+	require.Contains(t, string(written), `"TOKEN":"hidden"`)
+	require.NotContains(t, string(written), "top-secret")
 }
 
 func writeFixtureForgeYaml(t *testing.T, dir, storePath string) {

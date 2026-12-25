@@ -134,7 +134,6 @@ func runAfter(
 
 		artifact.Env[after.Export] = value
 		runtimeEnv[after.Export] = value
-		artifact.Metadata["testenv-stack."+service.Name+".export."+after.Export] = value
 	}
 
 	return nil
