@@ -271,7 +271,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 			artifacts, err = buildWithSingleEngine(command, args, specs, dirs, nil, frozenBuild)
 			if err != nil {
-				result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("build failed for %s: %v", engineURI, err))
+				result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("build failed for %s: %v", engineURI, withLineAndColumn(err, group, &config)))
 				continue
 			}
 		}

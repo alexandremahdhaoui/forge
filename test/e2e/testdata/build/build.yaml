@@ -397,7 +397,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "the key platforms of the build entry names the platform"
+              - "forge.yaml:29:15: the value \"windows\" is unknown, the values are set by the key platforms of the build entry"
 
   - name: "a program that does not compile fails the build"
     setup:

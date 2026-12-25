@@ -40,9 +40,9 @@ components:
               type: string
               description: Refused, because the key platforms of the build entry names the platform
               enum:
-                - none, because the key platforms of the build entry names the platform
+                - set by the key platforms of the build entry
             GOARCH:
               type: string
               description: Refused, because the key platforms of the build entry names the platform
               enum:
-                - none, because the key platforms of the build entry names the platform
+                - set by the key platforms of the build entry
