@@ -106,3 +106,23 @@ func TestALinterThatDoesNotRunFailsTheStage(t *testing.T) {
 	assert.Equal(t, "failed", report.Status)
 	assert.Contains(t, report.ErrorMessage, "failed to execute linter: golangci-lint v1.0.0 stands at ")
 }
+
+func TestTheSettingsReachTheLinterAndNoArgumentLetsItChangeAFile(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "", "0")
+
+	received := filepath.Join(t.TempDir(), "received")
+	require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte(`#!/bin/sh
+case "$1" in
+--version) echo "golangci-lint has version 2.13.1" ;;
+*) echo "$*" > `+received+` ;;
+esac
+`), 0o755))
+
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, &Spec{Config: "strict.yml", Args: []string{"--build-tags=unit", "--fix"}})
+	require.NoError(t, err)
+	assert.Equal(t, "passed", report.Status)
+
+	arguments, err := os.ReadFile(received)
+	require.NoError(t, err)
+	assert.Equal(t, "run --config=strict.yml --build-tags=unit --fix --fix=false\n", string(arguments))
+}

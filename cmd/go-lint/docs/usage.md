@@ -30,6 +30,8 @@ forge test run lint
 |--------|-------------|
 | `stage` | Test stage name (typically "lint") |
 | `rootDir` | Root directory for linting (defaults to project root) |
+| `spec.config` | Path to a settings file of golangci-lint with another name or in another directory |
+| `spec.args` | More arguments for `golangci-lint run`. go-lint always adds `--fix=false` at the end, so no argument lets the linter change a file |
 
 | Environment Variable | Description | Default |
 |---------------------|-------------|---------|
@@ -72,7 +74,7 @@ issues:
   max-same-issues: 0
 ```
 
-golangci-lint ignores a settings file with another name. A settings file of golangci-lint version 1 is refused, and `golangci-lint migrate` converts it.
+golangci-lint ignores a settings file with another name, unless `spec.config` names it. A settings file of golangci-lint version 1 is refused, and `golangci-lint migrate` converts it.
 
 ## How do I repair a mistake?
 
