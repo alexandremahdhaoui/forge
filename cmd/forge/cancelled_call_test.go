@@ -270,3 +270,23 @@ func TestAStopOfTheServerEndsTheRunningStep(t *testing.T) {
 		})
 	}
 }
+
+func TestAStopOfForgeAloneEndsEveryProgramThatTheStepStarted(t *testing.T) {
+	for _, stop := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
+		t.Run(stop.String(), func(t *testing.T) {
+			repository, grandchild := plantRepositoryWithAnEngineThatHangs(t)
+
+			step := repository.command("test", "run", "unit")
+			require.NoError(t, step.Start())
+
+			pid := processOf(t, grandchild)
+			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+			require.NoError(t, step.Process.Signal(stop))
+
+			var exit *exec.ExitError
+			require.ErrorAs(t, step.Wait(), &exit)
+			assert.Equal(t, stop, exit.Sys().(syscall.WaitStatus).Signal(), "forge reports another end than the signal")
+			assert.False(t, cmdutil.Runs(pid), "the child of the engine still runs")
+		})
+	}
+}

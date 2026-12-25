@@ -51,6 +51,10 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 
 		ctx, endOfTheProgram = stoppable, context.Background()
 		transport.TerminateDuration = asLongAsTheCleanupTakes
+	default:
+		if runsAsACommand := callInProgress.Done() == nil; runsAsACommand {
+			defer cmdutil.EndWithEveryChildAtASignal()()
+		}
 	}
 
 	cmd := cmdutil.CommandThatEndsWith(endOfTheProgram, command, append(slices.Clone(args), "--mcp")...)

@@ -22,10 +22,14 @@ import (
 )
 
 func UntilASignal(ctx context.Context) (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(ctx, stopSignals()...)
+}
+
+func stopSignals() []os.Signal {
 	stops := []os.Signal{os.Interrupt, syscall.SIGTERM}
 	if !signal.Ignored(syscall.SIGHUP) {
 		stops = append(stops, syscall.SIGHUP)
 	}
 
-	return signal.NotifyContext(ctx, stops...)
+	return stops
 }
