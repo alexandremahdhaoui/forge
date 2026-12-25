@@ -25,6 +25,7 @@ The second argument is the root of the repository. Run `forge build` first, beca
 | The tool `openapi` returns the file `spec.openapi.yaml` of the engine | all |
 | The tool `config-validate` refuses an unknown key by its name | all |
 | The tool `config-validate` answers the kind, the platforms and the key `frozen` of `forge-dev.yaml` | all, platforms and `frozen` only for the kind `builder` |
+| The Go code of the engine never reads the raw `input.Spec`, because the parameter `spec` holds every key of the schema with its type | all, no test for an engine in another language |
 | A build refuses a wrong platform and a platform that the engine does not declare | kind `builder` |
 | A build never writes `go.mod` or `go.sum` | kind `builder` |
 

@@ -30,14 +30,16 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/alexandremahdhaoui/forge/api"
+	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
 var (
-	yamlExample      = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml\n(.*?)^[ \t]*```")
-	keyOfTheTestenv  = regexp.MustCompile(`testenv\[\d+\]\.spec\.envPropagation$`)
-	rulesOfAnExample = []documenttypes.Rule{
+	yamlExample       = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml\n(.*?)^[ \t]*```")
+	keyOfTheTestenv   = regexp.MustCompile(`testenv\[\d+\]\.spec\.envPropagation$`)
+	addressOfAnEngine = regexp.MustCompile(`forge://[\w./@-]+`)
+	rulesOfAnExample  = []documenttypes.Rule{
 		documenttypes.RuleSyntax, documenttypes.RuleUnknownKey, documenttypes.RuleDuplicateKey, documenttypes.RuleWrongType,
 	}
 )
@@ -66,6 +68,12 @@ func TestForgeAcceptsEveryKeyThatAGuideShows(t *testing.T) {
 		for _, example := range yamlExample.FindAllStringSubmatchIndex(string(text), -1) {
 			line := strings.Count(string(text)[:example[0]], "\n") + 1
 			indent, block := string(text)[example[2]:example[3]], string(text)[example[4]:example[5]]
+
+			for _, address := range addressOfAnEngine.FindAllString(block, -1) {
+				if _, _, err := engineresolver.ParseEngineURI(address, "v1.0.0"); err != nil && strings.Contains(err.Error(), "forge no longer has the engine") {
+					assert.Fail(t, "a guide names an engine that forge refuses", "%s:%d: %v", path, line, err)
+				}
+			}
 
 			if forgeYAML, ok := completed(strings.ReplaceAll("\n"+block, "\n"+indent, "\n")[1:]); ok {
 				checked++

@@ -28,6 +28,7 @@ import (
 type Engine struct {
 	Name       string
 	Kind       string
+	SourcePath string
 	BinaryPath string
 	Document   string
 	Platforms  []string
@@ -111,6 +112,7 @@ func engineDeclaredIn(t *testing.T, repoRoot, path string) (Engine, bool) {
 	return Engine{
 		Name:       declared.Name,
 		Kind:       declared.Kind,
+		SourcePath: filepath.Dir(path),
 		BinaryPath: binary,
 		Document:   string(document),
 		Platforms:  declared.Capabilities.Platforms,

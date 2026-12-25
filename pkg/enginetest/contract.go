@@ -35,6 +35,7 @@ func TestEveryEngine(t *testing.T, repoRoot string) {
 			t.Run("it returns its document", func(t *testing.T) { testTheDocument(t, engine) })
 			t.Run("it refuses an unknown key", func(t *testing.T) { testAnUnknownKey(t, engine) })
 			t.Run("it answers what it declares", func(t *testing.T) { testTheDeclaration(t, engine) })
+			t.Run("it reads its spec through the types of its schema", func(t *testing.T) { testTheReadsOfTheSpec(t, engine) })
 
 			if engine.Kind != "builder" {
 				return

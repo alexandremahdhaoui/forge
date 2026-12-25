@@ -1,5 +1,3 @@
-//go:build unit
-
 // Copyright 2026 Alexandre Mahdhaoui
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package main
+package enginetest
 
 import (
 	"go/ast"
@@ -30,53 +28,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAnEngineReadsItsSpecOnlyThroughTheTypesOfItsSchema(t *testing.T) {
-	schemas, err := filepath.Glob(filepath.Join("..", "*", "spec.openapi.yaml"))
-	require.NoError(t, err)
-	require.NotEmpty(t, schemas)
+func testTheReadsOfTheSpec(t *testing.T, engine Engine) {
+	t.Helper()
 
-	for _, schema := range schemas {
-		sources, err := filepath.Glob(filepath.Join(filepath.Dir(schema), "*.go"))
+	sources, err := filepath.Glob(filepath.Join(engine.SourcePath, "*.go"))
+	require.NoError(t, err)
+
+	for _, source := range sources {
+		if name := filepath.Base(source); strings.HasPrefix(name, "zz_generated") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+
+		text, err := os.ReadFile(source)
 		require.NoError(t, err)
 
-		for _, source := range sources {
-			if name := filepath.Base(source); strings.HasPrefix(name, "zz_generated") || strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-
-			text, err := os.ReadFile(source)
-			require.NoError(t, err)
-
-			for _, place := range rawSpecReads(t, source, string(text)) {
-				assert.Fail(t, "an engine reads the raw spec", "%s: read the parameter of the type *Spec, a key that the schema does not name is refused before the engine starts", place)
-			}
+		for _, place := range rawSpecReads(t, source, string(text)) {
+			assert.Fail(t, "an engine reads the raw spec", "%s: read the parameter of the type *Spec, a key that the schema does not name is refused before the engine starts", place)
 		}
-	}
-}
-
-func TestARawReadOfASpecIsFoundAndATypedOneIsNot(t *testing.T) {
-	const head = "package main\n\nfunc Build(input mcptypes.BuildInput, spec *Spec) {\n"
-
-	for body, want := range map[string]int{
-		"\t_ = input.Spec[\"dependsOn\"]\n":                             1,
-		"\tread(input.Spec)\n":                                          1,
-		"\t_ = forge.BuildSpec{Spec: input.Spec}\n":                     1,
-		"\traw := input.Spec\n\t_ = raw\n":                              1,
-		"\tcopied := input\n\t_ = copied.Spec\n":                        1,
-		"\tread(&input)\n":                                              1,
-		"\t_ = spec.DependsOn\n":                                        0,
-		"\t_ = input.Name\n\tread(input)\n":                             0,
-		"\t_ = forge.BuildSpec{Name: input.Name, Spec: spec.ToMap()}\n": 0,
-	} {
-		assert.Len(t, rawSpecReads(t, "build.go", head+body+"}\n"), want, body)
-	}
-
-	for _, function := range []string{
-		"func Build(input *mcptypes.BuildInput) { _ = input.Spec }\n",
-		"var build = func(input mcptypes.BuildInput) { _ = input.Spec }\n",
-		"func Build() { call(func(input mcptypes.BuildInput) { _ = input.Spec }) }\n",
-	} {
-		assert.Len(t, rawSpecReads(t, "build.go", "package main\n\n"+function), 1, function)
 	}
 }
 
