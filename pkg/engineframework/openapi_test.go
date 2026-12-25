@@ -88,7 +88,7 @@ func TestAWarningAloneKeepsTheConfigurationValid(t *testing.T) {
 }
 
 func TestTheToolConfigValidateNamesTheVariablesOfAValidSpec(t *testing.T) {
-	valid := mcptypes.ConfigValidateInput{Spec: map[string]any{"command": "go"}}
+	valid := mcptypes.ConfigValidateInput{Spec: map[string]any{"command": "go"}, DirectoryParams: &mcptypes.DirectoryParams{RootDir: "/project"}}
 	names := []forge.ProvidedName{{Name: "SHOP_ADDR", Kind: forge.ProvidedAddress}}
 
 	answering := func(names []forge.ProvidedName, err error) Description {
@@ -111,4 +111,9 @@ func TestTheToolConfigValidateNamesTheVariablesOfAValidSpec(t *testing.T) {
 	silent, err := json.Marshal(Description{Document: engineDocument}.validate(valid))
 	require.NoError(t, err)
 	assert.NotContains(t, string(silent), "provides")
+
+	valid.DirectoryParams = nil
+	withoutProject := answering(nil, errors.New("reading stores.yaml")).validate(valid)
+	assert.True(t, withoutProject.Valid)
+	assert.Nil(t, withoutProject.Provides)
 }

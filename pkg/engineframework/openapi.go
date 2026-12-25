@@ -84,7 +84,8 @@ func (d Description) validate(input mcptypes.ConfigValidateInput) *mcptypes.Conf
 		output.Warnings = append(output.Warnings, checked.Warnings...)
 	}
 
-	if d.Provides != nil && len(output.Errors) == 0 {
+	callerKnowsTheProject := input.DirectoryParams != nil
+	if d.Provides != nil && callerKnowsTheProject && len(output.Errors) == 0 {
 		names, err := d.Provides(input)
 		if err != nil {
 			output.Errors = append(output.Errors, mcptypes.ValidationError{Field: "spec", Message: err.Error()})

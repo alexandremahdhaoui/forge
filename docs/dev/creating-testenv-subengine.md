@@ -92,7 +92,7 @@ func Provides(_ mcptypes.ConfigValidateInput, spec *Spec) ([]forge.ProvidedName,
 
 `Delete` returns nil when the resource is gone already. `forge test-all` fails when `Delete` returns an error.
 
-`Provides` names every environment variable that `Create` returns in `Env`. Forge calls `Provides` before the first engine starts. The names depend only on the spec and on the files of the project, never on a running program. `Provides` returns an empty list when the engine returns no variable.
+`Provides` names every environment variable that `Create` returns in `Env`. Forge calls `Provides` before the first engine starts. The names depend only on the spec and on the files below `input.DirectoryParams.RootDir`, never on a running program. `forge config validate` sends no `DirectoryParams`, because the files of the project can be missing before the first build. The engine then names nothing. `Provides` returns an empty list when the engine returns no variable.
 
 | Kind | Value of the variable |
 |---|---|
