@@ -17,6 +17,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -120,4 +121,63 @@ func TestTagImage(t *testing.T) {
 func TestGetImageIDFromTar(t *testing.T) {
 	_, err := getImageIDFromTar("docker", filepath.Join(t.TempDir(), "nonexistent.tar"))
 	assert.ErrorContains(t, err, "getting image ID from tar")
+}
+
+const (
+	aCachedImageDisappeared = "Error: checking if cached image exists from a previous build: getting top layer info: layer not known"
+	aListedImageDisappeared = `Error: reading image "268f3335384be500b07a0a4b9c80d014fee5374575ea0ff0faa9b5f27886cf92": locating image with ID "268f3335384be500b07a0a4b9c80d014fee5374575ea0ff0faa9b5f27886cf92": image not known`
+)
+
+func runtimeThatFails(t *testing.T, times int, answer string) (tries func() int) {
+	t.Helper()
+
+	calls := fakeRuntime(t, fmt.Sprintf("[ $(wc -l < \"$(dirname \"$0\")/calls\") -gt %d ] || { echo '%s' >&2; exit 125; }\necho found\n", times, answer))
+
+	return func() int {
+		written, err := os.ReadFile(calls)
+		require.NoError(t, err)
+
+		return strings.Count(string(written), "\n")
+	}
+}
+
+func TestABuildStartsAgainWhenAnotherProcessDeletesAnImage(t *testing.T) {
+	trial := newTrialBuild(t, "docker", "")
+	tries := runtimeThatFails(t, 2, aCachedImageDisappeared)
+
+	require.NoError(t, trial.build())
+	assert.Equal(t, 3, tries())
+}
+
+func TestABuildFailsWhenImagesDisappearDuringEveryTry(t *testing.T) {
+	trial := newTrialBuild(t, "docker", "")
+	tries := runtimeThatFails(t, 100, aCachedImageDisappeared)
+
+	require.ErrorIs(t, trial.build(), errBuildingContainer)
+	assert.Equal(t, 5, tries())
+}
+
+func TestABuildWithAnyOtherErrorFailsAtOnce(t *testing.T) {
+	for _, answer := range []string{
+		"Error: layer not known",
+		"Error: image-of-a-person:1: image not known",
+		"STEP 2/3: RUN echo " + aCachedImageDisappeared,
+		aCachedImageDisappeared + " in a longer text",
+	} {
+		t.Run(answer, func(t *testing.T) {
+			trial := newTrialBuild(t, "docker", "")
+			tries := runtimeThatFails(t, 100, answer)
+
+			require.ErrorIs(t, trial.build(), errBuildingContainer)
+			assert.Equal(t, 1, tries())
+		})
+	}
+}
+
+func TestAListOfImagesStartsAgainWhenAnotherProcessDeletesAnImage(t *testing.T) {
+	trial := newTrialBuild(t, "docker", "")
+	tries := runtimeThatFails(t, 2, aListedImageDisappeared)
+
+	assert.Equal(t, []string{"found"}, trial.lines(t, "images"))
+	assert.Equal(t, 3, tries())
 }

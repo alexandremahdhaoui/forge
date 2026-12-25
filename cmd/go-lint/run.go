@@ -36,25 +36,37 @@ const engineThatFormats = "forge://go-format"
 
 var (
 	mistakeLine        = regexp.MustCompile(`(?m)^\S[^\n]*?:\d+(?::\d+)?: .* \(\w+\)$`)
+	argumentThatWrites = regexp.MustCompile(`^--($|fix($|=)|output\.[^=]*path($|=)|(cpu-profile|mem-profile|trace)-path($|=))`)
 	mistakeOfTheFormat = regexp.MustCompile(`\((gci|gofmt|gofumpt|goimports|golines|swaggo)\)$`)
 )
 
-func argumentsOfTheLinter(spec *Spec) []string {
-	arguments := []string{"run"}
+func argumentsOfTheLinter(spec *Spec) ([]string, error) {
+	arguments := []string{"run", "--fix=false"}
 
-	if spec != nil {
-		if spec.Config != "" {
-			arguments = append(arguments, "--config="+spec.Config)
-		}
-
-		arguments = append(arguments, spec.Args...)
+	if spec == nil {
+		return arguments, nil
 	}
 
-	return append(arguments, "--fix=false")
+	if spec.Config != "" {
+		arguments = append(arguments, "--config="+spec.Config)
+	}
+
+	for index, argument := range spec.Args {
+		if argumentThatWrites.MatchString(argument) {
+			return nil, fmt.Errorf("spec.args[%d]: go-lint refuses %q, because the linter only reports and writes no file", index, argument)
+		}
+	}
+
+	return append(arguments, spec.Args...), nil
 }
 
 func lint(spec *Spec) (mistakes []string, err error) {
-	cmd, err := golangcilint.Command(argumentsOfTheLinter(spec)...)
+	arguments, err := argumentsOfTheLinter(spec)
+	if err != nil {
+		return nil, err
+	}
+
+	cmd, err := golangcilint.Command(arguments...)
 	if err != nil {
 		return nil, err
 	}

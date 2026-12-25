@@ -50,6 +50,20 @@ func TestAShortNameThatTheRegistryPointsToAForeignAddressIsRefused(t *testing.T)
 	}
 }
 
+func TestNoRefusalOfAnEngineShowsTheLoginOfItsAddress(t *testing.T) {
+	for _, address := range []string{
+		"forge://github.com/user/repo/cmd/tool?token=SECRET",
+		"forge://evil.com/a/b/cmd/tool#SECRET",
+		"forge://user:SECRET@github.com/user/repo/cmd/tool",
+		"docker://SECRET@evil.com/a",
+		"go://SECRET@evil.com/a",
+	} {
+		_, _, err := ParseEngineURI(address, "v1.2.3")
+		require.Error(t, err, address)
+		require.NotContains(t, err.Error(), "SECRET", address)
+	}
+}
+
 func TestAnEngineOfTheOtherOwnRepositoriesIsAllowedByDefault(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller")
 	allowlisttest.Allow(t)

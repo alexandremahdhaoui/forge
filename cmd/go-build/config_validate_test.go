@@ -184,7 +184,7 @@ func TestThePlatformInTheEnvironmentIsRefusedBeforeTheBuild(t *testing.T) {
 			assert.False(t, output.Valid)
 			require.Len(t, output.Errors, 1)
 			assert.Equal(t, "spec.env."+key, output.Errors[0].Field)
-			assert.Contains(t, output.Errors[0].Message, "the key platforms of the build entry names the platform")
+			assert.Contains(t, output.Errors[0].Message, "the values are set by the key platforms of the build entry")
 		}
 	}
 }

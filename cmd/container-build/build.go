@@ -15,6 +15,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -25,6 +26,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -142,7 +144,6 @@ func validateContainerEngine(engine string) error {
 		errInvalidContainerEngine, validEngines, engine)
 }
 
-// buildContainer dispatches to the appropriate build function based on container engine.
 func buildContainer(
 	envs Envs,
 	spec forge.BuildSpec,
@@ -151,16 +152,12 @@ func buildContainer(
 	isMCPMode bool,
 	contextDir string,
 ) error {
-	// Dispatch based on container engine
 	switch envs.BuildEngine {
-	case "docker":
-		return buildContainerDocker(envs, spec, version, timestamp, store, isMCPMode, contextDir)
+	case "docker", "podman":
+		return buildContainerNatively(envs, spec, version, timestamp, store, isMCPMode, contextDir)
 	case "kaniko":
 		return buildContainerKaniko(envs, spec, version, timestamp, store, isMCPMode, contextDir)
-	case "podman":
-		return buildContainerPodman(envs, spec, version, timestamp, store, isMCPMode, contextDir)
 	default:
-		// Should be unreachable due to validation, but defensive programming
 		return flaterrors.Join(
 			fmt.Errorf("unsupported container engine: %s", envs.BuildEngine),
 			errBuildingContainer,
@@ -168,8 +165,7 @@ func buildContainer(
 	}
 }
 
-// buildContainerDocker builds a container using native docker build.
-func buildContainerDocker(
+func buildContainerNatively(
 	envs Envs,
 	spec forge.BuildSpec,
 	version, timestamp string,
@@ -184,120 +180,57 @@ func buildContainerDocker(
 
 	printBuildStart(out, spec.Name)
 
-	wd := contextDir
-
-	// Build image tags
-	imageWithVersion := fmt.Sprintf("%s:%s", spec.Name, version)
-	imageLatest := fmt.Sprintf("%s:latest", spec.Name)
-
-	// Build using docker build
-	cmd := exec.Command("docker", "build",
-		"-f", spec.Src,
-		"-t", imageWithVersion,
-		"-t", imageLatest,
-		wd,
-	)
-
-	// Add build args if provided
+	args := []string{"build", "-f", spec.Src, "-t", spec.Name + ":" + version, "-t", spec.Name + ":latest", contextDir}
 	for _, buildArg := range envs.BuildArgs {
-		cmd.Args = append(cmd.Args, "--build-arg", buildArg)
+		args = append(args, "--build-arg", buildArg)
 	}
 
-	if err := runCmd(cmd, isMCPMode); err != nil {
+	if err := repeatWhileImagesDisappear(func(stderr io.Writer) error {
+		build := exec.Command(envs.BuildEngine, args...)
+		build.Stdout, build.Stderr = out, stderr
+
+		return build.Run()
+	}); err != nil {
 		return flaterrors.Join(err, errBuildingContainer)
 	}
 
-	// Detect dependencies after successful build
 	var dependencies []forge.ArtifactDependency
 	var detectorEngines []string
 	var dependsOnSpec []forge.DependsOnSpec
 
 	dependsOn, err := forge.ParseDependsOn(spec.Spec)
 	if err != nil {
-		// ParseDependsOn error: log and skip detection (don't fail build)
 		_, _ = fmt.Fprintf(out, "Warning: failed to parse dependsOn: %v\n", err)
 		_, _ = fmt.Fprintf(out, "   Skipping dependency detection\n")
 	} else if len(dependsOn) > 0 {
-		// Call dependency detection
 		dependencies, detectorEngines, err = detectDependenciesFromSpec(dependsOn, spec)
 		if err != nil {
-			// Detection failed - FAIL the build
 			return flaterrors.Join(err, errBuildingContainer)
 		}
 		dependsOnSpec = dependsOn
 	}
 
-	// Add to artifact store
 	addArtifactToStore(store, spec.Name, version, timestamp, dependencies, detectorEngines, dependsOnSpec)
 
 	printBuildSuccess(out, spec.Name, version)
 	return nil
 }
 
-// buildContainerPodman builds a container using native podman build.
-func buildContainerPodman(
-	envs Envs,
-	spec forge.BuildSpec,
-	version, timestamp string,
-	store *forge.ArtifactStore,
-	isMCPMode bool,
-	contextDir string,
-) error {
-	out := os.Stdout
-	if isMCPMode {
-		out = os.Stderr
-	}
+const triesOfOneCommand = 5
 
-	printBuildStart(out, spec.Name)
+var anImageDisappeared = regexp.MustCompile(`(?m)^Error: (checking if cached image exists from a previous build: getting top layer info: layer not known|reading image "[0-9a-f]{64}": locating image with ID "[0-9a-f]{64}": image not known)$`)
 
-	wd := contextDir
+func repeatWhileImagesDisappear(run func(stderr io.Writer) error) error {
+	for try := 1; ; try++ {
+		var answer bytes.Buffer
 
-	// Build image tags
-	imageWithVersion := fmt.Sprintf("%s:%s", spec.Name, version)
-	imageLatest := fmt.Sprintf("%s:latest", spec.Name)
-
-	// Build using podman build
-	cmd := exec.Command("podman", "build",
-		"-f", spec.Src,
-		"-t", imageWithVersion,
-		"-t", imageLatest,
-		wd,
-	)
-
-	// Add build args if provided
-	for _, buildArg := range envs.BuildArgs {
-		cmd.Args = append(cmd.Args, "--build-arg", buildArg)
-	}
-
-	if err := runCmd(cmd, isMCPMode); err != nil {
-		return flaterrors.Join(err, errBuildingContainer)
-	}
-
-	// Detect dependencies after successful build
-	var dependencies []forge.ArtifactDependency
-	var detectorEngines []string
-	var dependsOnSpec []forge.DependsOnSpec
-
-	dependsOn, err := forge.ParseDependsOn(spec.Spec)
-	if err != nil {
-		// ParseDependsOn error: log and skip detection (don't fail build)
-		_, _ = fmt.Fprintf(out, "Warning: failed to parse dependsOn: %v\n", err)
-		_, _ = fmt.Fprintf(out, "   Skipping dependency detection\n")
-	} else if len(dependsOn) > 0 {
-		// Call dependency detection
-		dependencies, detectorEngines, err = detectDependenciesFromSpec(dependsOn, spec)
-		if err != nil {
-			// Detection failed - FAIL the build
-			return flaterrors.Join(err, errBuildingContainer)
+		err := run(io.MultiWriter(os.Stderr, &answer))
+		if err == nil || try == triesOfOneCommand || !anImageDisappeared.Match(answer.Bytes()) {
+			return err
 		}
-		dependsOnSpec = dependsOn
+
+		log.Printf("Another process deleted an image during try %d of %d, starting the command again", try, triesOfOneCommand)
 	}
-
-	// Add to artifact store
-	addArtifactToStore(store, spec.Name, version, timestamp, dependencies, detectorEngines, dependsOnSpec)
-
-	printBuildSuccess(out, spec.Name, version)
-	return nil
 }
 
 const kanikoRuntime = "docker"

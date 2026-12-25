@@ -339,6 +339,10 @@ testCases:
                 spec:
                   env:
                     GOOS: windows
+              - name: with-alias
+                src: ./cmd/app
+                dest: ./build/bin
+                engine: "alias://for-windows"
             test:
               - name: programs
                 runner: "forge://generic-test-runner"
@@ -347,6 +351,18 @@ testCases:
                   args:
                     - "-c"
                     - "for name in plain with-args with-env; do ./build/bin/$name; done 2> said.txt"
+              - name: wrong-key
+                runner: "forge://generic-test-runner"
+                spec:
+                  comand: sh
+            engines:
+              - alias: for-windows
+                type: builder
+                builder:
+                  - engine: "forge://go-build"
+                    spec:
+                      env:
+                        GOOS: windows
       - *module
       - command: write-file
         input:
@@ -397,7 +413,28 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "the key platforms of the build entry names the platform"
+              - "forge.yaml:29:15: the value \"windows\" is unknown, the values are set by the key platforms of the build entry"
+      - mode: cli
+        command: build
+        input:
+          _args:
+            - with-alias
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge.yaml:53:19: the value \"windows\" is unknown, the values are set by the key platforms of the build entry"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - run
+            - wrong-key
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "forge.yaml:45:7: the key \"comand\" is unknown"
 
   - name: "a program that does not compile fails the build"
     setup:

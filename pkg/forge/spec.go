@@ -93,8 +93,8 @@ func (s *Spec) Validate() error {
 	}
 
 	for _, written := range s.addressesOfEngines() {
-		if shown := allowlist.WithoutLogin(written.address); shown != written.address {
-			errs.AddErrorf("%s: the address %s holds a login, remove the login", written.place, shown)
+		if err := allowlist.RefuseLogin(written.address); err != nil {
+			errs.AddErrorf("%s: %w", written.place, err)
 		}
 	}
 

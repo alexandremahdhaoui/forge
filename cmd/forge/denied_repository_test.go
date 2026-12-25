@@ -176,11 +176,18 @@ func TestARefusedAddressNeverShowsItsPassword(t *testing.T) {
 
 	for _, args := range [][]string{
 		{"clone", "https://user:SECRET@evil.com/a/b.git", "here"},
+		{"clone", "https://SECRET@evil.com", "here"},
+		{"clone", "SECRET@evil.com", "here"},
+		{"clone", "https://evil.com/a/b.git?token=SECRET", "here"},
 		{"run", "user.name:SECRET@evil.com/a/b"},
+		{"run", "SECRET@evil.com/a/b"},
+		{"run", "evil.com/a/b?token=SECRET"},
+		{"run", "evil.com/a/b#SECRET"},
+		{"run", "https://user:SECRET@evil.com/a/b"},
 	} {
 		output, err := directory.forge(t, "", args...)
 		assert.Error(t, err)
-		assert.Contains(t, output, "evil.com/a/b")
+		assert.Contains(t, output, "evil.com")
 		assert.NotContains(t, output, "SECRET")
 	}
 }

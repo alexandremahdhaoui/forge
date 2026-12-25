@@ -14,7 +14,11 @@
 
 package forge
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
+)
 
 // Build holds the list of artifacts to build
 type Build []BuildSpec
@@ -85,6 +89,10 @@ func ParseDependsOn(spec map[string]interface{}) ([]DependsOnSpec, error) {
 		engine, ok := itemMap["engine"].(string)
 		if !ok || engine == "" {
 			return nil, fmt.Errorf("dependsOn[%d].engine is required and must be a string", i)
+		}
+
+		if err := allowlist.RefuseLogin(engine); err != nil {
+			return nil, fmt.Errorf("dependsOn[%d].engine: %w", i, err)
 		}
 
 		specMap, _ := itemMap["spec"].(map[string]interface{})

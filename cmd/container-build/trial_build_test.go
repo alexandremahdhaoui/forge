@@ -17,8 +17,12 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
+	"io"
 	"os"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,6 +62,26 @@ func newTrialBuild(t *testing.T, buildEngine, lines string) *trialBuild {
 
 func (b *trialBuild) build() error {
 	return buildContainer(b.envs, b.spec, "v1", "2024-01-01T00:00:00Z", &b.store, true, b.directory)
+}
+
+func (b *trialBuild) lines(t *testing.T, args ...string) []string {
+	t.Helper()
+
+	var output bytes.Buffer
+
+	require.NoError(t, repeatWhileImagesDisappear(func(stderr io.Writer) error {
+		output.Reset()
+
+		list := exec.Command(b.runtime, args...)
+		list.Stdout, list.Stderr = &output, stderr
+
+		return list.Run()
+	}))
+
+	lines := strings.Fields(output.String())
+	slices.Sort(lines)
+
+	return slices.Compact(lines)
 }
 
 func namesIn(t *testing.T, directory string) []string {

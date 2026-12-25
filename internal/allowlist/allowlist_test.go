@@ -26,6 +26,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -418,30 +419,40 @@ func TestAMachineWithoutAHomeDirectoryKeepsTheDefault(t *testing.T) {
 func TestARefusedAddressIsPrintedWithoutItsPassword(t *testing.T) {
 	allow(t)
 
-	for address, shown := range map[string]string{
-		"https://user:SECRET@evil.com/a/b.git":          "https://evil.com/a/b.git",
-		"https://SECRET@evil.com/a/b.git":               "https://evil.com/a/b.git",
-		"https://evil.com/a/b.git?token=SECRET":         "https://evil.com/a/b.git",
-		"https://user:SEC/SECRET@evil.com/a/b.git":      "https://evil.com/a/b.git",
-		"https://user:SEC/SECRET":                       "https://",
-		"https://evil.com/user:SECRET@evil.com/a/b.git": "https://evil.com/a/b.git",
-		"https:/user:SECRET@evil.com/a/b.git":           "evil.com/a/b.git",
-		"user:SECRET@evil.com:a/b.git":                  "evil.com:a/b.git",
-		"user:SECRET@evil.com/a/b":                      "evil.com/a/b",
-		"git@evil.com:a/b.git":                          "git@evil.com:a/b.git",
-		"evil.com/a/b/cmd/tool@v1.0.0":                  "evil.com/a/b/cmd/tool@v1.0.0",
-		"forge://evil.com/a/b/cmd/tool@v1.0.0":          "forge://evil.com/a/b/cmd/tool@v1.0.0",
-		"https://evil.com:8443/a/b.git":                 "https://evil.com:8443/a/b.git",
-		"/home/user/a@b":                                "/home/user/a@b",
-	} {
-		assert.Equal(t, shown, WithoutLogin(address), address)
+	for _, test := range sharedCases(t).Addresses {
+		assert.Equal(t, test.Shown, WithoutLogin(test.Address), test.Address)
 
-		for _, err := range []error{Address(address), Remote(address)} {
-			require.Error(t, err, address)
-			assert.NotContains(t, err.Error(), "SECRET", address)
+		for _, err := range []error{Address(test.Address), Remote(test.Address)} {
+			require.Error(t, err, test.Address)
+			assert.NotContains(t, err.Error(), "SECRET", test.Address)
 		}
 	}
 
 	allow(t, "https://user:SECRET@evil.com/a/b")
 	assert.NotContains(t, Address("evil.com/a/b").Error(), "SECRET")
+}
+
+func TestTheAnswerOfAProgramShowsNoPartOfTheLogin(t *testing.T) {
+	for _, test := range sharedCases(t).Answers {
+		assert.Equal(t, test.Shown, TextWithoutLogin(test.Answer, test.Address))
+	}
+}
+
+type casesOfAddresses struct {
+	Addresses []struct{ Address, Shown string }
+	Answers   []struct{ Address, Answer, Shown string }
+}
+
+func sharedCases(t *testing.T) casesOfAddresses {
+	t.Helper()
+
+	content, err := os.ReadFile(filepath.Join("testdata", "addresses.yaml"))
+	require.NoError(t, err)
+
+	var cases casesOfAddresses
+	require.NoError(t, yaml.Unmarshal(content, &cases))
+	require.NotEmpty(t, cases.Addresses)
+	require.NotEmpty(t, cases.Answers)
+
+	return cases
 }

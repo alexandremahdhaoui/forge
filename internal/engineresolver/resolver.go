@@ -56,7 +56,7 @@ func ParseEngineURI(engineURI, forgeVersion string) (engineType string, inv Invo
 	}
 
 	if strings.HasPrefix(engineURI, "go://") {
-		return "", Invocation{}, fmt.Errorf("%s: %s", engineURI, GoSchemeError)
+		return "", Invocation{}, fmt.Errorf("%s: %s", allowlist.WithoutLogin(engineURI), GoSchemeError)
 	}
 
 	inv, err = ResolveForgeURI(engineURI, forgeVersion)
@@ -104,7 +104,11 @@ func ResolveForgeURI(engineURI, forgeVersion string) (Invocation, error) {
 
 func Locate(engineURI, forgeVersion string) (Engine, error) {
 	if !strings.HasPrefix(engineURI, "forge://") {
-		return Engine{}, fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", engineURI)
+		return Engine{}, fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", allowlist.WithoutLogin(engineURI))
+	}
+
+	if err := allowlist.RefuseLogin(engineURI); err != nil {
+		return Engine{}, err
 	}
 
 	path := strings.TrimPrefix(engineURI, "forge://")

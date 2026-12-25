@@ -148,39 +148,6 @@ func isAddress(address string) bool {
 	return addressForm.MatchString(address) && path.Clean(address) == address
 }
 
-func WithoutLogin(address string) string {
-	scheme, rest, hasScheme := strings.Cut(address, "://")
-	if !hasScheme {
-		scheme, rest = "", address
-	}
-
-	isOfTheWeb := hasScheme && scheme != "forge" && scheme != "alias"
-	authority, _, _ := strings.Cut(rest, "/")
-
-	if at := strings.LastIndex(rest, "@"); at >= 0 && strings.Contains(rest[:at], ":") {
-		rest = rest[at+1:]
-	} else if isOfTheWeb {
-		rest = rest[strings.LastIndex(authority, "@")+1:]
-	}
-
-	if !hasScheme {
-		return rest
-	}
-
-	shown := scheme + "://" + rest
-	if !isOfTheWeb {
-		return shown
-	}
-
-	if _, err := url.Parse(shown); err != nil {
-		return scheme + "://"
-	}
-
-	shown, _, _ = strings.Cut(shown, "?")
-
-	return shown
-}
-
 func splitRemote(remote string) (string, string, bool) {
 	if strings.Contains(remote, "://") {
 		parsed, err := url.Parse(remote)

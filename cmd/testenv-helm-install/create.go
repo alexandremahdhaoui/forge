@@ -360,7 +360,8 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 			return "", nil, fmt.Errorf("git clone timed out after 5 minutes")
 		}
 		return "", nil, fmt.Errorf(
-			"failed to clone git repository %s: %w, output: %s", allowlist.WithoutLogin(chart.Url), err, string(output),
+			"failed to clone git repository %s: %w, output: %s",
+			allowlist.WithoutLogin(chart.Url), err, allowlist.TextWithoutLogin(string(output), chart.Url),
 		)
 	}
 
@@ -428,7 +429,7 @@ func privateHelmRepo(repoURL string) (environment []string, cleanup func(), err 
 
 	if output, err := cmd.CombinedOutput(); err != nil {
 		cleanup()
-		answer := strings.ReplaceAll(strings.TrimSpace(string(output)), repoURL, shown)
+		answer := allowlist.TextWithoutLogin(strings.TrimSpace(string(output)), repoURL)
 		return nil, nil, fmt.Errorf("adding helm repository %s: %w: %s", shown, err, answer)
 	}
 
@@ -638,7 +639,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 
 		s3Client, err := setupS3Auth(kubeconfigPath, chart)
 		if err != nil {
-			return fmt.Errorf("failed to setup S3 auth: %w", err)
+			return fmt.Errorf("failed to setup S3 auth: %s", allowlist.TextWithoutLogin(err.Error(), chart.Url))
 		}
 
 		tmpDir, err := os.MkdirTemp("", "helm-s3-*")
@@ -652,7 +653,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 
 		chartPath, err := downloadFromS3(s3Client, chart, tmpDir)
 		if err != nil {
-			return fmt.Errorf("failed to download chart from S3: %w", err)
+			return fmt.Errorf("failed to download chart from S3: %s", allowlist.TextWithoutLogin(err.Error(), chart.Url))
 		}
 
 		chartRef = chartPath
@@ -775,7 +776,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 		args = append(args, "--values", valuesTempFile)
 	}
 
-	log.Printf("Running: helm %s", strings.ReplaceAll(strings.Join(args, " "), chartRef, allowlist.WithoutLogin(chartRef)))
+	log.Printf("Running: helm %s", allowlist.TextWithoutLogin(strings.Join(args, " "), chart.Url))
 
 	helmTimeout, err := time.ParseDuration(timeout)
 	if err != nil {
@@ -794,7 +795,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 		if ctx.Err() == context.DeadlineExceeded {
 			return fmt.Errorf("helm install timed out after %v", contextTimeout)
 		}
-		return fmt.Errorf("helm install failed: %w, output: %s", err, string(output))
+		return fmt.Errorf("helm install failed: %w, output: %s", err, allowlist.TextWithoutLogin(string(output), chart.Url))
 	}
 
 	log.Printf("Chart installed successfully: %s", releaseName)
@@ -993,7 +994,7 @@ func setupOCIAuth(kubeconfigPath string, chart ChartSpec) (cleanup func(), err e
 		return func() {}, nil
 	}
 
-	registry, err := extractRegistryFromOCI(chart.Url)
+	registry, err := extractRegistryFromOCI(allowlist.WithoutLogin(chart.Url))
 	if err != nil {
 		return nil, fmt.Errorf("failed to extract registry from OCI URL: %w", err)
 	}

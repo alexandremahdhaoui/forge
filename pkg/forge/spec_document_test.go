@@ -222,7 +222,25 @@ func TestAnAddressOfAnEngineThatHoldsALoginIsRefusedWithoutTheLogin(t *testing.T
 	} {
 		refusal := refusalOf(t, head+text)
 		require.Contains(t, refusal, place+": the address ", place)
-		require.Contains(t, refusal, "://evil.com/a/b holds a login, remove the login", place)
+		require.Contains(t, refusal, "://evil.com/a/b holds a login, a query, a fragment or a wrong host", place)
 		require.NotContains(t, refusal, "SECRET", place)
+	}
+
+	for _, address := range []string{"forge://SECRET@evil.com/a/b", "forge://user%3ASECRET@evil.com/a/b", "forge://evil.com/a/b?token=SECRET"} {
+		refusal := refusalOf(t, head+"build:\n  - name: a\n    src: .\n    engine: "+address+"\n")
+		require.Contains(t, refusal, "build[0].engine: the address forge://evil.com/a/b holds a login")
+		require.NotContains(t, refusal, "SECRET")
+	}
+}
+
+func TestTheAddressOfADependencyDetectorHoldsNoLogin(t *testing.T) {
+	_, err := ParseDependsOn(map[string]any{"dependsOn": []any{map[string]any{"engine": "forge://SECRET@evil.com/a/b"}}})
+	require.ErrorContains(t, err, "dependsOn[0].engine: the address forge://evil.com/a/b holds a login")
+}
+
+func TestAnAddressWithAPortAndAVersionHoldsNoLogin(t *testing.T) {
+	for _, address := range []string{"forge://git.example.com:8443/a/b/cmd/x@v1.0.0", "forge://go-build@v1.0.0"} {
+		_, err := readText(t, head+"build:\n  - name: a\n    src: .\n    engine: "+address+"\n")
+		require.NoError(t, err, address)
 	}
 }

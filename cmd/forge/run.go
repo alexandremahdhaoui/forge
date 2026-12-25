@@ -40,9 +40,13 @@ func runRun(args []string) error {
 		return fmt.Errorf("run needs a target: a runnable name, a ./path, or a module path")
 	}
 
+	if err := allowlist.RefuseLogin(target); err != nil {
+		return fmt.Errorf("forge does not run it: %w", err)
+	}
+
 	if forgepath.IsExternalModule(target) {
 		if err := allowlist.Address(target); err != nil {
-			return fmt.Errorf("forge does not run %s: %w", allowlist.WithoutLogin(target), err)
+			return fmt.Errorf("forge does not run %s: %w", target, err)
 		}
 	}
 
@@ -72,7 +76,8 @@ func cloneSource(args []string) (string, bool) {
 			i++
 		case !strings.HasPrefix(args[i], "-"):
 			source := args[i]
-			if at := strings.LastIndex(source, "@"); at > strings.LastIndex(source, "/") {
+			at := strings.LastIndex(source, "@")
+			if at > strings.LastIndex(source, "/") && allowlist.RefuseLogin(source) == nil {
 				source = source[:at]
 			}
 
