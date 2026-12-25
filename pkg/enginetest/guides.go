@@ -104,7 +104,7 @@ func mistakesOfAnExample(block, forgeYAML string, engines []string) []string {
 	var mistakes []string
 
 	for _, address := range addressOfAnEngine.FindAllString(block, -1) {
-		if _, _, err := engineresolver.ParseEngineURI(address, "v1.0.0"); err != nil && strings.Contains(err.Error(), "forge no longer has the engine") {
+		if _, _, err := engineresolver.ParseEngineURI(address, "v1.0.0"); errors.Is(err, engineresolver.ErrRemovedEngine) {
 			mistakes = append(mistakes, err.Error())
 		}
 	}
