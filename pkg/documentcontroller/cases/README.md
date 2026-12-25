@@ -171,7 +171,7 @@ mark       = one of ! " # $ % & ' ( ) * + , - . / : ; = ? @ [ \ ] ^ _ ` { | } ~
 - `^` and `$` stand for the start and the end of the whole text. `.` stands for every character except `\n`.
 - Brackets hold at least 1 and at most 100 entries. A range does not end before it starts.
 - A group name stands once in a pattern. Groups stand inside each other for at most 100 levels.
-- A pattern stands for at most 1000 characters. A repetition multiplies its value with the largest count, so `(a{100}){100}` stands for 10000 characters.
+- A pattern stands for at most 1000 characters. Each `^`, `$` and `|` counts as one character. Brackets count as one character, and an empty group counts as one character. A repetition multiplies its value with the largest count, so `(a{100}){100}` stands for 10000 characters.
 
 `\p{L}` is not part of the grammar, because the libraries know different versions of Unicode. Write the ranges of the letters in its place, such as `[A-Za-zÀ-ÖØ-öø-ÿ]`.
 

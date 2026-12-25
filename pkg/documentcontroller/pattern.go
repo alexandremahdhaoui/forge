@@ -99,6 +99,7 @@ func (r *patternReader) branches(depth int) (characters int, err error) {
 			return characters, nil
 		case '|', '^', '$':
 			r.at++
+			characters++
 			repeatable = 0
 		case '*', '+', '?', '{':
 			times, err := r.repetition(repeatable > 0)

@@ -40,6 +40,7 @@ func TestAPatternOutsideOfTheGrammarIsRefusedWithItsPlace(t *testing.T) {
 		brace = `write \{ for the character {, or {2}, {2,} or {2,5} behind a character for a repetition`
 		group = `write (, (?: or (?P<name> for a group`
 		ends  = `a range starts and ends with one character`
+		long  = `the pattern stands for more than 1000 characters`
 	)
 
 	for _, refused := range []struct {
@@ -50,7 +51,20 @@ func TestAPatternOutsideOfTheGrammarIsRefusedWithItsPlace(t *testing.T) {
 		{`{name}`, 1, brace},
 		{`a{02}`, 2, brace},
 		{`a{5,2}`, 2, `the repetition {5,2} ends before it starts`},
-		{`(a{100}){100}`, 9, `the pattern stands for more than 1000 characters`},
+		{`a**`, 3, `the repetition * has nothing to repeat`},
+		{`a^*`, 3, `the repetition * has nothing to repeat`},
+		{`(a{100}){100}`, 9, long},
+		{`a{1001}`, 2, long},
+		{`(aa){10000000000000000000000}`, 5, long},
+		{`(a{0}a){501}`, 8, long},
+		{strings.Repeat("a", 1001), 1001, long},
+		{strings.Repeat("^", 1001), 1001, long},
+		{`(` + strings.Repeat("^", 501) + `){2}`, 504, long},
+		{`(` + strings.Repeat("$", 501) + `){2}`, 504, long},
+		{`(` + strings.Repeat("|", 501) + `){2}`, 504, long},
+		{`(()){1001}`, 5, long},
+		{strings.Repeat("(", 101) + "a" + strings.Repeat(")", 101), 101, `the groups stand deeper than 100 levels`},
+		{`[` + strings.Repeat("a", 101) + `]`, 102, `the brackets hold more than 100 entries`},
 		{`é+?`, 3, `the repetition ? has nothing to repeat`},
 		{`(?=a)`, 1, group},
 		{`(?ii)a`, 1, group},
@@ -78,7 +92,8 @@ func TestAPatternOutsideOfTheGrammarIsRefusedWithItsPlace(t *testing.T) {
 func TestAPatternOfTheGrammarIsAccepted(t *testing.T) {
 	for _, pattern := range []string{
 		`\{name\}`, `a{0,2}`, `a{10,}`, `(?:a|b)+`, `(?P<a_1>b)(?P<A>c)`, `[{}(?i)]+`, `[a-]`, `[-a\-/]`, `[\w.\-\[\]]{1,3}`,
-		`^[^/]+/[^/]+$`, `\\Q`, `()a`, `a|`, `[^^]`,
+		`^[^/]+/[^/]+$`, `\\Q`, `()a`, `a|`, `[^^]`, `a{1000}`, `(){1000}`, strings.Repeat("a", 1000), `(` + strings.Repeat("^", 500) + `){2}`,
+		strings.Repeat("(", 100) + "a" + strings.Repeat(")", 100), `[` + strings.Repeat("a", 100) + `]`,
 	} {
 		assert.Empty(t, messagesOf("pattern: '"+pattern+"'"), pattern)
 	}
