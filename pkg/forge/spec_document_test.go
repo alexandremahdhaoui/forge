@@ -208,3 +208,21 @@ func TestAnEmptyFileLacksEveryRequiredKey(t *testing.T) {
 	require.Contains(t, message, `forge.yaml:1:1: the key "artifactStorePath" is missing`)
 	require.Contains(t, message, `forge.yaml:1:1: the key "name" is missing`)
 }
+
+func TestAnAddressOfAnEngineThatHoldsALoginIsRefusedWithoutTheLogin(t *testing.T) {
+	const login = "forge://user:SECRET@evil.com/a/b"
+
+	for place, text := range map[string]string{
+		"build[0].engine":              "build:\n  - name: a\n    src: .\n    engine: https://user:SECRET@evil.com/a/b\n",
+		"test[0].runner":               "test:\n  - name: a\n    runner: " + login + "\n",
+		"test[0].testenv":              "test:\n  - name: a\n    runner: forge://go-test\n    testenv: " + login + "\n",
+		"engines[0].engine":            "engines:\n  - alias: a\n    engine: " + login + "\n",
+		"engines[0].builder[0].engine": "engines:\n  - alias: a\n    type: builder\n    builder:\n      - engine: " + login + "\n",
+		"engines[0].testenv[0].engine": "engines:\n  - alias: a\n    type: testenv\n    testenv:\n      - engine: " + login + "\n",
+	} {
+		refusal := refusalOf(t, head+text)
+		require.Contains(t, refusal, place+": the address ", place)
+		require.Contains(t, refusal, "://evil.com/a/b holds a login, remove the login", place)
+		require.NotContains(t, refusal, "SECRET", place)
+	}
+}

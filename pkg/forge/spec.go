@@ -16,8 +16,10 @@ package forge
 
 import (
 	"errors"
+	"fmt"
 	"os"
 
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/flaterrors"
 )
@@ -90,7 +92,49 @@ func (s *Spec) Validate() error {
 		}
 	}
 
+	for _, written := range s.addressesOfEngines() {
+		if shown := allowlist.WithoutLogin(written.address); shown != written.address {
+			errs.AddErrorf("%s: the address %s holds a login, remove the login", written.place, shown)
+		}
+	}
+
 	return errs.ErrorOrNil()
+}
+
+type addressOfEngine struct {
+	place   string
+	address string
+}
+
+func (s *Spec) addressesOfEngines() []addressOfEngine {
+	var all []addressOfEngine
+
+	add := func(address, place string, indexes ...any) {
+		all = append(all, addressOfEngine{place: fmt.Sprintf(place, indexes...), address: address})
+	}
+
+	for i, entry := range s.Build {
+		add(entry.Engine, "build[%d].engine", i)
+	}
+
+	for i, stage := range s.Test {
+		add(stage.Runner, "test[%d].runner", i)
+		add(stage.Testenv, "test[%d].testenv", i)
+	}
+
+	for i, alias := range s.Engines {
+		add(alias.Engine, "engines[%d].engine", i)
+
+		for j, item := range alias.Builder {
+			add(item.Engine, "engines[%d].builder[%d].engine", i, j)
+		}
+
+		for j, item := range alias.Testenv {
+			add(item.Engine, "engines[%d].testenv[%d].engine", i, j)
+		}
+	}
+
+	return all
 }
 
 // OwnedBuilds maps every build entry a test stage needs to that stage. An

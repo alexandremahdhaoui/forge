@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"gopkg.in/yaml.v3"
@@ -349,7 +350,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 	args := buildGitCloneCommand(chart.Url, cloneDir, ref, refType)
 	cmd := gitutil.Command(ctx, destDir, args...)
 
-	log.Printf("Cloning git repository: %s (ref: %s, type: %s)", chart.Url, ref, refType)
+	log.Printf("Cloning git repository: %s (ref: %s, type: %s)", allowlist.WithoutLogin(chart.Url), ref, refType)
 	startTime := time.Now()
 
 	output, err := cmd.CombinedOutput()
@@ -359,7 +360,7 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 			return "", nil, fmt.Errorf("git clone timed out after 5 minutes")
 		}
 		return "", nil, fmt.Errorf(
-			"failed to clone git repository %s: %w, output: %s", chart.Url, err, string(output),
+			"failed to clone git repository %s: %w, output: %s", allowlist.WithoutLogin(chart.Url), err, string(output),
 		)
 	}
 
@@ -407,9 +408,11 @@ func cloneGitRepository(chart ChartSpec, destDir string) (chartPath string, clea
 }
 
 func privateHelmRepo(repoURL string) (environment []string, cleanup func(), err error) {
+	shown := allowlist.WithoutLogin(repoURL)
+
 	directory, err := os.MkdirTemp("", "helm-repo-*")
 	if err != nil {
-		return nil, nil, fmt.Errorf("creating directory for helm repository %s: %w", repoURL, err)
+		return nil, nil, fmt.Errorf("creating directory for helm repository %s: %w", shown, err)
 	}
 	cleanup = func() { _ = os.RemoveAll(directory) }
 
@@ -425,7 +428,8 @@ func privateHelmRepo(repoURL string) (environment []string, cleanup func(), err 
 
 	if output, err := cmd.CombinedOutput(); err != nil {
 		cleanup()
-		return nil, nil, fmt.Errorf("adding helm repository %s: %w: %s", repoURL, err, strings.TrimSpace(string(output)))
+		answer := strings.ReplaceAll(strings.TrimSpace(string(output)), repoURL, shown)
+		return nil, nil, fmt.Errorf("adding helm repository %s: %w: %s", shown, err, answer)
 	}
 
 	return environment, cleanup, nil
@@ -625,7 +629,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 		}
 
 		chartRef = chart.Url
-		log.Printf("Using OCI chart: %s", chartRef)
+		log.Printf("Using OCI chart: %s", allowlist.WithoutLogin(chartRef))
 
 	case "s3":
 		if err := validateS3Source(chart); err != nil {
@@ -771,7 +775,7 @@ func installChart(chart ChartSpec, kubeconfigPath string) error {
 		args = append(args, "--values", valuesTempFile)
 	}
 
-	log.Printf("Running: helm %v", args)
+	log.Printf("Running: helm %s", strings.ReplaceAll(strings.Join(args, " "), chartRef, allowlist.WithoutLogin(chartRef)))
 
 	helmTimeout, err := time.ParseDuration(timeout)
 	if err != nil {
