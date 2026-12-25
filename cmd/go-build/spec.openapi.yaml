@@ -35,3 +35,14 @@ components:
           additionalProperties:
             type: string
           description: Environment variables to set for the build (optional)
+          properties:
+            GOOS:
+              type: string
+              description: Refused, because the key platforms of the build entry names the platform
+              enum:
+                - none, because the key platforms of the build entry names the platform
+            GOARCH:
+              type: string
+              description: Refused, because the key platforms of the build entry names the platform
+              enum:
+                - none, because the key platforms of the build entry names the platform
