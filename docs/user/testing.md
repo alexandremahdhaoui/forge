@@ -88,7 +88,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 
 test:
   - name: integration

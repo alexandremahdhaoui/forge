@@ -18,6 +18,12 @@ Build container images using Docker, Podman, or Kaniko
 - **Required:** No
 - **Description:** Build context path (optional)
 
+### `dependsOn`
+
+- **Type:** `array of `
+- **Required:** No
+- **Description:** Dependency detectors that name the files of the image. forge skips the build when none of these files changed (optional)
+
 ### `dockerfile`
 
 - **Type:** `string`

@@ -340,7 +340,7 @@ func (c *testenvCommands) orchestrateCreate(config forge.Spec, setupAlias string
 		}
 
 		var envPropagation *forge.EnvPropagation
-		if envPropSpec, exists := subengine.Spec["envPropagation"]; exists {
+		if envPropSpec, exists := subengine.Spec[keyOfTestenv]; exists {
 			var err error
 			envPropagation, err = extractEnvPropagation(envPropSpec)
 			if err != nil {
@@ -361,8 +361,8 @@ func (c *testenvCommands) orchestrateCreate(config forge.Spec, setupAlias string
 			"env":      envTracker.ToMap(),
 		}
 
-		if len(specToUse) > 0 {
-			params["spec"] = specToUse
+		if ofTheEngine := specOfTheEngine(specToUse); len(ofTheEngine) > 0 {
+			params["spec"] = ofTheEngine
 		}
 
 		if envPropagation != nil {

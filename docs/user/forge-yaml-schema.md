@@ -113,7 +113,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true  # Enable for this test environment
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
           imagePullSecretNamespaces:
             - default
             - my-app-namespace
@@ -187,7 +188,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 ```
 
 **TestenvEngineSpec Fields:**
@@ -207,7 +209,7 @@ engines:
       # Engine using forge template expansion (default)
       - engine: "forge://testenv-kind"
         spec:
-          clusterName: "{{.Env.CLUSTER_NAME}}"  # Expanded by forge
+          name: "{{.Env.CLUSTER_NAME}}"  # Expanded by forge
 
       # Engine handling its own templates
       - engine: "forge://testenv-vm"
@@ -428,23 +430,18 @@ build:
         - "-tags=netgo"
         - "-ldflags=-w -s"
       env:
-        GOOS: "linux"
-        GOARCH: "amd64"
         CGO_ENABLED: "0"
 ```
 
 **Example - Cross-Compilation:**
 ```yaml
 build:
-  - name: myapp-darwin-arm64
+  - name: myapp
     src: ./cmd/myapp
     dest: ./build/bin
     engine: forge://go-build
-    spec:
-      env:
-        GOOS: "darwin"
-        GOARCH: "arm64"
-        CGO_ENABLED: "0"
+    platforms:
+      - darwin/arm64
 ```
 
 **Example - Container with Dependency Tracking:**
@@ -968,7 +965,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 
 # Build configuration
 build:

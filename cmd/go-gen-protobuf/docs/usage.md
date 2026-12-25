@@ -33,11 +33,11 @@ forge build
 | `name` | Yes | Build step name |
 | `src` | Yes | Directory containing .proto files |
 | `dest` | Yes | Output directory for generated Go code |
-| `spec.go_opt` | No | Options for --go_opt flag |
-| `spec.go-grpc_opt` | No | Options for --go-grpc_opt flag |
-| `spec.proto_path` | No | Additional proto include paths |
+| `spec.goOpt` | No | Options for --go_opt flag |
+| `spec.goGrpcOpt` | No | Options for --go-grpc_opt flag |
+| `spec.protoPath` | No | Additional proto include paths |
 | `spec.plugin` | No | Additional protoc plugins |
-| `spec.extra_args` | No | Additional protoc arguments |
+| `spec.extraArgs` | No | Additional protoc arguments |
 
 ## How do I use custom protoc options?
 
@@ -48,9 +48,9 @@ build:
     dest: ./api
     engine: forge://go-gen-protobuf
     spec:
-      go_opt: "paths=source_relative"
-      go-grpc_opt: "paths=source_relative"
-      proto_path:
+      goOpt: "paths=source_relative"
+      goGrpcOpt: "paths=source_relative"
+      protoPath:
         - "./vendor/googleapis"
         - "./vendor/grpc-gateway"
 ```

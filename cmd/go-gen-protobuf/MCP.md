@@ -31,11 +31,11 @@ Generate Go code from Protocol Buffer files.
   "dest": "string (required)",
   "engine": "string (required)",
   "spec": {
-    "go_opt": "string (optional, default: paths=source_relative)",
-    "go-grpc_opt": "string (optional, default: paths=source_relative)",
-    "proto_path": "string | string[] (optional)",
+    "goOpt": "string (optional, default: paths=source_relative)",
+    "goGrpcOpt": "string (optional, default: paths=source_relative)",
+    "protoPath": "string[] (optional)",
     "plugin": "string[] (optional)",
-    "extra_args": "string[] (optional)"
+    "extraArgs": "string[] (optional)"
   }
 }
 ```
@@ -48,11 +48,11 @@ Generate Go code from Protocol Buffer files.
 | `src` | Yes | Root directory to search for .proto files (recursive) |
 | `dest` | Yes | Output directory for generated Go files |
 | `engine` | Yes | Must be `forge://go-gen-protobuf` |
-| `spec.go_opt` | No | Value for `--go_opt` (default: `paths=source_relative`) |
-| `spec.go-grpc_opt` | No | Value for `--go-grpc_opt` (default: `paths=source_relative`) |
-| `spec.proto_path` | No | Additional proto import paths (single string or array) |
+| `spec.goOpt` | No | Value for `--go_opt` (default: `paths=source_relative`) |
+| `spec.goGrpcOpt` | No | Value for `--go-grpc_opt` (default: `paths=source_relative`) |
+| `spec.protoPath` | No | List of additional proto import paths |
 | `spec.plugin` | No | Custom protoc plugins in `name=path` format |
-| `spec.extra_args` | No | Additional raw protoc arguments |
+| `spec.extraArgs` | No | Additional raw protoc arguments |
 
 **Output Schema:**
 ```json
@@ -95,8 +95,8 @@ Generate Go code from Protocol Buffer files.
       "dest": "./api",
       "engine": "forge://go-gen-protobuf",
       "spec": {
-        "go_opt": "paths=source_relative",
-        "go-grpc_opt": "paths=source_relative"
+        "goOpt": "paths=source_relative",
+        "goGrpcOpt": "paths=source_relative"
       }
     }
   }
@@ -154,15 +154,15 @@ build:
     dest: ./api
     engine: forge://go-gen-protobuf
     spec:
-      go_opt: "paths=source_relative"
-      go-grpc_opt: "paths=source_relative"
-      proto_path:
+      goOpt: "paths=source_relative"
+      goGrpcOpt: "paths=source_relative"
+      protoPath:
         - "./vendor/googleapis"
         - "./vendor/grpc-gateway"
       plugin:
         - "protoc-gen-go=/go/bin/protoc-gen-go"
         - "protoc-gen-go-grpc=/go/bin/protoc-gen-go-grpc"
-      extra_args:
+      extraArgs:
         - "--experimental_allow_proto3_optional"
 ```
 

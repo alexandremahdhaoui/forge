@@ -19,12 +19,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+const keyOfTestenv = "envPropagation"
 
 func (c *testenvCommands) handleConfigValidate(
 	ctx context.Context,
@@ -89,10 +92,8 @@ func (c *testenvCommands) validateTestenvSpec(ctx context.Context, input mcptype
 			continue
 		}
 
-		subengineSpec := getSubengineConfig(subengine.Engine, subengine.Spec, input.ForgeSpec)
-
 		subInput := mcptypes.ConfigValidateInput{
-			Spec:       subengineSpec,
+			Spec:       specOfTheEngine(subengine.Spec),
 			ForgeSpec:  input.ForgeSpec,
 			ConfigPath: input.ConfigPath,
 			SpecType:   "testenv-subengine",
@@ -236,27 +237,11 @@ func extractSubenginesFromSpec(spec map[string]interface{}) ([]forge.TestenvEngi
 	return subengines, nil
 }
 
-func getSubengineConfig(engineURI string, subengineSpec map[string]interface{}, forgeSpec *forge.Spec) map[string]interface{} {
-	if forgeSpec == nil {
-		return subengineSpec
-	}
+func specOfTheEngine(spec map[string]any) map[string]any {
+	ofTheEngine := maps.Clone(spec)
+	delete(ofTheEngine, keyOfTestenv)
 
-	switch {
-	case engineURI == "forge://testenv-helm-install":
-		return subengineSpec
-
-	case strings.HasPrefix(engineURI, "alias://"):
-		alias := strings.TrimPrefix(engineURI, "alias://")
-		for _, ec := range forgeSpec.Engines {
-			if ec.Alias == alias {
-				return subengineSpec
-			}
-		}
-		return subengineSpec
-
-	default:
-		return subengineSpec
-	}
+	return ofTheEngine
 }
 
 func configValidateInputToParams(input mcptypes.ConfigValidateInput) map[string]any {
