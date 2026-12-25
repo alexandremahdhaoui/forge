@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package integration contains end-to-end integration tests for forge components.
 package integration
 
 import (
@@ -29,12 +28,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
-// TestLazyRebuildFollowsAnyDetectorsRecords pins that the freshness rule
-// reads the record and nothing else: a generator's detector (mocks,
-// openapi) records the files it read and the files it wrote, and forge
-// judges them by digest without knowing which engine wrote them. The test
-// stands in for those detectors by writing the records itself, over files
-// it owns, so a touch can be proven inert and an edit proven decisive.
 func TestLazyRebuildFollowsAnyDetectorsRecords(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -52,7 +45,7 @@ func TestLazyRebuildFollowsAnyDetectorsRecords(t *testing.T) {
 		t.Fatalf("Failed to change to repo root: %v", err)
 	}
 
-	forgeBin := "./build/bin/forge"
+	forgeBin := filepath.Join(t.TempDir(), "forge")
 	buildForge := exec.Command("go", "build", "-o", forgeBin, "./cmd/forge")
 	buildForge.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := buildForge.CombinedOutput(); err != nil {
@@ -96,8 +89,6 @@ build:
 		t.Fatalf("Expected a build, got: %s", out)
 	}
 
-	// The records a generator's detector would write: a config it read and
-	// a file it wrote, both owned by this test.
 	configFile := filepath.Join(t.TempDir(), "generator.yaml")
 	writtenFile := filepath.Join(t.TempDir(), "zz_generated.out.go")
 	for path, content := range map[string]string{configFile: "packages: {}\n", writtenFile: "package out\n"} {

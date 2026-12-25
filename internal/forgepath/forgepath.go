@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package forgepath provides utilities for locating the forge source repository
-// and constructing commands to execute forge tools via `go run`.
 package forgepath
 
 import (
@@ -76,18 +74,11 @@ func LocalCheckout() (string, error) {
 }
 
 var (
-	// Cache for forge repository path to avoid repeated filesystem/command operations
 	cachedForgeRepoPath string
 	cachedForgeRepoErr  error
 	cacheOnce           sync.Once
 )
 
-// FindForgeRepo locates the forge source repository using multiple detection methods.
-// It checks in the following order:
-// 1. Go module cache using `go list -m -f '{{.Dir}}' github.com/alexandremahdhaoui/forge`
-// 2. Walking up from os.Executable() to find forge repository
-//
-// Returns the absolute path to the forge repository or an error if not found.
 func FindForgeRepo() (string, error) {
 	cacheOnce.Do(func() {
 		cachedForgeRepoPath, cachedForgeRepoErr = findForgeRepoUncached()
@@ -95,9 +86,7 @@ func FindForgeRepo() (string, error) {
 	return cachedForgeRepoPath, cachedForgeRepoErr
 }
 
-// findForgeRepoUncached performs the actual forge repository detection without caching.
 func findForgeRepoUncached() (string, error) {
-	// Method 1: Use `go list` to find the module in Go's module cache
 	cmd := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", forgeModule)
 	output, err := cmd.Output()
 	if err == nil {
@@ -107,7 +96,6 @@ func findForgeRepoUncached() (string, error) {
 		}
 	}
 
-	// Method 2: Walk up from os.Executable() to find forge repository
 	execPath, err := os.Executable()
 	if err != nil {
 		return "", fmt.Errorf("failed to get executable path: %w", err)
@@ -130,24 +118,17 @@ func findForgeRepoUncached() (string, error) {
 	return "", fmt.Errorf("forge repository not found (checked: env var, go list, executable path)")
 }
 
-// IsForgeRepo checks if the given directory is the forge repository.
-// It verifies by checking:
-// 1. go.mod exists and contains the forge module path
-// 2. cmd/forge/main.go exists (main forge CLI)
 func IsForgeRepo(dir string) bool {
-	// Check if go.mod exists and contains forge module
 	goModPath := filepath.Join(dir, "go.mod")
 	goModContent, err := os.ReadFile(goModPath)
 	if err != nil {
 		return false
 	}
 
-	// Check if go.mod declares the forge module
 	if !strings.Contains(string(goModContent), forgeModule) {
 		return false
 	}
 
-	// Check if cmd/forge/main.go exists
 	forgeMainPath := filepath.Join(dir, "cmd", "forge", "main.go")
 	if _, err := os.Stat(forgeMainPath); err != nil {
 		return false
@@ -156,36 +137,20 @@ func IsForgeRepo(dir string) bool {
 	return true
 }
 
-// IsForgeModulePath reports whether a full module path points inside the
-// forge repository itself, e.g. github.com/alexandremahdhaoui/forge/cmd/go-build.
 func IsForgeModulePath(path string) bool {
 	return path == forgeModule || strings.HasPrefix(path, forgeModule+"/")
 }
 
-// IsExternalModule determines if a module path refers to an external module
-// (i.e., not part of the forge repository).
-//
-// Returns true for external module paths like:
-//   - github.com/user/repo/cmd/tool
-//   - gitlab.com/org/project/pkg/util
-//
-// Returns false for:
-//   - Short names (testenv-kind, go-build)
-//   - Local paths (./cmd/tool, ../pkg/util) - these should be handled separately
-//   - Empty paths
 func IsExternalModule(path string) bool {
 	if path == "" {
 		return false
 	}
-	// Local paths are not external modules (handled by run-local mode)
 	if strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../") {
 		return false
 	}
-	// Short names without "/" are internal forge packages
 	if !strings.Contains(path, "/") {
 		return false
 	}
-	// Check if first segment contains "." (e.g., github.com, gitlab.com)
 	firstSlash := strings.Index(path, "/")
 	firstSegment := path[:firstSlash]
 	return strings.Contains(firstSegment, ".")
@@ -371,8 +336,6 @@ func findGoWork() string {
 	return root.Path()
 }
 
-// parseGoWorkUseDirs extracts directory paths from go.work use directives.
-// Handles both single-line `use ./foo` and block `use ( ./foo \n ./bar )` syntax.
 func parseGoWorkUseDirs(content string) []string {
 	var dirs []string
 	lines := strings.Split(content, "\n")
@@ -386,7 +349,6 @@ func parseGoWorkUseDirs(content string) []string {
 				inUseBlock = false
 				continue
 			}
-			// Strip comments
 			if idx := strings.Index(line, "//"); idx >= 0 {
 				line = strings.TrimSpace(line[:idx])
 			}
@@ -411,24 +373,18 @@ func parseGoWorkUseDirs(content string) []string {
 	return dirs
 }
 
-// FindGoWork walks up from CWD looking for a go.work file and returns the
-// directory containing it, or "" if not found.
 func FindGoWork() string {
 	return findGoWork()
 }
 
-// ParseGoWorkUseDirs extracts directory paths from go.work use directives.
-// Handles both single-line `use ./foo` and block `use ( ./foo \n ./bar )` syntax.
 func ParseGoWorkUseDirs(content string) []string {
 	return parseGoWorkUseDirs(content)
 }
 
-// ReadModulePath reads a go.mod file and returns the module path declared in it.
 func ReadModulePath(goModPath string) string {
 	return readModulePath(goModPath)
 }
 
-// readModulePath reads a go.mod file and returns the module path declared in it.
 func readModulePath(goModPath string) string {
 	content, err := os.ReadFile(goModPath)
 	if err != nil {
