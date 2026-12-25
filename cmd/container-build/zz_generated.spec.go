@@ -85,7 +85,7 @@ func DependencyDetectorFromMap(m map[string]interface{}) (*DependencyDetector, e
 		if mapVal, ok := v.(map[string]interface{}); ok {
 			s.Spec = make(map[string]interface{}, len(mapVal))
 			for key, val := range mapVal {
-				s.Spec[key] = val.(interface{})
+				s.Spec[key] = val
 			}
 		} else {
 			return nil, fmt.Errorf("field spec: expected map, got %T", v)

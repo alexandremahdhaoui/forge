@@ -424,7 +424,7 @@ func ChartSpecFromMap(m map[string]interface{}) (*ChartSpec, error) {
 		if mapVal, ok := v.(map[string]interface{}); ok {
 			s.Values = make(map[string]interface{}, len(mapVal))
 			for key, val := range mapVal {
-				s.Values[key] = val.(interface{})
+				s.Values[key] = val
 			}
 		} else {
 			return nil, fmt.Errorf("field values: expected map, got %T", v)

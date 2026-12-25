@@ -754,39 +754,6 @@ func TestForgeIsArray(t *testing.T) {
 	}
 }
 
-func TestForgeArrayItemType(t *testing.T) {
-	tests := []struct {
-		name string
-		prop ForgeProperty
-		want string
-	}{
-		{
-			name: "array of strings",
-			prop: ForgeProperty{IsArray: true, ArrayItemType: "string"},
-			want: "string",
-		},
-		{
-			name: "array of refs",
-			prop: ForgeProperty{IsArray: true, IsArrayOfRef: true, ArrayItemType: "VMResource"},
-			want: "VMResource",
-		},
-		{
-			name: "not array",
-			prop: ForgeProperty{IsArray: false},
-			want: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := forgeArrayItemType(tt.prop)
-			if got != tt.want {
-				t.Errorf("forgeArrayItemType() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestForgeIsMap(t *testing.T) {
 	tests := []struct {
 		name string
@@ -810,39 +777,6 @@ func TestForgeIsMap(t *testing.T) {
 			got := forgeIsMap(tt.prop)
 			if got != tt.want {
 				t.Errorf("forgeIsMap() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestForgeMapValueType(t *testing.T) {
-	tests := []struct {
-		name string
-		prop ForgeProperty
-		want string
-	}{
-		{
-			name: "map of strings",
-			prop: ForgeProperty{IsMap: true, MapValueType: "string"},
-			want: "string",
-		},
-		{
-			name: "map of refs",
-			prop: ForgeProperty{IsMap: true, MapValueType: "VMResource"},
-			want: "VMResource",
-		},
-		{
-			name: "not map",
-			prop: ForgeProperty{IsMap: false},
-			want: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := forgeMapValueType(tt.prop)
-			if got != tt.want {
-				t.Errorf("forgeMapValueType() = %q, want %q", got, tt.want)
 			}
 		})
 	}
