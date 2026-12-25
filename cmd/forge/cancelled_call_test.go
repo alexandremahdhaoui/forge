@@ -31,7 +31,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
 func runWithInput(t *testing.T, command *exec.Cmd, input string) string {
@@ -110,7 +110,7 @@ func processOf(t *testing.T, file string) int {
 }
 
 func ended(pid int) func() bool {
-	return func() bool { return !cmdutil.Runs(pid) }
+	return func() bool { return !process.Runs(pid) }
 }
 
 func TestACancelledToolCallStopsEveryProgramItStartedAndFreesTheServer(t *testing.T) {

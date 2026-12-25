@@ -29,11 +29,11 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/portalloc"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/alexandremahdhaoui/forge/pkg/templateutil"
 	"github.com/alexandremahdhaoui/forge/pkg/testenvutil"
 )
@@ -43,7 +43,7 @@ func (c *testenvCommands) cmdCreate(ctx context.Context, stageName string) (stri
 		return "", fmt.Errorf("stage name is required")
 	}
 
-	ctx, listenNoMore := cmdutil.UntilASignal(ctx)
+	ctx, listenNoMore := process.UntilASignal(ctx)
 	defer listenNoMore()
 
 	config, err := forge.ReadSpec()

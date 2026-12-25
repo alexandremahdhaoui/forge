@@ -29,12 +29,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 	"github.com/alexandremahdhaoui/forge/pkg/flaterrors"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/caarlos0/env/v11"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -349,7 +349,7 @@ func buildAndLoadWithKaniko(envs Envs, spec forge.BuildSpec, version string, isM
 		return fmt.Errorf("creating the cache directory of kaniko: %w", err)
 	}
 
-	untilASignal, listenNoMore := cmdutil.UntilASignal(context.Background())
+	untilASignal, listenNoMore := process.UntilASignal(context.Background())
 	defer listenNoMore()
 
 	tar := fmt.Sprintf(".ignore.%s.tar", spec.Name)
@@ -535,9 +535,7 @@ func detectDependenciesFromSpec(dependsOn []forge.DependsOnSpec, spec forge.Buil
 	for i, detectorSpec := range dependsOn {
 		log.Printf("Running dependency detector %d/%d: %s", i+1, len(dependsOn), detectorSpec.Engine)
 
-		// Step 1: Resolve engine URI to command and args using go run pattern
-		// Use GetEffectiveVersion to handle both ldflags version and go run @version
-		cmd, args, err := engineframework.ResolveDetector(detectorSpec.Engine, engineversion.GetEffectiveVersion(Version))
+		cmd, args, err := engineframework.ResolveDetector(detectorSpec.Engine, engineversion.OfForge(Version))
 		if err != nil {
 			// Detector resolution failed - graceful degradation for this detector
 			log.Printf("Dependency detector resolution failed: %v", err)
