@@ -83,6 +83,23 @@ func TestARepositoryDeclaresItsEnginesWithForgeYAMLAndForgeDevYAML(t *testing.T)
 	}}, engines)
 }
 
+func TestTheEnginesOfAWorkspaceCarryTheDirectoryOfTheirMember(t *testing.T) {
+	files := map[string]string{
+		"tools/forge.yaml":               forgeYAML,
+		"tools/cmd/probe/forge-dev.yaml": "kind: builder\n",
+	}
+
+	engines, err := engineregistry.EnginesOfMembers([]string{"spec", "tools"}, repository(files))
+	require.NoError(t, err)
+	require.Equal(t, []registrytypes.Engine{{
+		Name: "probe", Address: "example.com/tools/cmd/probe", Kind: "builder", Directory: "tools/cmd/probe",
+	}}, engines)
+
+	files["tools/forge.yaml"] = "build: ["
+	_, err = engineregistry.EnginesOfMembers([]string{"spec", "tools"}, repository(files))
+	require.ErrorContains(t, err, "listing the engines of tools")
+}
+
 func TestARepositoryWithoutModuleOrForgeYAMLDeclaresNoEngine(t *testing.T) {
 	for _, files := range []map[string]string{
 		{},

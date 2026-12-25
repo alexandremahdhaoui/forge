@@ -34,6 +34,24 @@ func IsKindOfEngine(kind string) bool {
 	return slices.Contains(kindsOfEngines, kind)
 }
 
+func EnginesOfMembers(members []string, readFile func(name string) ([]byte, error)) ([]registrytypes.Engine, error) {
+	var engines []registrytypes.Engine
+
+	for _, member := range members {
+		declared, err := DeclaredEngines(func(name string) ([]byte, error) { return readFile(path.Join(member, name)) })
+		if err != nil {
+			return nil, fmt.Errorf("listing the engines of %s: %w", member, err)
+		}
+
+		for _, engine := range declared {
+			engine.Directory = path.Join(member, engine.Directory)
+			engines = append(engines, engine)
+		}
+	}
+
+	return engines, nil
+}
+
 func DeclaredEngines(readFile func(name string) ([]byte, error)) ([]registrytypes.Engine, error) {
 	var repository struct {
 		Factory struct {
