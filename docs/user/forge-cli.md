@@ -120,10 +120,9 @@ ENGINE         DOCS
 ------         ----
 forge          5
 go-build       2
-container-build 1
 testenv        3
 
-Total: 4 engine(s)
+Total: 3 engine(s)
 
 Usage: forge docs list <engine>  # List docs for an engine
        forge docs list all       # List all docs
@@ -231,7 +230,6 @@ forge build
 Building artifacts from forge.yaml...
 Built: forge (go-binary)
 Built: go-build (go-binary)
-Built: container-build (go-binary)
 Built: my-api (container)
 Artifact store updated: .ignore.artifact-store.yaml
 ```
@@ -1145,8 +1143,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
         spec:
           enabled: true
           images:

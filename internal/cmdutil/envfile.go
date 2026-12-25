@@ -21,6 +21,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
 // LoadEnvFile loads environment variables from a file.
@@ -144,7 +146,7 @@ func shellQuote(s string) string {
 }
 
 func executeEnvFileInShell(ctx context.Context, path string) ([]byte, error) {
-	cmd := CommandThatEndsWith(ctx, "/bin/bash", "-c", fmt.Sprintf("source %s && env -0", shellQuote(path)))
+	cmd := process.CommandThatEndsWith(ctx, "/bin/bash", "-c", fmt.Sprintf("source %s && env -0", shellQuote(path)))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

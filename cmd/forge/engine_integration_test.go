@@ -32,7 +32,7 @@ func TestAnEngineOfForgeRunsFromTheNamedCheckoutInsideAnotherProject(t *testing.
 	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", checkout)
 	t.Chdir(t.TempDir())
 
-	for _, engine := range []string{"go-build", "testenv", "testenv-kind", "go-test"} {
+	for _, engine := range []string{"go-build", "testenv", "testenv-stub", "go-test"} {
 		t.Run(engine, func(t *testing.T) {
 			engineType, command, args, err := parseEngine("forge://"+engine, "v0.9.0")
 			if err != nil {

@@ -106,14 +106,12 @@ func printsAnAddress(function *ast.FuncDecl) bool {
 const (
 	validated   = "Spec.Validate refused every address of forge.yaml with a login"
 	located     = "Locate refused the address with a login"
-	parsed      = "ParseDependsOn refused the address with a login"
 	refused     = "the caller refused the target with a login"
 	noAddress   = "the value is a directory, a name of an engine or an image of the own registry"
 	ofTheEditor = "the tools documents and check of the editor belong to another change"
 )
 
 var placesBehindACheck = map[string]string{
-	"cmd/container-build/build.go detectDependenciesFromSpec":              parsed,
 	"cmd/forge/build_logic.go buildAll":                                    validated,
 	"cmd/forge/config.go runConfigValidate":                                validated,
 	"cmd/forge/config_validate_helpers.go validateEngineSpec":              validated,
@@ -127,8 +125,6 @@ var placesBehindACheck = map[string]string{
 	"cmd/forge/forge_mcp.go handleDocsListTool":                            noAddress,
 	"cmd/forge/run.go resolveTarget":                                       refused,
 	"cmd/forge/run.go runRun":                                              refused,
-	"cmd/testenv-helm-install/create.go installChart":                      noAddress,
-	"cmd/testenv-lcr/push_image.go pushImage":                              noAddress,
 	"cmd/testenv/create.go createRecorded":                                 validated,
 	"cmd/testenv/create.go orchestrateCreate":                              validated,
 	"cmd/testenv/create.go refuseWrongSpecs":                               validated,

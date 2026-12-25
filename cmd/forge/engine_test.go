@@ -44,11 +44,11 @@ func TestParseEngine(t *testing.T) {
 			wantErr:     false,
 		},
 		{
-			name:        "simple container-build",
-			engineURI:   "forge://container-build",
+			name:        "simple generic-builder",
+			engineURI:   "forge://generic-builder",
 			wantType:    "mcp",
 			wantCommand: "go",
-			wantArgs:    []string{"run", "github.com/alexandremahdhaoui/forge/cmd/container-build@v0.9.0"},
+			wantArgs:    []string{"run", "github.com/alexandremahdhaoui/forge/cmd/generic-builder@v0.9.0"},
 			wantErr:     false,
 		},
 		{
@@ -102,7 +102,7 @@ func TestParseEngine(t *testing.T) {
 					if arg == "run" {
 						hasRun = true
 					}
-					// Extract tool name from the URI (go-build, container-build, etc.)
+					// Extract tool name from the URI (go-build, generic-builder, etc.)
 					toolName := tt.engineURI
 					if idx := strings.LastIndex(toolName, "/"); idx >= 0 {
 						toolName = toolName[idx+1:]

@@ -36,14 +36,14 @@ engines:
   - alias: my-testenv
     type: testenv
     testenv:
-      - engine: forge://testenv-kind
-      - engine: forge://testenv-lcr
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr
         spec:
           enabled: true
           imagePullSecretNamespaces:
             - default
             - my-app
-      - engine: forge://testenv-helm-install
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install
         spec:
           charts:
             - name: cert-manager
@@ -83,6 +83,4 @@ This allows testenv-lcr to use the kubeconfig from testenv-kind, and testenv-hel
 
 - [environment.md](environment.md) - Keys of forge.yaml, recorded environments and variables
 - [MCP.md](../MCP.md) - MCP tool documentation
-- [testenv-kind](../../testenv-kind/docs/usage.md) - Kind cluster subengine
-- [testenv-lcr](../../testenv-lcr/docs/usage.md) - Local container registry subengine
-- [testenv-helm-install](../../testenv-helm-install/docs/usage.md) - Helm chart installer subengine
+- [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) - The repository with testenv-kind, testenv-lcr, testenv-helm-install and testenv-stack

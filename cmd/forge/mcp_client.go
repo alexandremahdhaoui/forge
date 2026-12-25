@@ -22,7 +22,7 @@ import (
 	"slices"
 
 	"github.com/alexandremahdhaoui/forge/internal/adapter/enginedocumentadapter"
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -36,7 +36,7 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 	case "delete":
 		ctx, endOfTheProgram = context.Background(), context.Background()
 	case "create":
-		stoppable, listenNoMore := cmdutil.UntilASignal(callInProgress)
+		stoppable, listenNoMore := process.UntilASignal(callInProgress)
 		defer listenNoMore()
 
 		if err := stoppable.Err(); err != nil {
@@ -53,11 +53,11 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 		transport.TerminateDuration = asLongAsTheCleanupTakes
 	default:
 		if runsAsACommand := callInProgress.Done() == nil; runsAsACommand {
-			defer cmdutil.EndWithEveryChildAtASignal()()
+			defer process.EndWithEveryChildAtASignal()()
 		}
 	}
 
-	cmd := cmdutil.CommandThatEndsWith(endOfTheProgram, command, append(slices.Clone(args), "--mcp")...)
+	cmd := process.CommandThatEndsWith(endOfTheProgram, command, append(slices.Clone(args), "--mcp")...)
 	cmd.Env = os.Environ()
 	cmd.Stderr = os.Stderr
 	transport.Command = cmd

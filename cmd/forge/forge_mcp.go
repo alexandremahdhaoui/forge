@@ -22,11 +22,11 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -302,7 +302,7 @@ func runMCPServer() error {
 }
 
 func runUntilASignal(server *mcpserver.Server) error {
-	ctx, listenNoMore := cmdutil.UntilASignal(context.Background())
+	ctx, listenNoMore := process.UntilASignal(context.Background())
 	defer listenNoMore()
 
 	context.AfterFunc(ctx, listenNoMore)

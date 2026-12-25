@@ -28,7 +28,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
 func realEngine(ctx context.Context, _, tool string, params map[string]any) (any, error) {
@@ -90,7 +90,7 @@ func TestAStopEndsAHangingEngineAtOnceAndDeletesWhatItCreated(t *testing.T) {
 			}
 
 			assert.Less(t, time.Since(stopped), 15*time.Second)
-			assert.Eventually(t, func() bool { return !cmdutil.Runs(child) }, 5*time.Second, 10*time.Millisecond, "the child of the engine still runs")
+			assert.Eventually(t, func() bool { return !process.Runs(child) }, 5*time.Second, 10*time.Millisecond, "the child of the engine still runs")
 			assert.FileExists(t, filepath.Join(workDir, "deleted"))
 			assert.Empty(t, singleRecordedEnvironment(t, storePath).Subengines)
 		})

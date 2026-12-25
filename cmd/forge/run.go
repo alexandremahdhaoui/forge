@@ -26,9 +26,9 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
-	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/internal/runnerexec"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
+	"github.com/alexandremahdhaoui/forge/pkg/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 

@@ -22,8 +22,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -36,7 +36,7 @@ type engineInvocation struct {
 }
 
 func callMCPEngine(ctx context.Context, engine engineInvocation, toolName string, params interface{}) (interface{}, error) {
-	cmd := cmdutil.CommandThatEndsWith(ctx, engine.command, append(slices.Clone(engine.args), "--mcp")...)
+	cmd := process.CommandThatEndsWith(ctx, engine.command, append(slices.Clone(engine.args), "--mcp")...)
 	cmd.Env = os.Environ()
 	cmd.Dir = engine.dir
 	cmd.Stderr = os.Stderr

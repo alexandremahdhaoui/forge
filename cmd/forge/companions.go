@@ -24,8 +24,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 
@@ -76,7 +76,7 @@ func checkWithCompanion(verb, path, text string) (CheckOutput, error) {
 
 	var printed bytes.Buffer
 
-	cmd := cmdutil.CommandThatEndsWith(callInProgress, program.Path, append(append([]string{}, program.Args...), args...)...)
+	cmd := process.CommandThatEndsWith(callInProgress, program.Path, append(append([]string{}, program.Args...), args...)...)
 	cmd.Stdin = strings.NewReader(text)
 	cmd.Stderr = &printed
 

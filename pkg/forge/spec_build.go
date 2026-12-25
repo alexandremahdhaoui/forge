@@ -36,8 +36,7 @@ type BuildSpec struct {
 	// - can be left empty for container images
 	Dest string `json:"dest,omitempty"`
 	// Engine that will build this artifact, e.g.:
-	// - forge://container-build (forge://github.com/alexandremahdhaoui/forge/cmd/container-build)
-	// - forge://go-build        (forge://github.com/alexandremahdhaoui/forge/cmd/go-build)
+	// - forge://go-build (forge://github.com/alexandremahdhaoui/forge/cmd/go-build)
 	Engine string `json:"engine"`
 	// Platforms names the os/arch pairs this artifact builds for, e.g.
 	// ["linux/amd64", "linux/arm64"]. Every build builds all of them, each

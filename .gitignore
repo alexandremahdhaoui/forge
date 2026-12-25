@@ -29,18 +29,12 @@ tmp/
 .envrc
 /forge
 /go-build
-/build-container
-/container-build
 /go-gen-openapi
 /go-dependency-detector
 /testenv
-/testenv-helm-install
-/testenv-lcr
 /go-gen-mocks
 /go-gen-protobuf
 /go-gen-bpf
-/testenv-lcr
-/testenv-kind
 /testenv-stub
 /go-verify-license
 /go-test
@@ -55,5 +49,3 @@ tmp/
 
 # forge-factory materialises these. A version is written in forge-factory.yaml.
 /.envrc
-
-/container-build-simple

@@ -49,9 +49,9 @@ func TestTheCheckAsksEachBuilderOfAnAliasWithTheSettingsThatABuildSends(t *testi
 func TestTheCheckAsksTheSameEngineAgainWhenTheSettingsDiffer(t *testing.T) {
 	refs := extractEngineURIs(forge.Spec{
 		Build: forge.Build{
-			{Name: "one", Src: ".", Engine: "forge://container-build"},
-			{Name: "same-as-one", Src: ".", Engine: "forge://container-build"},
-			{Name: "two", Src: ".", Engine: "forge://container-build", Spec: map[string]any{"wrong": "key"}},
+			{Name: "one", Src: ".", Engine: "forge://generic-builder"},
+			{Name: "same-as-one", Src: ".", Engine: "forge://generic-builder"},
+			{Name: "two", Src: ".", Engine: "forge://generic-builder", Spec: map[string]any{"wrong": "key"}},
 		},
 		Test: []forge.TestSpec{
 			{Name: "unit", Runner: "forge://go-test"},

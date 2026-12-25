@@ -16,7 +16,7 @@ You don't invoke it directly. go-build starts it by itself. container-build star
 build:
   - name: myapp-image
     src: ./containers/myapp/Containerfile
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
     spec:
       dependsOn:
         - engine: forge://go-dependency-detector

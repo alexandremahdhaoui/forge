@@ -70,7 +70,7 @@ go-build starts this engine by itself and needs no configuration. container-buil
 build:
   - name: myapp-image
     src: ./containers/myapp/Containerfile
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
     spec:
       dependsOn:
         - engine: forge://go-dependency-detector

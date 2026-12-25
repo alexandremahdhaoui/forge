@@ -119,6 +119,18 @@ func TestAWorkspaceFileInsideADeniedRepositoryIsRefused(t *testing.T) {
 	require.ErrorContains(t, err, "github.com/stranger/foreign")
 }
 
+func TestAProgramOfAnotherRepositoryIsStampedWithTheCheckoutThatReplacesForge(t *testing.T) {
+	root := plantModules(t, map[string]string{
+		"own/go.mod":      ownModule + "\nreplace " + forgeModule + " => ../forge\n",
+		"released/go.mod": ownModule + "\nreplace " + forgeModule + " => " + forgeModule + " v0.60.0\n",
+	})
+
+	const stamp = "-X " + forgeModule + "/internal/forgepath.SourceDir="
+
+	require.Equal(t, stamp+filepath.Join(root, "forge"), SourceDirLDFlag(filepath.Join(root, "own")))
+	require.Equal(t, stamp+filepath.Join(root, "released"), SourceDirLDFlag(filepath.Join(root, "released")))
+}
+
 func TestAnEngineIsNotBuiltFromSourceWithAReplacementThatIsDenied(t *testing.T) {
 	root := plantModules(t, map[string]string{
 		"own/go.mod":             ownModule + "\nreplace github.com/alexandremahdhaoui/library => ../foreign\n",

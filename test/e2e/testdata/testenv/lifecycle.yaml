@@ -354,11 +354,8 @@ testCases:
               - "the key \"envPropagation\" is unknown"
               - "forge.yaml lost this key, write the filter into spec"
 
-  - name: "a missing variable of an environment engine fails by name"
+  - name: "an environment engine that moved to another repository is refused with its new address"
     setup:
-      - command: set-env
-        input:
-          KIND_BINARY: null
       - command: write-forge-yaml
         input:
           _raw: |
@@ -386,7 +383,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "KIND_BINARY"
+              - "forge no longer has the engine testenv-kind, write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
 
   - name: "a stage that does not exist fails by name"
     setup:

@@ -35,10 +35,10 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
 var (
@@ -158,7 +158,7 @@ func documentInDirectory(dir string) (string, error) {
 }
 
 func askEngine(caller context.Context, engine engineresolver.Engine) (string, error) {
-	untilASignal, listenNoMore := cmdutil.UntilASignal(caller)
+	untilASignal, listenNoMore := process.UntilASignal(caller)
 	defer func() {
 		stoppedByASignal := untilASignal.Err() != nil && caller.Err() == nil
 
@@ -182,7 +182,7 @@ func askEngine(caller context.Context, engine engineresolver.Engine) (string, er
 
 	ctx, end := context.WithCancelCause(untilASignal)
 
-	cmd := cmdutil.CommandThatEndsWith(ctx, command, append(slices.Clone(args), "--mcp")...)
+	cmd := process.CommandThatEndsWith(ctx, command, append(slices.Clone(args), "--mcp")...)
 	cmd.Dir = dir
 
 	var said lastWords

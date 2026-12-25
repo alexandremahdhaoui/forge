@@ -144,6 +144,16 @@ func TestAnEnvironmentThatAnOlderForgeRecordedIsStillDeleted(t *testing.T) {
 	assertNoRecordedEnvironment(t, "artifact-store.yaml")
 }
 
+func TestAnEnvironmentOfAnEngineThatLeftForgeNamesTheOlderForgeAndKeepsItsRecord(t *testing.T) {
+	projectOf(t, twoEnginesWithSpecs)
+	writeRecordedEnvironment(t, "artifact-store.yaml", "old", "    subengines:\n      - forge://testenv-kind\n")
+
+	err := newTestenvCommands().cmdDelete("old")
+	require.ErrorContains(t, err, "forge no longer has the engine testenv-kind")
+	require.ErrorContains(t, err, "delete a test environment of an older forge with that older forge first")
+	assert.Equal(t, "forge://testenv-kind", singleRecordedEnvironment(t, "artifact-store.yaml").Subengines[0].Engine)
+}
+
 func TestAnEnvironmentOfAStageThatLeftForgeYAMLIsStillDeletedByItsEngines(t *testing.T) {
 	directory := projectOf(t, twoEnginesWithSpecs)
 	inputs := recordedInputs{}

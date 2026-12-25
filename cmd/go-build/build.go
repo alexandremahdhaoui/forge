@@ -29,11 +29,11 @@ import (
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
-	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/internal/godeps"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
+	"github.com/alexandremahdhaoui/forge/pkg/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 

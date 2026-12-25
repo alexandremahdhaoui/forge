@@ -394,13 +394,9 @@ The tools in `cmd/`, built with Go 1.25.0:
 | forge | `cmd/forge` | Orchestration | `build`, `test-all`, `test-create`, `test-run`, `test-get`, `test-list`, `test-delete`, `config-validate`, `documents`, `check` |
 | forge-dev | `cmd/forge-dev` | Orchestration | `build`, `check` |
 | go-build | `cmd/go-build` | Build Engine | `build` |
-| container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
-| testenv-kind | `cmd/testenv-kind` | Test Environment | `create`, `get`, `list`, `delete` |
-| testenv-lcr | `cmd/testenv-lcr` | Test Environment | `create`, `get`, `list`, `delete` |
-| testenv-helm-install | `cmd/testenv-helm-install` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-stub | `cmd/testenv-stub` | Test Environment | `create`, `get`, `list`, `delete` |
 | go-test | `cmd/go-test` | Test Runner | `run` |
 | go-lint-tags | `cmd/go-lint-tags` | Test Runner | `run` |
@@ -415,19 +411,21 @@ The tools in `cmd/`, built with Go 1.25.0:
 | go-gen-protobuf | `cmd/go-gen-protobuf` | Code Generation | `build` |
 | go-gen-bpf | `cmd/go-gen-bpf` | Code Generation | `build` |
 
-### Public Package Catalog
+The repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) holds `testenv-kind`, `testenv-lcr`, `testenv-helm-install` and `testenv-stack`. The repository [forge-container](https://github.com/alexandremahdhaoui/forge-container) holds `container-build` and `container-build-simple`. forge refuses the old short names and prints the new addresses.
 
-13 packages in `pkg/`:
+### Public Package Catalog
 
 | Package | Location | Purpose |
 |---------|----------|---------|
 | enginecli | `pkg/enginecli` | Common CLI bootstrapping for forge engine binaries |
 | enginedocs | `pkg/enginedocs` | Distributed documentation management across engines |
 | engineframework | `pkg/engineframework` | MCP tool registration utilities for type-safe engines |
+| enginetest | `pkg/enginetest` | Tests that every engine of a repository must pass, started with one function call |
 | engineversion | `pkg/engineversion` | Engine version management and reporting |
 | eventualconfig | `pkg/eventualconfig` | Channel-based eventual consistency for async config coordination |
 | flaterrors | `pkg/flaterrors` | Error tree flattening compatible with errors.Is/As |
 | forge | `pkg/forge` | Core types: Spec, BuildSpec, TestSpec, Artifact, ArtifactStore, TestEnvironment, TestReport |
+| gitutil | `pkg/gitutil` | Git command that starts no program of the repository, and the current commit |
 | mcpserver | `pkg/mcpserver` | MCP server framework for stdio-based JSON-RPC 2.0 |
 | mcptypes | `pkg/mcptypes` | MCP wire types: BuildInput, RunInput, DetectDependenciesInput |
 | mcputil | `pkg/mcputil` | MCP utilities: validation, batch handling, result formatting |
@@ -437,26 +435,21 @@ The tools in `cmd/`, built with Go 1.25.0:
 
 ### Internal Package Catalog
 
-10 packages in `internal/`:
-
 | Package | Location | Purpose |
 |---------|----------|---------|
 | cmdutil | `internal/cmdutil` | Command execution utilities |
 | engineresolver | `internal/engineresolver` | Engine URI resolution (forge://, alias://) |
-| enginetest | `internal/enginetest` | Test helpers for engine development |
 | forgepath | `internal/forgepath` | Forge path resolution and directory utilities |
-| gitutil | `internal/gitutil` | Git operations: commit SHA, version, dirty state |
 | integration | `internal/integration` | Integration test utilities and helpers |
 | mcpcaller | `internal/mcpcaller` | MCP client caller for engine invocation |
 | orchestrate | `internal/orchestrate` | Build and test orchestration logic |
 | testutil | `internal/testutil` | Test utilities and assertions |
-| util | `internal/util` | General-purpose utilities |
 
 ## Design Patterns
 
 1. **MCP-First.** Every engine is an MCP server communicating via JSON-RPC 2.0 over stdio. This makes all tooling directly accessible to AI agents without adapters or wrappers.
 
-2. **Dogfooding.** Forge builds and tests itself. The `forge.yaml` in the repository root defines 28 build targets and 7 test stages that exercise every engine.
+2. **Dogfooding.** Forge builds and tests itself. The `forge.yaml` in the repository root defines build targets and test stages that exercise every engine of this repository.
 
 3. **Adapter Pattern.** testenv-lcr uses four adapters -- K8s (namespace), TLS (certificates), Credentials (htpasswd), Registry (deployment) -- coordinated via eventualconfig. Each adapter manages one concern.
 
@@ -499,7 +492,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | e2e | go-test | Declared cases for the command line and the MCP server, each in its own small project |
 | e2e-run | go-test | `forge run` with real git repositories, a real factory and a real register |
 | generated | generic-test-runner | A complete build changes no committed file |
-| cluster | go-test + testenv | Kind cluster + TLS registry + Helm charts |
 
 The stage `e2e` reads its cases from the YAML files in `test/e2e/testdata/`. A new test is a new case in a YAML file and needs no Go code. Each case writes a small project into a temporary directory, runs forge there, and declares the expected answer. All cases run in parallel. A command must end with exit code 0 and an MCP tool must accept its call, unless the case declares another answer. An unknown key in a case is an error.
 
@@ -524,28 +516,8 @@ envFile: .envrc
 artifactStorePath: .forge/artifact-store.yaml
 
 engines:
-  - alias: setup-cluster
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
-        spec:
-          enabled: true
-          images:
-            - name: local://for-testing-purposes:latest
-          imagePullSecretNamespaces:
-            - default
-            - test-podinfo
-      - engine: "forge://testenv-helm-install"
-        spec:
-          charts:
-            - name: podinfo-release
-              sourceType: helm-repo
-              url: https://stefanprodan.github.io/podinfo
-              chartName: podinfo
-              namespace: test-podinfo
-              releaseName: test-podinfo
-              createNamespace: true
+  - alias: go-build
+    engine: ./cmd/go-build
 
 test:
   - name: lint-tags
@@ -563,11 +535,6 @@ test:
     spec:
       packages:
         - ./test/e2e/...
-  - name: cluster
-    runner: "forge://go-test"
-    testenv: "alias://setup-cluster"
-    needs:
-      - for-testing-purposes
 
 build:
   - name: forge
@@ -576,10 +543,6 @@ build:
     engine: forge://go-build
   - name: go-build
     src: ./cmd/go-build
-    dest: ./build/bin
-    engine: forge://go-build
-  - name: container-build
-    src: ./cmd/container-build
     dest: ./build/bin
     engine: forge://go-build
   - name: testenv

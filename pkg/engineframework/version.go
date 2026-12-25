@@ -18,8 +18,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/gitutil"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
+	"github.com/alexandremahdhaoui/forge/pkg/gitutil"
 )
 
 // GetGitVersion returns the current git commit hash.

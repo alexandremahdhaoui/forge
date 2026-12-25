@@ -33,12 +33,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
 const (
@@ -119,7 +119,7 @@ func requireNoEngineAlive(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = syscall.Kill(engine, syscall.SIGKILL) })
 
-	require.Eventually(t, func() bool { return !cmdutil.Runs(engine) }, 5*time.Second, 10*time.Millisecond, "the engine is still alive")
+	require.Eventually(t, func() bool { return !process.Runs(engine) }, 5*time.Second, 10*time.Millisecond, "the engine is still alive")
 }
 
 func copyOfGoBuild(cache string) string {

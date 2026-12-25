@@ -27,8 +27,6 @@ engines:
   # to forge's own module, so a build here always runs the engine beside
   # it, with no environment variable saying so. A customer registers their
   # own engines the same way, in one place.
-  - alias: container-build
-    engine: ./cmd/container-build
   - alias: forge-dev
     engine: ./cmd/forge-dev
   - alias: generic-test-runner
@@ -49,12 +47,6 @@ engines:
     engine: ./cmd/go-lint-tags
   - alias: go-test
     engine: ./cmd/go-test
-  - alias: testenv-helm-install
-    engine: ./cmd/testenv-helm-install
-  - alias: testenv-kind
-    engine: ./cmd/testenv-kind
-  - alias: testenv-lcr
-    engine: ./cmd/testenv-lcr
   - alias: testenv-stub
     engine: ./cmd/testenv-stub
   - alias: testenv
@@ -67,81 +59,12 @@ engines:
     engine: ./cmd/go-gen-bpf
   - alias: go-gen-protobuf
     engine: ./cmd/go-gen-protobuf
-  - alias: container-build-simple
-    engine: ./cmd/container-build-simple
   - alias: rust-license-header
     engine: ./cmd/rust-license-header
   - alias: license-header
     engine: ./cmd/license-header
   - alias: license-lint
     engine: ./cmd/license-lint
-
-  - alias: setup-cluster
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-kind"
-      # spec:
-      #   kubeconfigPath: .ignore.kindenv.kubeconfig.yaml
-      #
-      #   # -- envPropagation controls environment variable propagation (optional)
-      #   # Environment variables are propagated automatically by default
-      #   # envPropagation:
-      #     # disabled: false           # Default: false (propagation enabled)
-      #     # priority: 0               # Default: 65536 (lower number = higher priority)
-      #     # whitelist: []             # Default: [] (all vars pass, mutually exclusive with blacklist)
-      #     # blacklist: []             # Default: [] (all vars pass, mutually exclusive with whitelist)
-      #     # envs:                     # Per-environment variable priority overrides
-      #     #   KUBECONFIG:
-      #     #     priority: 0           # Override priority for specific variable
-
-      - # -- testenv-lcr creates, when enabled, a container registry in the
-        #    cluster the entry before it stood up, using the kubeconfig that
-        #    entry hands over. Everything it needs is on this spec.
-        engine: "forge://testenv-lcr"
-        spec:
-          # -- enabled defines whether the local container registry must be created or not.
-          enabled: true
-          # -- images defines the list of images to push to the local container registry.
-          # Use local:// prefix for locally built images (e.g., local://myapp:v1.0.0)
-          # Use full registry path for remote images (e.g., quay.io/example/img:v1)
-          images:
-            # Minimal test image built by forge - much faster than pulling from remote
-            - name: local://for-testing-purposes:latest
-          # -- creadentialPath defines the output file containing the container registry credentials.
-          # credentialPath: .ignore.local-container-registry.yaml
-          # -- path to CA certificate.
-          # caCrtPath: .ignore.ca.crt
-          # -- namespace where the local container registry will be deployed.
-          # namespace: local-container-registry
-          # -- imagePullSecretNamespaces is a list of namespaces where image pull secrets should be automatically created.
-          imagePullSecretNamespaces:
-            - default
-            - test-podinfo
-            # -- imagePullSecretName is the name of the image pull secret to create (defaults to "local-container-registry-credentials").
-            # imagePullSecretName: local-container-registry-credentials
-          #
-          # -- Example: Environment propagation with security filtering
-          # envPropagation:
-          #   blacklist:
-          #     - REGISTRY_PASSWORD    # Don't propagate sensitive credentials
-          #     - SECRET_TOKEN
-
-      - # -- testenv-helm-install installs the charts declared here into the
-        #    cluster the entry before it stood up. Every key it takes is in
-        #    cmd/testenv-helm-install/spec.openapi.yaml and anything else is
-        #    refused by name.
-        engine: "forge://testenv-helm-install"
-        spec:
-          charts:
-            - name: podinfo-release
-              sourceType: helm-repo
-              url: https://stefanprodan.github.io/podinfo
-              chartName: podinfo
-              namespace: test-podinfo
-              releaseName: test-podinfo
-              createNamespace: true
-              timeout: "5m"
-              disableWait: false
 
 # -- test defines the test stages and their configuration
 # The CLI as a first class run target. Every toolchain runnable declares
@@ -159,7 +82,6 @@ test:
         - unit
         - integration
         - e2e
-        - cluster
 
   - name: lint-license
     runner: "forge://license-lint"
@@ -212,12 +134,6 @@ test:
       args:
         - "hack/generated-check.sh"
 
-  - name: cluster
-    runner: "forge://go-test"
-    testenv: "alias://setup-cluster"
-    needs:
-      - for-testing-purposes
-
 build:
   - name: license-headers
     src: .
@@ -241,41 +157,6 @@ build:
       - linux/arm64
   - name: go-build
     src: ./cmd/go-build
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms:
-      - linux/amd64
-      - linux/arm64
-  - name: container-build
-    src: ./cmd/container-build
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms:
-      - linux/amd64
-      - linux/arm64
-  - name: container-build-simple
-    src: ./cmd/container-build-simple
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms:
-      - linux/amd64
-      - linux/arm64
-  - name: testenv-kind
-    src: ./cmd/testenv-kind
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms:
-      - linux/amd64
-      - linux/arm64
-  - name: testenv-lcr
-    src: ./cmd/testenv-lcr
-    dest: ./build/bin
-    engine: forge://go-build
-    platforms:
-      - linux/amd64
-      - linux/arm64
-  - name: testenv-helm-install
-    src: ./cmd/testenv-helm-install
     dest: ./build/bin
     engine: forge://go-build
     platforms:
@@ -408,19 +289,7 @@ build:
       - linux/amd64
       - linux/arm64
 
-  # Mock generation
-  - name: generated-mocks
-    src: .
-    dest: ./internal/util/mocks
-    engine: forge://go-gen-mocks
-
   # Code generation (forge-dev)
-  - name: gen-container-build
-    src: ./cmd/container-build
-    engine: forge://forge-dev
-  - name: gen-container-build-simple
-    src: ./cmd/container-build-simple
-    engine: forge://forge-dev
   - name: gen-generic-builder
     src: ./cmd/generic-builder
     engine: forge://forge-dev
@@ -469,15 +338,6 @@ build:
   - name: gen-go-test
     src: ./cmd/go-test
     engine: forge://forge-dev
-  - name: gen-testenv-helm-install
-    src: ./cmd/testenv-helm-install
-    engine: forge://forge-dev
-  - name: gen-testenv-kind
-    src: ./cmd/testenv-kind
-    engine: forge://forge-dev
-  - name: gen-testenv-lcr
-    src: ./cmd/testenv-lcr
-    engine: forge://forge-dev
   - name: gen-testenv-stub
     src: ./cmd/testenv-stub
     engine: forge://forge-dev
@@ -487,11 +347,6 @@ build:
   - name: gen-forge-dev
     src: ./cmd/forge-dev
     engine: forge://forge-dev
-
-  # Containers
-  - name: for-testing-purposes
-    src: ./containers/for-testing-purposes/Containerfile
-    engine: forge://container-build
 
 # Example: OpenAPI code generation
 # Generates client and/or server code from OpenAPI specifications

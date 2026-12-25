@@ -866,7 +866,7 @@ build:
 
   - name: myimage
     src: ./Containerfile
-    engine: forge://container-build  # Invokes container-build MCP server
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build  # Invokes container-build MCP server
 ```
 
 When you call the forge `build` tool, it:
@@ -927,7 +927,7 @@ The forge MCP server acts as an orchestrator, coordinating multiple specialized 
 ## See Also
 
 - [go-build MCP Server](../go-build/MCP.md)
-- [container-build MCP Server](../container-build/MCP.md)
+- [container-build MCP Server](https://github.com/alexandremahdhaoui/forge-container/blob/main/cmd/container-build/MCP.md)
 - [testenv MCP Server](../testenv/MCP.md)
 - [Forge CLI Documentation](../../docs/user/forge-cli.md)
 - [Forge Design Document](../../DESIGN.md)

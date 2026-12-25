@@ -32,11 +32,11 @@ engines:
   - alias: my-testenv
     type: testenv
     testenv:
-      - engine: forge://testenv-kind
-      - engine: forge://testenv-lcr
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr
         spec:
           enabled: true
-      - engine: forge://testenv-helm-install
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install
         spec:
           charts:
             - name: cert-manager
@@ -49,16 +49,16 @@ engines:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `engine` | string | Engine URL (e.g., `forge://testenv-kind`). |
+| `engine` | string | Engine URL (e.g., `forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind`). |
 | `spec` | object | Engine-specific configuration. |
 
 ### Available Subengines
 
 | Engine | Purpose |
 |--------|---------|
-| `forge://testenv-kind` | Creates Kind (Kubernetes in Docker) clusters |
-| `forge://testenv-lcr` | Deploys local container registry with TLS |
-| `forge://testenv-helm-install` | Installs Helm charts into the cluster |
+| `forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind` | Creates Kind (Kubernetes in Docker) clusters |
+| `forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr` | Deploys local container registry with TLS |
+| `forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install` | Installs Helm charts into the cluster |
 | `forge://testenv-stub` | Lightweight no-op subengine for testing |
 
 ## Examples
@@ -79,8 +79,8 @@ engines:
   - alias: integration-env
     type: testenv
     testenv:
-      - engine: forge://testenv-kind
-      - engine: forge://testenv-lcr
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr
         spec:
           enabled: true
           namespace: testenv-lcr
@@ -89,7 +89,7 @@ engines:
             - my-app
           images:
             - name: local://myapp:latest
-      - engine: forge://testenv-helm-install
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install
         spec:
           charts:
             - name: nginx
@@ -174,6 +174,4 @@ Test environments export environment variables for use by test runners:
 ## See Also
 
 - [Testenv Usage Guide](usage.md)
-- [testenv-kind Configuration](../../testenv-kind/docs/schema.md)
-- [testenv-lcr Configuration](../../testenv-lcr/docs/schema.md)
-- [testenv-helm-install Configuration](../../testenv-helm-install/docs/schema.md)
+- [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv), the repository with the engines for clusters, registries, charts and services

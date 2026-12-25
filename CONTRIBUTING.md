@@ -68,28 +68,18 @@ go run ./cmd/forge test-all --force          # Force rebuild all artifacts, then
 # Individual stages
 go run ./cmd/forge test run lint-tags        # Verify build tags on test files
 go run ./cmd/forge test run lint-license     # Verify LICENSE and the license headers
-go run ./cmd/forge test run lint             # Run golangci-lint (41 linters)
+go run ./cmd/forge test run lint             # Run golangci-lint
 go run ./cmd/forge test run unit             # Run unit tests
 go run ./cmd/forge test run unit-nonroot     # Run unit tests as a user who cannot write to /
 go run ./cmd/forge test run integration      # Run tests that start real programs and need no cluster
 go run ./cmd/forge test run e2e              # Run the cases in test/e2e/testdata
 go run ./cmd/forge test run e2e-run          # Run the tests of forge run
 go run ./cmd/forge test run generated        # Verify that a build changes no committed file
-go run ./cmd/forge test run cluster          # Run tests inside a new Kind cluster
 ```
 
 The stage `unit-nonroot` exists for machines where the tests run as root. Root can create a directory below `/`, so a test with a wrong absolute path passes for root and fails for every other user. The stage runs the unit tests as a user who cannot write to `/`.
 
-Only the stage `cluster` creates a Kind cluster with a TLS registry and a Helm chart. That stage takes longer and requires Docker or Podman, and no root rights. A test that needs the cluster carries the build tag `cluster`. The stage `integration` requires `clang` with BPF support.
-
-**Test environment management:**
-
-```bash
-go run ./cmd/forge test create-env cluster       # Create persistent environment
-go run ./cmd/forge test list-env cluster         # List environments
-go run ./cmd/forge test get-env cluster <id>     # Get environment details
-go run ./cmd/forge test delete-env cluster <id>  # Teardown environment
-```
+No stage of forge creates a cluster. The tests that need a cluster live in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv), together with the engines that create it. The stage `integration` requires `clang` with BPF support.
 
 ## How is the project structured?
 
@@ -99,7 +89,6 @@ forge/
 │   ├── forge/            # Main orchestrator
 │   ├── forge-dev/        # Engine scaffolding generator
 │   ├── go-build/         # Go binary builder
-│   ├── container-build/  # Container image builder (Kaniko)
 │   ├── ...               # See tool catalog below
 │   └── */MCP.md          # Per-tool MCP documentation
 ├── pkg/                  # Public packages (importable)
@@ -120,22 +109,18 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `forge` | Main CLI orchestrator. Reads `forge.yaml`, resolves engines, runs builds and tests. |
 | `forge-dev` | Engine scaffolding code generator. Creates new engines from OpenAPI specs. |
 
-**Build Engines (3):**
+**Build Engines (2):**
 
 | Tool | Purpose |
 |---|---|
 | `go-build` | Builds Go binaries with git version injection via ldflags. |
-| `container-build` | Builds container images using Kaniko. |
 | `generic-builder` | Wraps any shell command as a build step. |
 
-**Test Environment (5):**
+**Test Environment (2):**
 
 | Tool | Purpose |
 |---|---|
 | `testenv` | Testenv chain orchestrator. Runs sub-engines sequentially, propagating env vars. |
-| `testenv-kind` | Creates and manages Kind (Kubernetes in Docker) clusters. |
-| `testenv-lcr` | Deploys TLS-enabled local container registries into Kind clusters. |
-| `testenv-helm-install` | Installs Helm charts from helm-repo, git, OCI, or S3 sources. |
 | `testenv-stub` | Stub testenv for fast testing without real resources. |
 
 **Test Runners (3):**
@@ -180,10 +165,12 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `enginecli` | Engine CLI framework. Parses flags, starts MCP server. |
 | `enginedocs` | Generates MCP documentation from engine schemas. |
 | `engineframework` | Type-safe engine framework. Schema validation, handler registration. |
+| `enginetest` | Tests that every engine of a repository must pass, started with one function call. |
 | `engineversion` | Engine version management and reporting. |
 | `eventualconfig` | Async configuration with eventual consistency for testenv chains. |
 | `flaterrors` | Flattens nested error trees into flat lists. |
 | `forge` | Core types: BuildSpec, TestSpec, TestReport, artifact store. |
+| `gitutil` | Git command that starts no program of the repository, and the current commit. |
 | `mcpserver` | MCP server framework. JSON-RPC 2.0 message handling. |
 | `mcptypes` | MCP protocol types: BuildInput, RunInput, CreateInput. |
 | `mcputil` | MCP utilities: validation, batch handling, response formatting. |
@@ -197,14 +184,11 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 |---|---|
 | `cmdutil` | Command execution utilities (exec.Command wrappers). |
 | `engineresolver` | Resolves engine URIs (`forge://`, `alias://`) to MCP server binaries. |
-| `enginetest` | Test helpers for engine development. |
 | `forgepath` | Forge path resolution (config, artifact store, build output). |
-| `gitutil` | Git operations (SHA, version, dirty state). |
 | `integration` | Integration test utilities (Kind, registry helpers). |
 | `mcpcaller` | MCP client caller. Sends JSON-RPC 2.0 requests to engines. |
 | `orchestrate` | Build and test orchestration logic. |
 | `testutil` | General test utilities (temp dirs, assertions). |
-| `util` | General utilities (string helpers, env manipulation). |
 
 ## How do I create a new engine?
 
@@ -241,7 +225,7 @@ See [Engine Development](./docs/dev/getting-started.md) and [forge-dev](./docs/d
 //go:build unit
 ```
 
-Valid tags: `unit`, `integration`, `cluster`, `e2e`, `e2erun`. The `lint-tags` stage enforces this.
+Valid tags: `unit`, `integration`, `e2e`, `e2erun`. The `lint-tags` stage enforces this.
 
 **License headers on all source files.** Every `.go` file starts with the header below. A YAML file and a shell script carry the same text behind `#`:
 
@@ -258,7 +242,7 @@ Valid tags: `unit`, `integration`, `cluster`, `e2e`, `e2erun`. The `lint-tags` s
 
 **Engine URIs.** Reference engines as `forge://engine-name` or `alias://alias-name` in `forge.yaml`. The `engine:` field names the engine; `builder:` is not a valid field.
 
-**Linting.** The project runs golangci-lint with 41 linters enabled. Run `go run ./cmd/forge test lint run` before pushing.
+**Linting.** The project runs golangci-lint. Run `go run ./cmd/forge test run lint` before pushing.
 
 ## Documentation
 

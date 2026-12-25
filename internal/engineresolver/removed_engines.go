@@ -14,7 +14,12 @@
 
 package engineresolver
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+var ErrRemovedEngine = errors.New("forge no longer has the engine")
 
 var repairOfRemovedEngine = map[string]string{
 	"parallel-builder":            "write each item of spec.builders as its own entry below build",
@@ -25,6 +30,11 @@ var repairOfRemovedEngine = map[string]string{
 	"test-report":                 "delete the line testenv, a test stage without it stores its reports",
 	"generic-runner":              "delete the line engine of the run target, forge starts spec.command itself",
 	"forge-e2e":                   "name go-test and list the test packages in spec.packages, forge-e2e ran only the tests of forge itself",
+	"container-build":             "write forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build",
+	"container-build-simple":      "write forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build-simple",
+	"testenv-kind":                "write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind",
+	"testenv-lcr":                 "write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr",
+	"testenv-helm-install":        "write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install",
 }
 
 func refuseRemovedEngine(engineURI, name string) error {
@@ -33,5 +43,5 @@ func refuseRemovedEngine(engineURI, name string) error {
 		return nil
 	}
 
-	return fmt.Errorf("%s: forge no longer has the engine %s, %s", engineURI, name, repair)
+	return fmt.Errorf("%s: %w %s, %s", engineURI, ErrRemovedEngine, name, repair)
 }

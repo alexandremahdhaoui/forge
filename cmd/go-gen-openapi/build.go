@@ -24,7 +24,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/alexandremahdhaoui/forge/internal/util"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
@@ -217,7 +216,10 @@ func generatePackage(cmdName string, baseArgs []string, config forge.GenerateOpe
 		cmd.Dir = rootDir
 	}
 
-	if err := util.RunCmdWithStdPipes(cmd); err != nil {
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("oapi-codegen failed for %s: %w", opts.PackageName, err)
 	}
 
