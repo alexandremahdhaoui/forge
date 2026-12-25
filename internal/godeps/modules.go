@@ -91,7 +91,7 @@ func (t *dependencyTracker) replaceModules(base string, replacements []*modfile.
 }
 
 func (t *dependencyTracker) findGoWork(moduleDir string) string {
-	switch chosen := os.Getenv("GOWORK"); chosen {
+	switch chosen := t.settings.variable("GOWORK"); chosen {
 	case "off":
 		return ""
 	case "", "auto":

@@ -23,7 +23,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
@@ -32,11 +31,16 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-const sourcesOfAPackage = "[^._]*.go"
+const (
+	goFiles  = "[^._]*.go"
+	cFiles   = "[^._]*.[cfhmFsS]|[^._]*.cc|[^._]*.hh|[^._]*.[ch]pp|[^._]*.[ch]xx|[^._]*.for|[^._]*.f90"
+	restOfGo = "[^._]*.sx|[^._]*.syso|[^._]*.swig|[^._]*.swigcxx"
 
-var readBesideGoFiles = []string{".s", ".S", ".sx", ".h", ".syso"}
+	namesThatGoReads = goFiles + "|" + cFiles + "|" + restOfGo
+)
 
 type dependencyTracker struct {
+	settings        settings
 	recorded        map[string]bool
 	visitedPackages map[string]bool
 	modules         map[string]string
@@ -52,6 +56,20 @@ func DetectDependencies(input mcptypes.DetectDependenciesInput) (mcptypes.Detect
 	goModPath, err := findGoMod(absFilePath)
 	if err != nil {
 		return mcptypes.DetectDependenciesOutput{}, fmt.Errorf("go.mod not found: %w", err)
+	}
+
+	moduleDir := filepath.Dir(goModPath)
+
+	settings, err := settingsOf(input.Spec)
+	if err != nil {
+		return mcptypes.DetectDependenciesOutput{}, err
+	}
+
+	if alternative := settings.moduleFile(); alternative != "" {
+		goModPath, err = filepath.Abs(alternative)
+		if err != nil {
+			return mcptypes.DetectDependenciesOutput{}, fmt.Errorf("resolving the module file %s: %w", alternative, err)
+		}
 	}
 
 	goModData, err := parseGoMod(goModPath)
@@ -77,14 +95,16 @@ func DetectDependencies(input mcptypes.DetectDependenciesInput) (mcptypes.Detect
 	}
 
 	tracker := &dependencyTracker{
+		settings:        settings,
 		recorded:        make(map[string]bool),
 		visitedPackages: make(map[string]bool),
 	}
 
 	tracker.record(goModPath)
-	tracker.record(filepath.Join(filepath.Dir(goModPath), "go.sum"))
+	tracker.record(strings.TrimSuffix(goModPath, ".mod") + ".sum")
+	tracker.record(filepath.Join(filepath.Dir(absFilePath), "default.pgo"))
 
-	if err := tracker.readModules(filepath.Dir(goModPath), goModData); err != nil {
+	if err := tracker.readModules(moduleDir, goModData); err != nil {
 		return mcptypes.DetectDependenciesOutput{}, err
 	}
 
@@ -122,7 +142,7 @@ func (t *dependencyTracker) processPackage(dir string) error {
 		return err
 	}
 
-	t.record(filepath.Join(dir, sourcesOfAPackage))
+	t.record(filepath.Join(dir, namesThatGoReads))
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -130,7 +150,7 @@ func (t *dependencyTracker) processPackage(dir string) error {
 	}
 
 	for _, entry := range entries {
-		if slices.Contains(readBesideGoFiles, filepath.Ext(entry.Name())) {
+		if forge.MatchesPattern(cFiles+"|"+restOfGo, entry.Name()) {
 			t.record(filepath.Join(dir, entry.Name()))
 		}
 	}
@@ -160,7 +180,7 @@ func (t *dependencyTracker) processFile(filePath string) error {
 	var errs []error
 
 	for _, importPath := range extractImports(file) {
-		if t.visitedPackages[importPath] {
+		if importPath == "C" || t.visitedPackages[importPath] {
 			continue
 		}
 		t.visitedPackages[importPath] = true

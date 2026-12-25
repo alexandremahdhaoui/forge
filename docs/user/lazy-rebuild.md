@@ -17,12 +17,13 @@ and no clock is consulted.
 - A recorded input is missing, or its content digest differs
 - A new or deleted file changes the names in a directory that the build read
 - The build entry in `forge.yaml` differs from the entry of the last build
+- The repository lies in another directory than at the last build
 - The output carries a recorded digest and is missing or differs
 
 **Forge skips the rebuild if ALL of:**
 - A record exists with dependencies
 - Every recorded input still has its recorded digest
-- The build entry in `forge.yaml` is still the same
+- The build entry in `forge.yaml` and the directory of the repository are still the same
 - The output, when digested, still has its recorded digest
 
 A modification time is never read. A `touch` rebuilds nothing; a fresh
@@ -61,8 +62,13 @@ forge build my-app
 # Output: Building my-app (artifact build/bin/my-app missing for linux/amd64)
 ```
 
-The record does not contain the Go version and the variables of your shell,
-such as `GOFLAGS`. Delete the output after you changed one of them.
+The record does not contain these inputs. Delete the output after you changed one of them:
+
+- The version of Go or of a C compiler
+- A variable of your shell or of `.envrc`, such as `GOFLAGS` or `GO_BUILD_LDFLAGS`
+- A setting that `go env -w` saved
+- A file that `args` name, such as the file of `-overlay` or `-pgo`. `-modfile` is recorded
+- A C header or a C library outside of the directory of its package
 
 ## What is recorded?
 
@@ -70,10 +76,12 @@ such as `GOFLAGS`. Delete the output after you changed one of them.
   external modules stand in these two files, so no external module is recorded.
 - `go-build` records each local package that the program imports. A local package lies in the
   module itself, in a module of `go.work` or in a directory that a `replace` line names. The record
-  holds the content of the Go files, assembler files and embedded files of the package.
-- `go-build` records the names of the Go files in each local package and the names that a
-  `//go:embed` pattern matches. A path such as `greet/[^._]*.go` in the record means these names. A
-  new test file changes the names too, so it starts a build.
+  holds the content of each file that can take part in a build: Go files, assembler files, C, C++,
+  Objective C, Fortran and SWIG files, `.syso` files and embedded files. It also holds
+  `default.pgo` beside the main function.
+- `go-build` records the names of these files in each local package and the names that a
+  `//go:embed` pattern matches. A path such as `greet/[^._]*.go|[^._]*.cc` in the record means these
+  names. A new test file changes the names too, so it starts a build.
 - `go-build` records `go.work`. When no `go.work` exists, `go-build` records that no parent
   directory has one. A new `go.work` starts a build.
 - A generator (`forge-dev`, mocks, openapi) records what it read and what

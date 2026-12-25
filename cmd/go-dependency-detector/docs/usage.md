@@ -31,8 +31,8 @@ build:
 
 The answer holds an absolute path and a sha256 digest for each input of `go build`:
 - `go.mod`, `go.sum` and `go.work`
-- The Go files, assembler files and embedded files of each local package that the function imports
-- The names of the Go files in each local package, so a new file changes a digest
+- Each file that can take part in a build, in each local package that the function imports, and the embedded files
+- The names of these files in each local package, so a new file changes a digest
 
 The versions of external packages stand in `go.mod` and `go.sum`, so the answer names no external package.
 

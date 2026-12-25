@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -140,7 +141,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 		// What this entry builds: what it declares, or the host.
 		platforms := platformsFor(spec)
 
-		entryDigest, err := digestOfEntry(spec, &config)
+		entryDigest, err := digestOfEntry(rootDir, spec, &config)
 		if err != nil {
 			return nil, err
 		}
@@ -166,7 +167,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 			}
 
 			if !needsRebuild && !builtFromEntry(entryDigest, spec.Name, platforms, store) {
-				needsRebuild, reason = true, "its entry in forge.yaml changed or was never recorded"
+				needsRebuild, reason = true, "its entry in forge.yaml or the directory of the repository changed, or an older forge built it"
 			}
 		}
 
@@ -317,10 +318,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 	return result, nil
 }
 
-func digestOfEntry(entry forge.BuildSpec, config *forge.Spec) (string, error) {
+func digestOfEntry(rootDir string, entry forge.BuildSpec, config *forge.Spec) (string, error) {
 	alias := getEngineConfig(strings.TrimPrefix(entry.Engine, "alias://"), config)
 
-	content, err := json.Marshal([]any{entry.Src, entry.Dest, entry.Engine, entry.Spec, alias})
+	content, err := json.Marshal([]any{rootDir, entry.Src, entry.Dest, entry.Engine, entry.Spec, alias})
 	if err != nil {
 		return "", fmt.Errorf("digesting the build entry %s: %w", entry.Name, err)
 	}
@@ -376,6 +377,10 @@ func platformNeedsRebuild(artifactName, platform string, store forge.ArtifactSto
 			}
 
 			return true, fmt.Sprintf("cannot read dependency %s: %v", dep.Path, err), nil
+		}
+
+		if directory, name := filepath.Split(dep.Path); !fresh && forge.HasPattern(name) {
+			return true, fmt.Sprintf("a file in %s is new or deleted", directory), nil
 		}
 
 		if !fresh {

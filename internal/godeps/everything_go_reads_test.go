@@ -17,8 +17,14 @@
 package godeps
 
 import (
+	"go/build"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -62,7 +68,13 @@ func plantProgram(t *testing.T, more map[string]string) string {
 func recordOf(t *testing.T, root string) []mcptypes.Dependency {
 	t.Helper()
 
-	output, err := DetectDependencies(mcptypes.DetectDependenciesInput{FilePath: filepath.Join(root, "app", "main.go"), FuncName: "main"})
+	return recordWith(t, root, nil)
+}
+
+func recordWith(t *testing.T, root string, settings map[string]any) []mcptypes.Dependency {
+	t.Helper()
+
+	output, err := DetectDependencies(mcptypes.DetectDependenciesInput{FilePath: filepath.Join(root, "app", "main.go"), FuncName: "main", Spec: settings})
 	require.NoError(t, err)
 
 	return output.Dependencies
@@ -96,6 +108,8 @@ func TestTheRecordOfAProgramSeesEachChangeOfWhatGoReads(t *testing.T) {
 		"a lock file of an editor":                  {written: map[string]string{"app/.#main.go": "new"}, staysFresh: true},
 		"a new file in the package main":            {written: map[string]string{"app/new.go": "package main\n"}},
 		"a new file in an imported package":         {written: map[string]string{"app/pages/new.go": "package pages\n"}},
+		"a new profile for the compiler":            {written: map[string]string{"app/default.pgo": "profile"}},
+		"an edited profile for the compiler":        {before: map[string]string{"app/default.pgo": "profile"}, written: map[string]string{"app/default.pgo": "other"}},
 		"a deleted file":                            {before: map[string]string{"app/pages/old.go": "package pages\n"}, deleted: "app/pages/old.go"},
 		"a build tag that now fits":                 {before: map[string]string{"app/tag.go": "//go:build never\n\npackage main\n"}, written: map[string]string{"app/tag.go": "//go:build !never\n\npackage main\n"}},
 		"an edited assembler file":                  {written: map[string]string{"app/pages/fast_amd64.s": "TEXT y(SB), 4, $0\n"}},
@@ -132,18 +146,183 @@ func TestTheRecordOfAProgramSeesEachChangeOfWhatGoReads(t *testing.T) {
 	}
 }
 
-func TestAProgramWithoutAWorkspaceIgnoresTheGoWorkAboveIt(t *testing.T) {
-	root := plantProgram(t, map[string]string{"go.work": "go 1.24\n\nuse ./app\nuse ./workspace\n"})
-	t.Setenv("GOWORK", "off")
+const otherSub = "package sub\n\nconst X = 1\n"
 
+func TestAProgramWithoutAWorkspaceIgnoresTheGoWorkAboveIt(t *testing.T) {
+	for name, record := range map[string]func(t *testing.T, root string) []mcptypes.Dependency{
+		"GOWORK in the shell": func(t *testing.T, root string) []mcptypes.Dependency {
+			t.Setenv("GOWORK", "off")
+
+			return recordOf(t, root)
+		},
+		"GOWORK in the build entry": func(t *testing.T, root string) []mcptypes.Dependency {
+			return recordWith(t, root, map[string]any{"env": map[string]string{"GOWORK": "off"}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := plantProgram(t, map[string]string{"go.work": "go 1.24\n\nuse ./app\nuse ./workspace\n"})
+			recorded := record(t, root)
+
+			writeBoundaryFixture(t, root, "go.work", "go 1.24\n")
+			writeBoundaryFixture(t, root, "workspace/sub/sub.go", otherSub)
+			require.True(t, isFresh(t, recorded))
+
+			writeBoundaryFixture(t, root, "replaced/sub/sub.go", otherSub)
+			require.False(t, isFresh(t, recorded))
+		})
+	}
+}
+
+func TestTheGoWorkThatTheShellNamesIsRecorded(t *testing.T) {
+	workspace := "go 1.24\n\nuse ../app\nuse ../workspace\n"
+
+	for changed, content := range map[string]string{"named/go.work": workspace + "use ../other\n", "workspace/sub/sub.go": otherSub} {
+		root := plantProgram(t, map[string]string{"named/go.work": workspace})
+		t.Setenv("GOWORK", filepath.Join(root, "named", "go.work"))
+
+		record := recordOf(t, root)
+		require.True(t, isFresh(t, record))
+
+		writeBoundaryFixture(t, root, changed, content)
+		require.False(t, isFresh(t, record), changed)
+	}
+}
+
+func TestAReplaceLineOfGoWorkWinsOverTheOneOfGoMod(t *testing.T) {
+	root := plantProgram(t, map[string]string{"go.work": "go 1.24\n\nuse ./app\n\nreplace example.com/lib => ./workspace\n"})
 	record := recordOf(t, root)
 
-	writeBoundaryFixture(t, root, "go.work", "go 1.24\n")
-	writeBoundaryFixture(t, root, "workspace/sub/sub.go", "package sub\n\nconst X = 1\n")
+	writeBoundaryFixture(t, root, "replaced/sub/sub.go", otherSub)
 	require.True(t, isFresh(t, record))
 
-	writeBoundaryFixture(t, root, "replaced/sub/sub.go", "package sub\n\nconst X = 1\n")
+	writeBoundaryFixture(t, root, "workspace/sub/sub.go", otherSub)
 	require.False(t, isFresh(t, record))
+}
+
+func TestTheLongestModuleNameHoldsAPackage(t *testing.T) {
+	root := plantProgram(t, map[string]string{
+		"app/go.mod":     requiresTheLibrary + "require example.com/lib/sub v0.0.0\n\nreplace example.com/lib => ../replaced\n\nreplace example.com/lib/sub => ../nested\n",
+		"nested/go.mod":  "module example.com/lib/sub\n",
+		"nested/sub.go":  "package sub\n",
+		"other/other.go": "package other\n",
+	})
+	record := recordOf(t, root)
+
+	writeBoundaryFixture(t, root, "replaced/sub/sub.go", otherSub)
+	require.True(t, isFresh(t, record))
+
+	writeBoundaryFixture(t, root, "nested/sub.go", otherSub)
+	require.False(t, isFresh(t, record))
+}
+
+func TestTheModuleFileOfTheBuildEntryIsRecordedInsteadOfGoMod(t *testing.T) {
+	alternative := requiresTheLibrary + "\nreplace example.com/lib => ../workspace\n"
+
+	for name, args := range map[string][]string{
+		"one word":  {"-trimpath", "-modfile=alt.mod"},
+		"two words": {"-modfile", "alt.mod"},
+		"two lines": {"--modfile=alt.mod"},
+	} {
+		for changed, content := range map[string]string{
+			"app/alt.mod":          alternative + "\ngodebug default=go1.21\n",
+			"app/alt.sum":          "example.com/lib v0.0.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+			"workspace/sub/sub.go": otherSub,
+		} {
+			t.Run(name+" "+changed, func(t *testing.T) {
+				root := plantProgram(t, map[string]string{"app/alt.mod": alternative})
+				t.Setenv("GOWORK", "off")
+				t.Chdir(filepath.Join(root, "app"))
+
+				record := recordWith(t, root, map[string]any{"args": args})
+				writeBoundaryFixture(t, root, "replaced/sub/sub.go", otherSub)
+				require.True(t, isFresh(t, record))
+
+				writeBoundaryFixture(t, root, changed, content)
+				require.False(t, isFresh(t, record))
+			})
+		}
+	}
+}
+
+func TestAProgramThatImportsCIsRecorded(t *testing.T) {
+	root := plantProgram(t, map[string]string{"app/c.go": "package main\n\nimport \"C\"\n"})
+	require.NotEmpty(t, recordOf(t, root))
+}
+
+func TestEachGroupOfFilesThatGoListKnowsIsRecorded(t *testing.T) {
+	exampleOf := map[string]string{
+		"GoFiles": "x.go", "CgoFiles": "x.go", "IgnoredGoFiles": "x_plan9.go", "IgnoredOtherFiles": "x_plan9.s",
+		"CFiles": "x.c", "CXXFiles": "x.cpp", "MFiles": "x.m", "HFiles": "x.h", "FFiles": "x.f90", "SFiles": "x.s",
+		"SwigFiles": "x.swig", "SwigCXXFiles": "x.swigcxx", "SysoFiles": "x_windows_amd64.syso", "EmbedFiles": "x.html",
+	}
+	noPartOfAProgram := []string{"CompiledGoFiles", "TestGoFiles", "XTestGoFiles", "TestEmbedFiles", "XTestEmbedFiles"}
+
+	help, err := exec.Command("go", "help", "list").Output()
+	require.NoError(t, err)
+
+	groups := regexp.MustCompile(`(?m)^\s+(\w+Files)\s+\[\]string`).FindAllStringSubmatch(string(help), -1)
+	require.NotEmpty(t, groups)
+
+	for _, group := range groups {
+		if slices.Contains(noPartOfAProgram, group[1]) {
+			continue
+		}
+
+		t.Run(group[1], func(t *testing.T) {
+			require.Contains(t, exampleOf, group[1], "go list knows a new group of files")
+
+			file := "app/pages/" + exampleOf[group[1]]
+			root := plantProgram(t, nil)
+
+			record := recordOf(t, root)
+			writeBoundaryFixture(t, root, file, "package pages\n")
+			require.False(t, isFresh(t, record), "a new file")
+
+			record = recordOf(t, root)
+			require.True(t, isFresh(t, record))
+			writeBoundaryFixture(t, root, file, "package pages\n\nconst X = 1\n")
+			require.False(t, isFresh(t, record), "an edited file")
+		})
+	}
+}
+
+func TestThePatternOfNamesHoldsEachEndingThatGoKnows(t *testing.T) {
+	everyFile := build.Context{UseAllFiles: true, OpenFile: func(string) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("package x\n")), nil
+	}}
+
+	help, err := exec.Command("go", "help", "list").Output()
+	require.NoError(t, err)
+
+	endings := []string{""}
+	for _, ending := range regexp.MustCompile(`\s\.(\w+)`).FindAllStringSubmatch(string(help), -1) {
+		endings = append(endings, ending[1])
+	}
+
+	require.Subset(t, endings, []string{"swigcxx", "syso", "f90"})
+
+	for shorter, length := []string{""}, 1; length <= 3; length++ {
+		var longer []string
+		for _, start := range shorter {
+			for _, letter := range "abcdefghijklmnopqrstuvwxyzCFGHMS0379" {
+				longer = append(longer, start+string(letter))
+			}
+		}
+
+		endings = append(endings, longer...)
+		shorter = longer
+	}
+
+	for _, ending := range endings {
+		for _, name := range []string{"x." + ending, "_x." + ending, ".x." + ending} {
+			takesPart, err := everyFile.MatchFile("", name)
+			require.NoError(t, err)
+
+			if takesPart != forge.MatchesPattern(namesThatGoReads, name) {
+				t.Errorf("go reads %s: %v, but the pattern says the opposite", name, takesPart)
+			}
+		}
+	}
 }
 
 func TestAPackageOfAModuleWhoseNameHasNoDotIsRecorded(t *testing.T) {

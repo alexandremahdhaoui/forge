@@ -94,7 +94,7 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		}
 	}
 
-	filesBeforeTheBuild, errOfFiles := filesOfTheProgram(input.Src)
+	filesBeforeTheBuild, errOfFiles := filesOfTheProgram(input.Src, map[string]any{"args": customArgs, "env": customEnv})
 
 	host := engineframework.HostPlatform()
 	artifacts := make([]forge.Artifact, 0, len(input.Platforms))
@@ -265,7 +265,7 @@ func distList() (map[string]bool, error) {
 	return distKnown, distErr
 }
 
-func filesOfTheProgram(src string) ([]forge.ArtifactDependency, error) {
+func filesOfTheProgram(src string, settings map[string]any) ([]forge.ArtifactDependency, error) {
 	isMain, mainFile, err := findMainPackageFile(src)
 	if err != nil {
 		return nil, fmt.Errorf("failed to detect main package: %w", err)
@@ -275,7 +275,7 @@ func filesOfTheProgram(src string) ([]forge.ArtifactDependency, error) {
 		return nil, nil
 	}
 
-	output, err := godeps.DetectDependencies(mcptypes.DetectDependenciesInput{FilePath: mainFile, FuncName: "main"})
+	output, err := godeps.DetectDependencies(mcptypes.DetectDependenciesInput{FilePath: mainFile, FuncName: "main", Spec: settings})
 	if err != nil {
 		return nil, fmt.Errorf("listing the files of %s: %w", mainFile, err)
 	}

@@ -23,6 +23,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -86,6 +87,14 @@ func HasPattern(name string) bool {
 	return strings.ContainsAny(name, `*?[\`)
 }
 
+func MatchesPattern(pattern, name string) bool {
+	return slices.ContainsFunc(strings.Split(pattern, "|"), func(alternative string) bool {
+		matches, err := filepath.Match(alternative, name)
+
+		return matches && err == nil
+	})
+}
+
 func digestMatchingNames(path string) (string, error) {
 	directory, pattern := filepath.Split(path)
 
@@ -98,12 +107,7 @@ func digestMatchingNames(path string) (string, error) {
 	h.Write([]byte(pattern + "\x00"))
 
 	for _, entry := range entries {
-		matches, err := filepath.Match(pattern, entry.Name())
-		if err != nil {
-			return "", fmt.Errorf("digesting the names that match %s: %w", path, err)
-		}
-
-		if matches {
+		if MatchesPattern(pattern, entry.Name()) {
 			h.Write([]byte(entry.Name() + "\x00"))
 		}
 	}
