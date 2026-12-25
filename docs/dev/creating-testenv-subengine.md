@@ -16,7 +16,7 @@ A subengine:
 - Returns metadata for test runners to consume
 - Cleans up resources on delete
 
-**Built-in subengines:** testenv-kind, testenv-lcr, testenv-helm-install
+**Examples:** testenv-kind, testenv-lcr, testenv-helm-install and testenv-stack in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv)
 
 ## What MCP tools must it provide?
 
@@ -87,13 +87,18 @@ func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) 
 
 **Configure in forge.yaml:**
 ```yaml
+engines:
+  - alias: testenv-postgres
+    engine: ./cmd/testenv-postgres
+  - alias: with-database
+    type: testenv
+    testenv:
+      - engine: forge://testenv-postgres
+        spec:
+          image: postgres:15
+
 test:
   - name: integration
-    testenv:
-      engine: forge://testenv
-      subengines:
-        - forge://testenv-kind
-        - forge://testenv-postgres
-    spec:
-      image: postgres:15
+    runner: forge://go-test
+    testenv: alias://with-database
 ```

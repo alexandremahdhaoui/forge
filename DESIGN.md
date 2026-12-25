@@ -398,9 +398,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
-| testenv-kind | `cmd/testenv-kind` | Test Environment | `create`, `get`, `list`, `delete` |
-| testenv-lcr | `cmd/testenv-lcr` | Test Environment | `create`, `get`, `list`, `delete` |
-| testenv-helm-install | `cmd/testenv-helm-install` | Test Environment | `create`, `get`, `list`, `delete` |
 | testenv-stub | `cmd/testenv-stub` | Test Environment | `create`, `get`, `list`, `delete` |
 | go-test | `cmd/go-test` | Test Runner | `run` |
 | go-lint-tags | `cmd/go-lint-tags` | Test Runner | `run` |
@@ -414,6 +411,8 @@ The tools in `cmd/`, built with Go 1.25.0:
 | go-gen-openapi | `cmd/go-gen-openapi` | Code Generation | `build` |
 | go-gen-protobuf | `cmd/go-gen-protobuf` | Code Generation | `build` |
 | go-gen-bpf | `cmd/go-gen-bpf` | Code Generation | `build` |
+
+The repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) holds `testenv-kind`, `testenv-lcr`, `testenv-helm-install` and `testenv-stack`. forge refuses the old short names and prints the new addresses.
 
 ### Public Package Catalog
 
@@ -451,7 +450,7 @@ The tools in `cmd/`, built with Go 1.25.0:
 
 1. **MCP-First.** Every engine is an MCP server communicating via JSON-RPC 2.0 over stdio. This makes all tooling directly accessible to AI agents without adapters or wrappers.
 
-2. **Dogfooding.** Forge builds and tests itself. The `forge.yaml` in the repository root defines 28 build targets and 7 test stages that exercise every engine.
+2. **Dogfooding.** Forge builds and tests itself. The `forge.yaml` in the repository root defines build targets and test stages that exercise every engine of this repository.
 
 3. **Adapter Pattern.** testenv-lcr uses four adapters -- K8s (namespace), TLS (certificates), Credentials (htpasswd), Registry (deployment) -- coordinated via eventualconfig. Each adapter manages one concern.
 
@@ -494,7 +493,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | e2e | go-test | Declared cases for the command line and the MCP server, each in its own small project |
 | e2e-run | go-test | `forge run` with real git repositories, a real factory and a real register |
 | generated | generic-test-runner | A complete build changes no committed file |
-| cluster | go-test + testenv | Kind cluster + TLS registry + Helm charts |
 
 The stage `e2e` reads its cases from the YAML files in `test/e2e/testdata/`. A new test is a new case in a YAML file and needs no Go code. Each case writes a small project into a temporary directory, runs forge there, and declares the expected answer. All cases run in parallel. A command must end with exit code 0 and an MCP tool must accept its call, unless the case declares another answer. An unknown key in a case is an error.
 
@@ -519,28 +517,8 @@ envFile: .envrc
 artifactStorePath: .forge/artifact-store.yaml
 
 engines:
-  - alias: setup-cluster
-    type: testenv
-    testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
-        spec:
-          enabled: true
-          images:
-            - name: local://for-testing-purposes:latest
-          imagePullSecretNamespaces:
-            - default
-            - test-podinfo
-      - engine: "forge://testenv-helm-install"
-        spec:
-          charts:
-            - name: podinfo-release
-              sourceType: helm-repo
-              url: https://stefanprodan.github.io/podinfo
-              chartName: podinfo
-              namespace: test-podinfo
-              releaseName: test-podinfo
-              createNamespace: true
+  - alias: go-build
+    engine: ./cmd/go-build
 
 test:
   - name: lint-tags
@@ -558,11 +536,6 @@ test:
     spec:
       packages:
         - ./test/e2e/...
-  - name: cluster
-    runner: "forge://go-test"
-    testenv: "alias://setup-cluster"
-    needs:
-      - for-testing-purposes
 
 build:
   - name: forge

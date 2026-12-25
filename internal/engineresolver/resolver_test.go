@@ -49,12 +49,12 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 			wantErr:          false,
 		},
 		{
-			name:             "short name testenv-kind",
-			engineURI:        "forge://testenv-kind",
+			name:             "short name testenv-stub",
+			engineURI:        "forge://testenv-stub",
 			forgeVersion:     "v0.9.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "go",
-			wantArgsContains: "testenv-kind",
+			wantArgsContains: "testenv-stub",
 			wantErr:          false,
 		},
 		{

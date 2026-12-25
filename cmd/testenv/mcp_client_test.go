@@ -89,11 +89,11 @@ func TestForgesOwnEngineRunsFromTheForgeModuleDirectory(t *testing.T) {
 	chdirIntoWorkspaceMember(t, "example.com/member")
 	pinTestenvVersion(t, "v1.2.3")
 
-	engine, err := resolveEngineURI("forge://testenv-kind")
+	engine, err := resolveEngineURI("forge://testenv-stub")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", engine.command)
-	require.Equal(t, []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-kind@v1.2.3"}, engine.args)
+	require.Equal(t, []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-stub@v1.2.3"}, engine.args)
 	require.Equal(t, forgeRepo, engine.dir)
 }
 
@@ -112,7 +112,7 @@ func TestADevTestenvOutsideAForgeWorkspaceWithNoSourceDirRefusesToRunABuiltinAnd
 	chdirIntoWorkspaceMember(t, "example.com/member")
 	pinTestenvVersion(t, "dev")
 
-	_, err := resolveEngineURI("forge://testenv-kind")
+	_, err := resolveEngineURI("forge://testenv-stub")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "dev is not a release tag")
 	require.Contains(t, err.Error(), "no stamped source directory")
@@ -122,12 +122,12 @@ func TestADevTestenvOutsideAForgeWorkspaceWithNoSourceDirRefusesToRunABuiltinAnd
 func TestForgesOwnEngineRunsFromTheCallersDirectoryWhenTheWorkspaceCarriesForge(t *testing.T) {
 	chdirIntoWorkspaceMember(t, "github.com/alexandremahdhaoui/forge")
 
-	engine, err := resolveEngineURI("forge://testenv-kind")
+	engine, err := resolveEngineURI("forge://testenv-stub")
 	require.NoError(t, err)
 
 	require.Equal(t, engineInvocation{
 		command: "go",
-		args:    []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-kind"},
+		args:    []string{"run", "github.com/alexandremahdhaoui/forge/cmd/testenv-stub"},
 	}, engine)
 }
 

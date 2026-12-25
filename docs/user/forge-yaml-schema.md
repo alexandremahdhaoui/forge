@@ -95,8 +95,8 @@ frozen: false   # a scratch repo whose go.sum is allowed to lag
 
 #### Engines have no top-level keys
 
-Every engine is configured under the entry that names it. `forge://testenv-lcr`
-and `forge://testenv-kind` once had first-class keys at the top of the file
+Every engine is configured under the entry that names it. The engines testenv-lcr
+and testenv-kind once had first-class keys at the top of the file
 (`localContainerRegistry`, `kindenv`); both are refused by name now, and the
 same settings live on the testenv entry's `spec`.
 
@@ -109,8 +109,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
         spec:
           enabled: true  # Enable for this test environment
           images:
@@ -120,7 +120,7 @@ engines:
             - my-app-namespace
 ```
 
-**See also:** `cmd/testenv-lcr/MCP.md` for detailed testenv-lcr engine documentation.
+**See also:** [testenv-lcr](https://github.com/alexandremahdhaoui/forge-testenv/blob/main/cmd/testenv-lcr/MCP.md) for detailed testenv-lcr engine documentation.
 
 #### `engines` (array of EngineConfig, optional)
 
@@ -190,8 +190,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
         spec:
           enabled: true
           images:
@@ -202,7 +202,7 @@ engines:
 
 Each testenv sub-engine configuration supports these fields:
 
-- `engine` (string, required) - Engine URI (e.g., `forge://testenv-kind`)
+- `engine` (string, required) - Engine URI (e.g., `forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind`)
 - `deferTemplates` (boolean, optional, default: `false`) - When `true`, forge skips template expansion for this engine's `spec`. The spec is passed verbatim to the sub-engine, allowing it to perform its own template expansion with a richer context (e.g., access to `.Networks`, `.Keys`, or other sub-engine-specific variables).
 - `spec` (map, optional) - Engine-specific configuration
 
@@ -213,7 +213,7 @@ engines:
     type: testenv
     testenv:
       # Engine using forge template expansion (default)
-      - engine: "forge://testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
         spec:
           clusterName: "{{.Env.CLUSTER_NAME}}"  # Expanded by forge
 
@@ -829,8 +829,8 @@ Test environment engine URI. Omit this field for tests that don't need an enviro
 
 **Available Engines:**
 - `"forge://testenv"` - Complete test environment (Kind cluster + registry + helm)
-- `"forge://testenv-kind"` - Kind cluster only
-- `"forge://testenv-lcr"` - Local container registry only
+- `"forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"` - Kind cluster only
+- `"forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"` - Local container registry only
 - `"alias://<name>"` - Custom engine alias from engines section
 
 **Example:**
@@ -976,8 +976,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
         spec:
           enabled: true
           images:

@@ -1145,8 +1145,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
         spec:
           enabled: true
           images:

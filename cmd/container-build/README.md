@@ -210,8 +210,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: forge://testenv-kind
-      - engine: forge://testenv-lcr
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind
+      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr
         spec:
           enabled: true
           images:
@@ -270,5 +270,5 @@ See [DESIGN.md](../../DESIGN.md#component-catalog) for detailed architecture doc
 
 ## Related Tools
 
-- [testenv-lcr](../testenv-lcr/MCP.md) - Push built images into the registry of a test cluster
-- [testenv-kind](../testenv-kind/MCP.md) - Local Kubernetes cluster
+- [testenv-lcr](https://github.com/alexandremahdhaoui/forge-testenv/blob/main/cmd/testenv-lcr/MCP.md) - Push built images into the registry of a test cluster
+- [testenv-kind](https://github.com/alexandremahdhaoui/forge-testenv/blob/main/cmd/testenv-kind/MCP.md) - Local Kubernetes cluster

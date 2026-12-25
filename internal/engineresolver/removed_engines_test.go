@@ -44,6 +44,22 @@ func TestARemovedEngineIsRefusedByNameWithItsRepair(t *testing.T) {
 	}
 }
 
+func TestAnEngineThatMovedToAnotherRepositoryRunsUnderItsNewAddress(t *testing.T) {
+	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
+
+	for name, repair := range repairOfRemovedEngine {
+		address, moved := strings.CutPrefix(repair, "write forge://")
+		if !moved {
+			continue
+		}
+
+		_, start, err := ParseEngineURI("forge://"+address, "v1.0.0")
+		if err != nil || !strings.HasSuffix(address, "/cmd/"+name) || !strings.Contains(strings.Join(start.Args, " "), address) {
+			t.Errorf("the new address of %s does not start the engine: %v %v", name, start.Args, err)
+		}
+	}
+}
+
 func TestNoRemovedEngineHasADirectoryInCmd(t *testing.T) {
 	for name := range repairOfRemovedEngine {
 		dir := filepath.Join("..", "..", "cmd", name)

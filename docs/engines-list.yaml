@@ -49,11 +49,5 @@ engines:
     path: cmd/license-lint
   - name: testenv
     path: cmd/testenv
-  - name: testenv-helm-install
-    path: cmd/testenv-helm-install
-  - name: testenv-kind
-    path: cmd/testenv-kind
-  - name: testenv-lcr
-    path: cmd/testenv-lcr
   - name: testenv-stub
     path: cmd/testenv-stub

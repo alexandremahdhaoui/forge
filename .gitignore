@@ -34,13 +34,9 @@ tmp/
 /go-gen-openapi
 /go-dependency-detector
 /testenv
-/testenv-helm-install
-/testenv-lcr
 /go-gen-mocks
 /go-gen-protobuf
 /go-gen-bpf
-/testenv-lcr
-/testenv-kind
 /testenv-stub
 /go-verify-license
 /go-test

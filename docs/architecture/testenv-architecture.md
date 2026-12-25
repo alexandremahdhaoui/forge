@@ -11,6 +11,8 @@ The testenv system provides a composable, extensible way to create and manage te
 - **MCP Protocol**: Communication between components
 - **Artifact Store**: Centralized storage for test environment metadata
 
+The repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) holds the engines testenv-kind, testenv-lcr, testenv-helm-install and testenv-stack. The program paths in this document belong to that repository.
+
 **MCP-First Design:** All test environment components (forge, testenv, testenv-kind, testenv-lcr) are implemented as MCP servers, enabling:
 - Uniform communication protocol across all layers
 - Direct AI agent access to all test environment operations
@@ -227,9 +229,9 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
         # spec: optional subengine-specific config
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
         spec:
           enabled: true
           images:
@@ -319,12 +321,14 @@ Example: testenv-helm-install
      - alias: k8s-with-helm
        type: testenv
        testenv:
-         - engine: "forge://testenv-kind"
-         - engine: "forge://testenv-lcr"
-         - engine: "forge://testenv-helm-install"
+         - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+         - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
+         - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install"
            spec:
-             chart: "my-chart"
-             values: "values.yaml"
+             charts:
+               - name: my-chart
+                 sourceType: local
+                 path: ./charts/my-chart
    ```
 
 ## Key Design Principles
@@ -372,8 +376,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://testenv-kind"
-      - engine: "forge://testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
 
 test:
   - name: integration

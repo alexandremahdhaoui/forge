@@ -25,6 +25,9 @@ var repairOfRemovedEngine = map[string]string{
 	"test-report":                 "delete the line testenv, a test stage without it stores its reports",
 	"generic-runner":              "delete the line engine of the run target, forge starts spec.command itself",
 	"forge-e2e":                   "name go-test and list the test packages in spec.packages, forge-e2e ran only the tests of forge itself",
+	"testenv-kind":                "write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind",
+	"testenv-lcr":                 "write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr",
+	"testenv-helm-install":        "write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install",
 }
 
 func refuseRemovedEngine(engineURI, name string) error {
