@@ -166,7 +166,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 			}
 
 			if !needsRebuild && !builtFromEntry(entryDigest, spec.Name, platforms, store) {
-				needsRebuild, reason = true, "its entry in forge.yaml changed"
+				needsRebuild, reason = true, "its entry in forge.yaml changed or was never recorded"
 			}
 		}
 
