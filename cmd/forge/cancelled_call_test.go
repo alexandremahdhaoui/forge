@@ -191,7 +191,7 @@ func TestACancelledCallStartsNoFurtherEngineAndStillDeletesItsTestEnvironment(t 
 }
 
 func TestAStopOfTheServerEndsTheRunningStep(t *testing.T) {
-	for _, stop := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+	for _, stop := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		t.Run(stop.String(), func(t *testing.T) {
 			repository, grandchild := plantRepositoryWithAnEngineThatHangs(t)
 

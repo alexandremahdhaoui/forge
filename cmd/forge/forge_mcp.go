@@ -18,13 +18,11 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
 	"path/filepath"
 	"sort"
 	"sync"
-	"syscall"
 
+	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
@@ -294,7 +292,7 @@ func runMCPServer() error {
 }
 
 func runUntilASignal(server *mcpserver.Server) error {
-	ctx, listenNoMore := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, listenNoMore := cmdutil.UntilASignal()
 	defer listenNoMore()
 
 	context.AfterFunc(ctx, listenNoMore)

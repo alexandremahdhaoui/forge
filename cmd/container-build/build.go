@@ -24,12 +24,12 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/util"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
@@ -357,7 +357,7 @@ func buildAndLoadWithKaniko(envs Envs, spec forge.BuildSpec, version string, isM
 		return fmt.Errorf("creating the cache directory of kaniko: %w", err)
 	}
 
-	untilASignal, listenNoMore := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	untilASignal, listenNoMore := cmdutil.UntilASignal()
 	defer listenNoMore()
 
 	tar := fmt.Sprintf(".ignore.%s.tar", spec.Name)
