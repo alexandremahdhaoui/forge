@@ -16,53 +16,24 @@ package engineframework
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
-	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 )
 
-// ResolveDetector parses a detector URI and returns the command and args to execute it.
-// Detectors only support forge:// URIs.
-//
-// Parameters:
-//   - detectorURI: URI of the detector (e.g., "forge://go-dependency-detector")
-//   - forgeVersion: Version of forge to use (e.g., "v0.9.0")
-//
-// Returns:
-//   - cmd: The command to execute (always "go")
-//   - args: Arguments for the command (e.g., ["run", "github.com/.../cmd/detector@v0.9.0"])
-//   - err: Error if the URI is invalid or resolution fails
-//
-// Example usage:
-//
-//	cmd, args, err := ResolveDetector("forge://go-dependency-detector", "v0.9.0")
-//	// cmd = "go"
-//	// args = ["run", "github.com/alexandremahdhaoui/forge/cmd/go-dependency-detector@v0.9.0"]
 func ResolveDetector(detectorURI, forgeVersion string) (cmd string, args []string, err error) {
 	if err := allowlist.RefuseLogin(detectorURI); err != nil {
 		return "", nil, err
 	}
 
-	if strings.HasPrefix(detectorURI, "go://") {
-		return "", nil, fmt.Errorf("%s: %s", detectorURI, engineresolver.GoSchemeError)
-	}
-
-	if !strings.HasPrefix(detectorURI, "forge://") {
-		return "", nil, fmt.Errorf("unsupported detector protocol: %s (must start with forge://)", detectorURI)
-	}
-
-	detectorName := strings.TrimPrefix(detectorURI, "forge://")
-	if detectorName == "" {
-		return "", nil, fmt.Errorf("empty detector name after forge://")
-	}
-
-	// Build the go run command using forgepath
-	cmd, runArgs, err := forgepath.EngineCommand(detectorName, forgeVersion)
+	engineType, start, err := engineresolver.ParseEngineURI(detectorURI, forgeVersion)
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to resolve detector command for %s: %w", detectorName, err)
+		return "", nil, fmt.Errorf("resolving the detector: %w", err)
 	}
 
-	return cmd, runArgs, nil
+	if engineType != engineresolver.EngineTypeMCP {
+		return "", nil, fmt.Errorf("resolving the detector %s: an alias names no detector, write forge://", detectorURI)
+	}
+
+	return start.Command, start.Args, nil
 }

@@ -389,10 +389,10 @@ func TestAnEngineThatDoesNotStartIsRefusedWithItsOwnWords(t *testing.T) {
 	starts, _ := releasedEngineWithTool(t, mcptypes.OpenAPITool)
 	program, err := exec.LookPath("go")
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\necho no package go-bui >&2\nexit 1\n"), 0o755))
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\necho no version v9.9.9 >&2\nexit 1\n"), 0o755))
 
-	_, err = Read(t.Context(), "forge://go-bui", "v1.2.3")
-	require.ErrorContains(t, err, "no package go-bui")
+	_, err = Read(t.Context(), "forge://go-build@v9.9.9", "v1.2.3")
+	require.ErrorContains(t, err, "no version v9.9.9")
 	require.NotErrorIs(t, err, ErrNoDocument)
 	require.Zero(t, starts())
 }

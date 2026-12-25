@@ -84,6 +84,15 @@ func stampSourceDir(t *testing.T, dir string) {
 	t.Cleanup(func() { SourceDir = previous })
 }
 
+func commandOf(name, forgeVersion string) (string, []string, error) {
+	engine, err := LocateEngine(name, forgeVersion)
+	if err != nil {
+		return "", nil, err
+	}
+
+	return engine.Command()
+}
+
 const describeVersion = "v0.50.10-16-gda6c582"
 
 func TestADescribeVersionWithAStampedSourceDirBuildsTheEngineFromThatDirAndKeepsTheCallersWorkingDirectory(t *testing.T) {
@@ -93,7 +102,7 @@ func TestADescribeVersionWithAStampedSourceDirBuildsTheEngineFromThatDirAndKeeps
 	caller, err := os.Getwd()
 	require.NoError(t, err)
 
-	command, args, err := EngineCommand("go-build", describeVersion)
+	command, args, err := commandOf("go-build", describeVersion)
 	require.NoError(t, err)
 
 	require.Equal(t, filepath.Join(forgeDir, "build", "local-engines", "go-build"), command)
@@ -111,7 +120,7 @@ func TestAGoPseudoVersionWithAStampedSourceDirBuildsTheEngineFromThatDirInsteadO
 	forgeDir := fakeForgeCheckout(t)
 	stampSourceDir(t, forgeDir)
 
-	command, args, err := EngineCommand("go-build", pseudoVersion)
+	command, args, err := commandOf("go-build", pseudoVersion)
 	require.NoError(t, err)
 
 	require.Equal(t, filepath.Join(forgeDir, "build", "local-engines", "go-build"), command)
@@ -125,7 +134,7 @@ func TestADescribeVersionWithNoStampAndTheBaseDirVariableSetUsesTheVariable(t *t
 	stampSourceDir(t, "")
 	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", forgeDir)
 
-	command, args, err := EngineCommand("go-build", describeVersion)
+	command, args, err := commandOf("go-build", describeVersion)
 	require.NoError(t, err)
 
 	require.Equal(t, filepath.Join(forgeDir, "build", "local-engines", "go-build"), command)
@@ -137,7 +146,7 @@ func TestADescribeVersionWithNoStampAndNoVariableIsRefusedNamingTheVersionAndBot
 	chdirIntoWorkspaceListing(t, "example.com/caller", "example.com/other")
 	stampSourceDir(t, "")
 
-	_, _, err := EngineCommand("go-build", describeVersion)
+	_, _, err := commandOf("go-build", describeVersion)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), describeVersion)
 	require.Contains(t, err.Error(), "not a release tag")
@@ -150,7 +159,7 @@ func TestAStampedDirThatIsNotAForgeCheckoutIsRefusedNamingTheDir(t *testing.T) {
 	otherDir := chdirIntoWorkspaceListing(t, "example.com/caller", "example.com/other")
 	stampSourceDir(t, otherDir)
 
-	_, _, err := EngineCommand("go-build", describeVersion)
+	_, _, err := commandOf("go-build", describeVersion)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), otherDir)
 	require.Contains(t, err.Error(), "stamped source directory")
@@ -160,7 +169,7 @@ func TestATagKeepsTheAtTagFormOutsideAWorkspace(t *testing.T) {
 	chdirIntoWorkspaceListing(t, "example.com/caller", "example.com/other")
 	stampSourceDir(t, "")
 
-	command, args, err := EngineCommand("go-build", "v0.50.0")
+	command, args, err := commandOf("go-build", "v0.50.0")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", command)
@@ -171,11 +180,11 @@ func TestADirtyTagIsTrimmedAsBefore(t *testing.T) {
 	chdirIntoWorkspaceListing(t, "example.com/caller", "example.com/other")
 	stampSourceDir(t, "")
 
-	_, args, err := EngineCommand("go-build", "v0.50.0-dirty")
+	_, args, err := commandOf("go-build", "v0.50.0-dirty")
 	require.NoError(t, err)
 	require.Equal(t, []string{"run", forgeModule + "/cmd/go-build@v0.50.0"}, args)
 
-	_, args, err = EngineCommand("go-build", "v0.50.0+dirty")
+	_, args, err = commandOf("go-build", "v0.50.0+dirty")
 	require.NoError(t, err)
 	require.Equal(t, []string{"run", forgeModule + "/cmd/go-build@v0.50.0"}, args)
 }
@@ -197,11 +206,30 @@ func TestOnlyASemverTagWithoutADescribeSuffixIsAReleaseTag(t *testing.T) {
 	}
 }
 
+func TestABuildBetweenTwoReleasesBelongsToTheReleaseBeforeIt(t *testing.T) {
+	for version, want := range map[string]string{
+		"v0.58.1":                                     "v0.58.1",
+		"v0.58.1-dirty":                               "v0.58.1",
+		"v0.58.1-3-gda6c582":                          "v0.58.1",
+		"v0.58.2-0.20261225111646-736271613b35":       "v0.58.1",
+		"v0.58.2-0.20261225111646-736271613b35+dirty": "v0.58.1",
+	} {
+		release, ok := ReleaseBefore(version)
+		require.True(t, ok, version)
+		require.Equal(t, want, release, version)
+	}
+
+	for _, version := range []string{"", "dev", "(devel)", "v0.0.0-20261225111646-736271613b35"} {
+		_, ok := ReleaseBefore(version)
+		require.False(t, ok, version)
+	}
+}
+
 func TestAnEmptyForgeVersionOutsideAWorkspaceIsRefusedByName(t *testing.T) {
 	chdirIntoWorkspaceListing(t, "example.com/caller", "example.com/other")
 	stampSourceDir(t, "")
 
-	_, _, err := EngineCommand("go-build", "")
+	_, _, err := commandOf("go-build", "")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "forge version cannot be empty")
 }
@@ -227,7 +255,7 @@ func TestAnEngineBuiltFromSourceCarriesTheStampedSourceDirItsDetectorIsBuiltFrom
 
 	stampSourceDir(t, string(stamped))
 
-	detector, args, err := EngineCommand("go-dependency-detector", "dev")
+	detector, args, err := commandOf("go-dependency-detector", "dev")
 	require.NoError(t, err)
 	require.Equal(t, filepath.Join(forgeDir, "build", "local-engines", "go-dependency-detector"), detector)
 	require.Nil(t, args)
@@ -237,7 +265,7 @@ func TestAnEngineBuiltFromSourceCarriesTheStampedSourceDirItsDetectorIsBuiltFrom
 func TestABuiltinRunsUnversionedFromTheWorkspaceCheckoutWhenGoWorkCarriesForge(t *testing.T) {
 	chdirIntoWorkspaceListing(t, "example.com/caller", forgeModule)
 
-	command, args, err := EngineCommand("go-build", "v1.2.3")
+	command, args, err := commandOf("go-build", "v1.2.3")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", command)
@@ -253,7 +281,7 @@ func TestABuiltinRunsUnversionedFromTheWorkspaceCheckoutWhenGoWorkCarriesForge(t
 func TestABuiltinKeepsThePinnedVersionWhenGoWorkDoesNotCarryForge(t *testing.T) {
 	chdirIntoWorkspaceListing(t, "example.com/caller", "example.com/other")
 
-	command, args, err := EngineCommand("go-build", "v1.2.3")
+	command, args, err := commandOf("go-build", "v1.2.3")
 	require.NoError(t, err)
 
 	require.Equal(t, "go", command)
@@ -265,7 +293,7 @@ func TestTheLocalFlagForcesABuildFromTheNamedCheckoutEvenInsideAWorkspace(t *tes
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "true")
 	t.Setenv("FORGE_RUN_LOCAL_BASEDIR", forgeDir)
 
-	command, args, err := EngineCommand("go-build", "v1.2.3")
+	command, args, err := commandOf("go-build", "v1.2.3")
 	require.NoError(t, err)
 
 	require.Equal(t, filepath.Join(forgeDir, "build", "local-engines", "go-build"), command)
@@ -276,7 +304,7 @@ func TestTheLocalFlagForcesABuildFromTheNamedCheckoutEvenInsideAWorkspace(t *tes
 func TestAnEmptyBuiltinNameIsRefused(t *testing.T) {
 	chdirIntoWorkspaceListing(t, "example.com/caller", forgeModule)
 
-	_, _, err := EngineCommand("", "v1.2.3")
+	_, _, err := commandOf("", "v1.2.3")
 	require.Error(t, err)
 }
 

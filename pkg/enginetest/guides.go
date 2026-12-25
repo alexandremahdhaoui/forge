@@ -32,17 +32,15 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/alexandremahdhaoui/forge/api"
-	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
 var (
-	yamlExample       = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml\n(.*?)^[ \t]*```")
-	addressOfAnEngine = regexp.MustCompile(`forge://[\w./@-]+`)
-	keyOfTheTestenv   = regexp.MustCompile(`testenv\[\d+\]\.spec\.envPropagation$`)
-	withoutGuides     = []string{".git", ".forge", "testdata", "build"}
-	rulesOfAnExample  = []documenttypes.Rule{
+	yamlExample      = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml\n(.*?)^[ \t]*```")
+	keyOfTheTestenv  = regexp.MustCompile(`testenv\[\d+\]\.spec\.envPropagation$`)
+	withoutGuides    = []string{".git", ".forge", "testdata", "build"}
+	rulesOfAnExample = []documenttypes.Rule{
 		documenttypes.RuleSyntax, documenttypes.RuleUnknownKey, documenttypes.RuleDuplicateKey, documenttypes.RuleWrongType,
 	}
 )
@@ -76,7 +74,7 @@ func TestEveryGuide(t *testing.T, repoRoot string) (examples int) {
 				examples++
 			}
 
-			for _, mistake := range mistakesOfAnExample(block, forgeYAML, homes) {
+			for _, mistake := range mistakesOfAnExample(forgeYAML, homes) {
 				assert.Fail(t, "a guide shows what forge refuses", "%s:%d: %s", guide, line, mistake)
 			}
 		}
@@ -113,18 +111,12 @@ func homesOfEngines(t *testing.T, repoRoot string) []engineHome {
 	}
 }
 
-func mistakesOfAnExample(block, forgeYAML string, homes []engineHome) []string {
-	var mistakes []string
-
-	for _, address := range addressOfAnEngine.FindAllString(block, -1) {
-		if _, _, err := engineresolver.ParseEngineURI(address, "v1.0.0"); errors.Is(err, engineresolver.ErrRemovedEngine) {
-			mistakes = append(mistakes, err.Error())
-		}
-	}
-
+func mistakesOfAnExample(forgeYAML string, homes []engineHome) []string {
 	if forgeYAML == "" {
-		return mistakes
+		return nil
 	}
+
+	var mistakes []string
 
 	source := documenttypes.Source{Text: forgeYAML, Document: documentcontroller.ReadDocument("forge.v1.yaml", api.Forge), Schema: "Spec"}
 	documentOfTheEngine := func(address string) (*documenttypes.Document, error) { return documentIn(homes, address) }

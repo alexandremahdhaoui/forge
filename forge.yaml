@@ -22,52 +22,6 @@ artifactStorePath: .forge/artifact-store.yaml
 
 # -- engines defines custom engine configurations with aliases
 engines:
-  # The registry: every engine this repo's own stages name, run from this
-  # checkout. forge://<name> consults these entries before falling through
-  # to forge's own module, so a build here always runs the engine beside
-  # it, with no environment variable saying so. A customer registers their
-  # own engines the same way, in one place.
-  - alias: forge-dev
-    engine: ./cmd/forge-dev
-  - alias: generic-test-runner
-    engine: ./cmd/generic-test-runner
-  - alias: go-build
-    engine: ./cmd/go-build
-  - alias: go-format
-    engine: ./cmd/go-format
-  - alias: go-gen-mocks
-    engine: ./cmd/go-gen-mocks
-  - alias: go-gen-openapi
-    engine: ./cmd/go-gen-openapi
-  - alias: go-lint
-    engine: ./cmd/go-lint
-  - alias: go-lint-licenses
-    engine: ./cmd/go-lint-licenses
-  - alias: go-lint-tags
-    engine: ./cmd/go-lint-tags
-  - alias: go-test
-    engine: ./cmd/go-test
-  - alias: testenv-stub
-    engine: ./cmd/testenv-stub
-  - alias: testenv
-    engine: ./cmd/testenv
-  - alias: go-dependency-detector
-    engine: ./cmd/go-dependency-detector
-  - alias: generic-builder
-    engine: ./cmd/generic-builder
-  - alias: go-gen-bpf
-    engine: ./cmd/go-gen-bpf
-  - alias: go-gen-protobuf
-    engine: ./cmd/go-gen-protobuf
-  - alias: rust-license-header
-    engine: ./cmd/rust-license-header
-  - alias: license-header
-    engine: ./cmd/license-header
-  - alias: license-lint
-    engine: ./cmd/license-lint
-  - alias: testenv-stack
-    engine: ./cmd/testenv-stack
-
   - alias: demo-stack
     type: testenv
     testenv:

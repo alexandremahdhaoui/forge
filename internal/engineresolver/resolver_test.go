@@ -25,8 +25,6 @@ import (
 )
 
 func TestParseEngineURI_GoProtocol(t *testing.T) {
-	// The assertions pin the production go run form, so the local dev
-	// mode a developer .envrc enables must not leak in.
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 
 	tests := []struct {
@@ -67,12 +65,12 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 			wantErr:          false,
 		},
 		{
-			name:             "with version suffix is ignored",
+			name:             "the version of the address wins over the version of forge",
 			engineURI:        "forge://go-test@v1.0.0",
 			forgeVersion:     "v2.0.0",
 			wantEngineType:   EngineTypeMCP,
 			wantCommand:      "go",
-			wantArgsContains: "go-test",
+			wantArgsContains: "go-test@v1.0.0",
 			wantErr:          false,
 		},
 		{
@@ -110,24 +108,6 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 			wantErrContains: "the go:// scheme is removed; use forge://",
 		},
 		{
-			name:             "internal short name ignores embedded version (uses forgeVersion)",
-			engineURI:        "forge://go-test@v1.0.0",
-			forgeVersion:     "v2.0.0",
-			wantEngineType:   EngineTypeMCP,
-			wantCommand:      "go",
-			wantArgsContains: "go-test", // In local mode: ./cmd/go-test, in prod: go-test@v2.0.0
-			wantErr:          false,
-		},
-		{
-			name:             "internal sub-path extracts last component",
-			engineURI:        "forge://cmd/tool",
-			forgeVersion:     "v1.0.0",
-			wantEngineType:   EngineTypeMCP,
-			wantCommand:      "go",
-			wantArgsContains: "tool", // In local mode: ./cmd/tool, in prod: tool@v1.0.0
-			wantErr:          false,
-		},
-		{
 			name:            "empty path after forge://",
 			engineURI:       "forge://",
 			forgeVersion:    "v1.0.0",
@@ -161,9 +141,6 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 				t.Errorf("ParseEngineURI() engineType = %v, want %v", engineType, tt.wantEngineType)
 			}
 
-			// Member forms resolve forge-factory through the shared rule, so
-			// the command is wherever this machine carries it: an installed
-			// path, or a pinned go run - never latest.
 			if tt.wantCommand == "forge-factory" {
 				joined := strings.Join(args, " ")
 				resolved := filepath.Base(command) == "forge-factory" ||
@@ -185,7 +162,6 @@ func TestParseEngineURI_GoProtocol(t *testing.T) {
 				return
 			}
 
-			// Check that args contain the expected package name
 			argsJoined := strings.Join(args, " ")
 			if !strings.Contains(argsJoined, tt.wantArgsContains) {
 				t.Errorf("ParseEngineURI() args = %v, want args containing %q", args, tt.wantArgsContains)
@@ -363,7 +339,6 @@ func TestParseEngineURI_UnsupportedProtocol(t *testing.T) {
 }
 
 func TestParseEngineURI_Constants(t *testing.T) {
-	// Verify constants have expected values
 	if EngineTypeMCP != "mcp" {
 		t.Errorf("EngineTypeMCP = %q, want %q", EngineTypeMCP, "mcp")
 	}

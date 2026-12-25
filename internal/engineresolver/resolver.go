@@ -12,35 +12,33 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package engineresolver provides shared engine URI parsing functionality.
-// This package handles the parsing of engine URIs (forge://, alias://) and
-// returns the engine type, command, and args for execution.
-//
-// IMPORTANT: This package ONLY parses URIs. For alias:// URIs, it returns
-// EngineTypeAlias - the caller must handle alias resolution separately.
 package engineresolver
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
+	"github.com/alexandremahdhaoui/forge/pkg/registrytypes"
 	"github.com/alexandremahdhaoui/forge/pkg/toolresolver"
 )
 
 const (
-	// EngineTypeMCP indicates a forge:// URI that should be executed as an MCP server.
-	EngineTypeMCP = "mcp"
-	// EngineTypeAlias indicates an alias:// URI that requires resolution by the caller.
+	EngineTypeMCP   = "mcp"
 	EngineTypeAlias = "alias"
 )
 
 const GoSchemeError = "the go:// scheme is removed; use forge://. " +
-	"forge://<name> runs the engine the registry names for it, or else one of forge's own engines. " +
+	"forge://<name> runs the engine with this name of the repository, of the workspace or of the registry of the toolchain. " +
 	"forge://<module-path>[@version] runs a go.work member from its checkout in run local mode or inside its own repository, " +
 	"and otherwise at the URI version or at the version .forge/engines.yaml declares for its module. " +
 	"forge://<module-path>[@version] for a module go.work does not carry runs through forge-factory run"
@@ -83,7 +81,11 @@ type Engine struct {
 func (e Engine) Start() (Invocation, error) {
 	command, args, err := e.Command()
 	if err != nil {
-		return Invocation{}, fmt.Errorf("%s: %w", e.action, err)
+		if e.action != "" {
+			err = fmt.Errorf("%s: %w", e.action, err)
+		}
+
+		return Invocation{}, err
 	}
 
 	if !e.builtin {
@@ -103,54 +105,134 @@ func ResolveForgeURI(engineURI, forgeVersion string) (Invocation, error) {
 }
 
 func Locate(engineURI, forgeVersion string) (Engine, error) {
-	if !strings.HasPrefix(engineURI, "forge://") {
-		return Engine{}, fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", allowlist.WithoutLogin(engineURI))
-	}
-
-	if err := allowlist.RefuseLogin(engineURI); err != nil {
+	bare, version, err := split(engineURI)
+	if err != nil {
 		return Engine{}, err
 	}
 
-	path := strings.TrimPrefix(engineURI, "forge://")
-	if path == "" {
-		return Engine{}, fmt.Errorf("empty engine path after forge://")
+	switch {
+	case forgepath.IsForgeModulePath(bare):
+		return locateBuiltin(engineURI, bare, version, forgeVersion)
+	case forgepath.IsExternalModule(bare):
+		return locateMember(engineURI, bare, version, forgeVersion)
+	default:
+		return locateShortName(engineURI, bare, version, forgeVersion, func(address string) (Engine, error) {
+			return Locate(address, forgeVersion)
+		})
 	}
-
-	bare, version, _ := strings.Cut(path, "@")
-	if forgepath.IsExternalModule(bare) && !forgepath.IsForgeModulePath(bare) {
-		return locateMember(engineURI, path, bare, version)
-	}
-
-	if !forgepath.IsExternalModule(bare) {
-		if target, dir, ok := registry().Lookup(bare); ok {
-			return locateRegistered(bare, target, dir, forgeVersion)
-		}
-	}
-
-	return locateBuiltin(engineURI, bare, forgeVersion)
 }
 
-func locateMember(engineURI, path, bare, version string) (Engine, error) {
+func split(engineURI string) (bare, version string, err error) {
+	path, ok := strings.CutPrefix(engineURI, "forge://")
+	if !ok {
+		return "", "", fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", allowlist.WithoutLogin(engineURI))
+	}
+
+	if err := allowlist.RefuseLogin(engineURI); err != nil {
+		return "", "", err
+	}
+
+	if path == "" {
+		return "", "", fmt.Errorf("empty engine path after forge://")
+	}
+
+	bare, version, versioned := strings.Cut(path, "@")
+	if versioned && version == "" {
+		return "", "", fmt.Errorf("%s names no version after the @", engineURI)
+	}
+
+	return bare, version, nil
+}
+
+func locateShortName(engineURI, name, version, forgeVersion string, locateAddress func(address string) (Engine, error)) (Engine, error) {
+	if target, dir, ok := registry().Lookup(name); ok {
+		return locateRegistered(name, target, dir, version, locateAddress)
+	}
+
+	address, found, err := registry().member(name)
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	if found && version != "" {
+		address += "@" + version
+	}
+
+	if found {
+		return locateAddress("forge://" + address)
+	}
+
+	own, err := isOwnEngine(name)
+	if err != nil {
+		return Engine{}, err
+	}
+
+	if own {
+		return locateBuiltin(engineURI, name, version, forgeVersion)
+	}
+
+	return locateInRegistry(engineURI, name, version, forgeVersion)
+}
+
+func locateInRegistry(engineURI, name, version, forgeVersion string) (Engine, error) {
+	if version == "" {
+		release, ok := forgepath.ReleaseBefore(forgeVersion)
+		if !ok {
+			return Engine{}, fmt.Errorf("resolving %s: forge has the version %q, which belongs to no release, so no registry fits. Name a version, for example %s@v0.59.0", engineURI, forgeVersion, engineURI)
+		}
+
+		version = release
+	}
+
+	reader, err := newReader()
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w. Write the complete address of the engine", engineURI, err)
+	}
+
+	index, err := reader.Read(context.Background(), version)
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	tool, err := engineregistry.Find(index, name)
+	if err != nil {
+		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+	}
+
+	if err := allowlist.Address(tool.Address); err != nil {
+		return Engine{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
+	}
+
+	if checkout, ok := checkoutOf(tool.Address); ok {
+		return checkout, nil
+	}
+
+	return releasedEngine(tool.Address, version), nil
+}
+
+func locateMember(engineURI, bare, version, forgeVersion string) (Engine, error) {
 	if err := allowlist.Address(bare); err != nil {
 		return Engine{}, fmt.Errorf("forge does not start %s: %w", engineURI, err)
 	}
 
+	if checkout, ok := checkoutOf(bare); ok {
+		checkout.action = "forge does not start " + engineURI
+
+		return checkout, nil
+	}
+
 	module, member := forgepath.WorkspaceModuleOf(bare)
 	if !member {
-		return locateThroughForgeFactory(engineURI, path)
+		return locateForeignEngine(engineURI, bare, version, forgeVersion)
+	}
+
+	if version != "" {
+		return releasedEngine(bare, version), nil
 	}
 
 	workDir, err := workdir.Current()
 	if err != nil {
 		return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
-	}
-
-	if forgepath.RunLocal() || runsInsideOwnRepository(workDir, bare) {
-		return Engine{Engine: forgepath.EngineOfWorkspaceMember(bare), action: "forge does not start " + engineURI}, nil
-	}
-
-	if version != "" {
-		return Engine{Engine: forgepath.ReleasedEngine(bare, version)}, nil
 	}
 
 	root, inFactory := factoryRoot(workDir)
@@ -166,7 +248,7 @@ func locateMember(engineURI, path, bare, version string) (Engine, error) {
 	}
 
 	if declared != "" {
-		return Engine{Engine: forgepath.ReleasedEngine(bare, declared)}, nil
+		return releasedEngine(bare, declared), nil
 	}
 
 	return Engine{}, fmt.Errorf("resolving %s: package %s sits in go.work module %s, which declares no version: "+
@@ -174,19 +256,70 @@ func locateMember(engineURI, path, bare, version string) (Engine, error) {
 		"or set %s=true to run the checkout", engineURI, bare, module, module, forgepath.RunLocalEnabledEnv)
 }
 
-func runsInsideOwnRepository(workDir workdir.Directory, packagePath string) bool {
-	root, ok := forgepath.ModuleRootOf(workDir)
-	if !ok {
-		return false
+func checkoutOf(address string) (Engine, bool) {
+	workDir, err := workdir.Current()
+	if err != nil {
+		return Engine{}, false
 	}
 
-	return gosource.ModuleCarries(forgepath.ReadModulePath(filepath.Join(root.Path(), "go.mod")), packagePath)
+	own, inside := ownRepository(workDir, address)
+	_, inGoWork := forgepath.WorkspaceModuleOf(address)
+
+	switch directory, listed := registry().directoryOf(address); {
+	case !inside && !forgepath.RunLocal():
+		return Engine{}, false
+	case inGoWork:
+		return Engine{Engine: forgepath.EngineOfWorkspaceMember(address)}, true
+	case inside:
+		return Engine{Engine: forgepath.EngineInDirectory(own, path.Base(address))}, true
+	case listed:
+		return Engine{Engine: forgepath.EngineInDirectory(directory, path.Base(address))}, true
+	}
+
+	return Engine{}, false
 }
 
-func locateThroughForgeFactory(engineURI, path string) (Engine, error) {
+func ownRepository(workDir workdir.Directory, address string) (string, bool) {
+	root, ok := forgepath.ModuleRootOf(workDir)
+	if !ok {
+		return "", false
+	}
+
+	module := forgepath.ReadModulePath(filepath.Join(root.Path(), "go.mod"))
+	if !gosource.ModuleCarries(module, address) {
+		return "", false
+	}
+
+	return filepath.Join(root.Path(), filepath.FromSlash(strings.TrimPrefix(address, module))), true
+}
+
+func locateForeignEngine(engineURI, bare, version, forgeVersion string) (Engine, error) {
+	if release, ok := forgepath.ReleaseBefore(forgeVersion); ok {
+		index, err := readRegistry(release)
+		if err != nil {
+			return Engine{}, fmt.Errorf("resolving %s: %w", engineURI, err)
+		}
+
+		if _, listed := engineregistry.FindAddress(index, bare); listed {
+			if version == "" {
+				version = release
+			}
+
+			return releasedEngine(bare, version), nil
+		}
+	}
+
+	return locateThroughForgeFactory(engineURI, bare, version)
+}
+
+func locateThroughForgeFactory(engineURI, path, version string) (Engine, error) {
 	factory, err := toolresolver.ForgeFactory()
 	if err != nil {
 		return Engine{}, fmt.Errorf("resolving forge-factory for %s: %w", engineURI, err)
+	}
+
+	if version != "" {
+		path += "@" + version
 	}
 
 	args := append(append([]string{}, factory.Args...), "run", "--quiet", path, "--", "--mcp")
@@ -194,28 +327,38 @@ func locateThroughForgeFactory(engineURI, path string) (Engine, error) {
 	return Engine{Engine: forgepath.EngineStartedBy(path, factory.Path, args...), ThroughFactory: true}, nil
 }
 
-func locateBuiltin(engineURI, bare, forgeVersion string) (Engine, error) {
-	packageName := bare
-	if idx := strings.LastIndex(bare, "/"); idx != -1 {
-		packageName = bare[idx+1:]
+func locateBuiltin(engineURI, bare, version, forgeVersion string) (Engine, error) {
+	name := path.Base(bare)
+
+	if version != "" && !forgepath.RunLocal() {
+		return releasedEngine(forgepath.AddressOfEngine(name), version), nil
 	}
 
-	if packageName == "" {
-		return Engine{}, fmt.Errorf("could not extract package name from engine URI: %s", engineURI)
-	}
-
-	if err := refuseRemovedEngine(engineURI, packageName); err != nil {
+	own, err := isOwnEngine(name)
+	if err != nil {
 		return Engine{}, err
 	}
 
-	action := "failed to resolve engine command for " + packageName
+	if !own {
+		return Engine{}, refuseUnknownOwnEngine(engineURI, bare)
+	}
 
-	located, err := forgepath.LocateEngine(packageName, forgeVersion)
+	action := "failed to resolve engine command for " + name
+
+	located, err := forgepath.LocateEngine(name, forgeVersion)
 	if err != nil {
 		return Engine{}, fmt.Errorf("%s: %w", action, err)
 	}
 
-	return Engine{Engine: located, action: action, builtin: true}, nil
+	engine := Engine{Engine: located}
+
+	if address, release, isReleased := strings.Cut(located.Release, "@"); isReleased {
+		engine = releasedEngine(address, release)
+	}
+
+	engine.action, engine.builtin = action, true
+
+	return engine, nil
 }
 
 func forgeModuleDirForGoRun(command string, args []string) string {
@@ -233,4 +376,46 @@ func forgeModuleDirForGoRun(command string, args []string) string {
 	}
 
 	return forgeRepo
+}
+
+var newReader = engineregistry.NewReader
+
+func readRegistry(version string) (registrytypes.Index, error) {
+	reader, err := newReader()
+	if err != nil {
+		return registrytypes.Index{}, onlyWhenItMatters(err)
+	}
+
+	index, err := reader.Read(context.Background(), version)
+
+	return index, onlyWhenItMatters(err)
+}
+
+func onlyWhenItMatters(err error) error {
+	if errors.Is(err, engineregistry.ErrNoRegistry) || errors.Is(err, engineregistry.ErrNoKey) {
+		return nil
+	}
+
+	return err
+}
+
+func releasedEngine(address, version string) Engine {
+	return Engine{Engine: forgepath.ReleasedEngine(address, version).StartedFrom(func() (string, bool, error) {
+		index, err := readRegistry(version)
+		if err != nil {
+			return "", false, fmt.Errorf("starting %s@%s: %w", address, version, err)
+		}
+
+		tool, listed := engineregistry.FindAddress(index, address)
+		if !listed {
+			return "", false, nil
+		}
+
+		reader, err := newReader()
+		if err != nil {
+			return "", false, err
+		}
+
+		return reader.Program(context.Background(), index, tool, runtime.GOOS+"/"+runtime.GOARCH)
+	})}
 }

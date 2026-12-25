@@ -131,10 +131,10 @@ engine (a registry entry) or **composes** several (an orchestration alias).
 resolves to, before any fallback: a path to a main package directory
 (relative to this forge.yaml, or absolute), built from source and run as a
 binary; or a `forge://<module-path>[@version]` URI resolved like any other.
-A name in no entry falls through to forge's own module, as it always did.
-A factory writes the same shape for every member into
-`.forge/engines.yaml` at its root (the outer ring); the repo's own entry
-wins over the factory's.
+An engine of your own repository needs no entry. Forge finds each engine
+that `build:` names in `src` and that has a `forge-dev.yaml`. The page
+[engine-registry.md](./engine-registry.md) lists every place where forge
+looks for a short name.
 
 ```yaml
 engines:
@@ -577,42 +577,19 @@ Build engines use the `forge://` protocol to reference MCP servers.
 ### Protocol Format
 
 ```
-forge://<binary-name>
+forge://<name>[@<version>]
+forge://<address>[@<version>]
 ```
 
 **Components:**
 - `forge://` - Protocol identifier (indicates MCP server)
-- `<binary-name>` - Name of the MCP server binary
+- `<name>` - Short name of an engine, for example `go-build`
+- `<address>` - Go package of an engine, for example
+  `github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind`
+- `<version>` - Release of the engine, for example `v0.59.0`
 
-### Engine Resolution
-
-When forge encounters an engine URI:
-
-1. **URI Parsing:** `forge://<name>[@<version>]` for a short name,
-   `forge://<module-path>[@rev]` for a factory member.
-2. **The registry** (short names only): the repo's `engines:` entries that
-   carry an `engine:`, then the factory's `.forge/engines.yaml`. A path
-   target is built from source and run in place; a `forge://` target
-   resolves as below. A name in neither ring falls through.
-3. **Own engines** (`forge://go-build`): run at the running forge's own
-   version - an embedded `@version` is ignored so every engine matches the
-   CLI. When the enclosing `go.work` lists the forge module the engine runs
-   via `go run github.com/alexandremahdhaoui/forge/cmd/<name>` with no
-   version, from the caller's directory. Otherwise it runs via
-   `go run github.com/alexandremahdhaoui/forge/cmd/<name>@<forge-version>`.
-   `FORGE_RUN_LOCAL_ENABLED=true` is a forced override that builds the engine
-   from the checkout named by `FORGE_RUN_LOCAL_BASEDIR` into
-   `build/local-engines/`.
-3. **Member engines** (`forge://github.com/x/repo/cmd/tool`): the enclosing
-   Go workspace wins when it carries the module; otherwise
-   `forge-factory run` materialises it and the version comes from the
-   member's register. Versions are always pinned - `latest` is never a
-   fallback.
-4. **MCP Mode:** the resolved command is invoked with `--mcp`.
-5. **Communication:** stdio JSON-RPC 2.0.
-
-**Note:** Nothing is installed into PATH by engine resolution; a workspace's
-pinned tooling arrives through `forge-factory sync`.
+The page [engine-registry.md](./engine-registry.md) says where forge looks
+for a name and which program forge starts.
 
 ### Available Engines
 

@@ -19,7 +19,7 @@ The allow list protects only the programs that forge starts. When you start an e
 
 ## Engines
 
-Forge compares the address of an engine after it applied aliases, the registry and `go.work`. The short name `forge://go-build` means `github.com/alexandremahdhaoui/forge/cmd/go-build`. An engine that stands in a directory follows the rule for repositories.
+Forge compares the address of an engine after it applied aliases, the registry and `go.work`. The short name `forge://go-build` means `github.com/alexandremahdhaoui/forge/cmd/go-build`. An engine that stands in a directory follows the rule for repositories. A signature on the registry of engines never allows an address that your list does not allow.
 
 Go compiles local modules into an engine that runs from its checkout. Forge therefore checks every directory that `go.work` uses and every directory that a `replace` line in `go.work` or in the `go.mod` of a member names. One denied directory stops the engine.
 

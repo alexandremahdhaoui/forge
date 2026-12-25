@@ -121,11 +121,16 @@ Before one of these commands starts anything, forge checks the repository and ev
 
 Forge resolves engine URIs to executable MCP server processes:
 
-- `forge://engine-name` is one of forge's own engines at the running forge
-  version, executed via `go run github.com/alexandremahdhaoui/forge/cmd/engine-name@version --mcp`
-- `forge://<module-path>[@rev]` is a factory member. The enclosing Go
-  workspace wins when it carries the module and `go run` uses the local
-  copy. Otherwise forge-factory materialises it and the engine starts as
+- `forge://engine-name[@version]` is the short name of an engine. Forge asks
+  the repository, the workspace, its own engines and the signed registry of
+  the toolchain release in this order.
+- `forge://<module-path>[@rev]` is the complete address of an engine.
+- An engine of the toolchain starts as the released program. Forge compares
+  the checksum of the program with the signed registry before each start and
+  compiles the engine with `go run <module-path>@<version>` only when the
+  release has no program for the platform. See
+  [engine-registry.md](./docs/user/engine-registry.md).
+- An engine outside of the toolchain starts as
   `forge-factory run --quiet <module-path> -- --mcp`. The run cache makes a
   warm engine start one exec.
 - `alias://name` looks up the `engines` section in `forge.yaml`, then resolves each entry to `forge://` engines
@@ -458,7 +463,7 @@ The repository [forge-engine-kubernetes](https://github.com/alexandremahdhaoui/f
 
 5. **Error Aggregation.** `flaterrors.Join` collects errors from multi-step operations (e.g., teardown) instead of failing on the first error. All errors surface to the caller.
 
-6. **Engine URI Convention.** `forge://name` references built-in engines. `alias://name` references user-defined engine chains in `forge.yaml`. This two-tier scheme separates distribution from composition.
+6. **Engine URI Convention.** `forge://name` references an engine by its short name. `alias://name` references user-defined engine chains in `forge.yaml`. This two-tier scheme separates distribution from composition.
 
 7. **Code Generation.** `forge-dev` scaffolds new engines from OpenAPI specs using `engineframework` for type-safe MCP tool registration. Generated code follows `zz_generated` naming convention.
 

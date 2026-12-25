@@ -104,10 +104,10 @@ func TestTestAllReachesTheTestenvEngineAlthoughAReportRanInTheEnvironment(t *tes
 	storePath := storeWithThreeReports(t)
 	writeFixtureForgeYaml(t, t.TempDir(), storePath)
 
-	stage := &forge.TestSpec{Name: "integration", Testenv: "forge://test-report"}
+	stage := &forge.TestSpec{Name: "integration", Testenv: "forge://github.com/alexandremahdhaoui/forge/cmd/test-report"}
 
 	require.ErrorContains(t, testDeleteEnv(stage, []string{"env-1"}), "rerun with --force")
-	require.ErrorContains(t, cleanupTestEnvironmentByID(stage, "env-1"), "delete the line testenv")
+	require.ErrorContains(t, cleanupTestEnvironmentByID(stage, "env-1"), "the repository forge has no engine test-report")
 }
 
 func writeFixtureForgeYaml(t *testing.T, dir, storePath string) {

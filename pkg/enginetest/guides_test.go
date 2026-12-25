@@ -34,7 +34,7 @@ func TestTheGuidesOfOneRepositoryKeepTheEnginesOfAnotherOneUnchecked(t *testing.
 
 	forgeYAML, isForgeYAML := completed(block)
 	require.True(t, isForgeYAML)
-	assert.Empty(t, mistakesOfAnExample(block, forgeYAML, enginesOfForge))
+	assert.Empty(t, mistakesOfAnExample(forgeYAML, enginesOfForge))
 }
 
 func TestTheCheckOfTheGuidesFindsEachMistake(t *testing.T) {
@@ -42,12 +42,11 @@ func TestTheCheckOfTheGuidesFindsEachMistake(t *testing.T) {
 		"- name: a\n  src: .\n  engine: forge://go-build\n  spec:\n    planted: x\n":                                                 `the key "planted" is unknown`,
 		"- name: a\n  src: .\n  engine: forge://github.com/alexandremahdhaoui/forge/cmd/go-build@v0.60.0\n  spec:\n    planted: x\n": `the key "planted" is unknown`,
 		"- name: a\n  src: .\n  engine: forge://github.com/a/b/cmd/go-build\n  planted: x\n":                                         `the key "planted" is unknown`,
-		"engines:\n  - alias: a\n    type: testenv\n    testenv:\n      - engine: forge://testenv-kind\n":                            "forge://testenv-kind: forge no longer has the engine testenv-kind",
 	} {
 		forgeYAML, isForgeYAML := completed(block)
 		require.True(t, isForgeYAML)
 
-		mistakes := mistakesOfAnExample(block, forgeYAML, enginesOfForge)
+		mistakes := mistakesOfAnExample(forgeYAML, enginesOfForge)
 		require.Len(t, mistakes, 1, block)
 		assert.Contains(t, mistakes[0], want)
 	}

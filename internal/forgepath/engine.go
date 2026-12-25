@@ -32,6 +32,29 @@ func (e Engine) Command() (string, []string, error) {
 	return e.command()
 }
 
+func (e Engine) StartedFrom(program func() (file string, found bool, err error)) Engine {
+	compiled := e.command
+
+	e.command = func() (string, []string, error) {
+		file, found, err := program()
+		if err != nil {
+			return "", nil, err
+		}
+
+		if !found {
+			return compiled()
+		}
+
+		return file, nil, nil
+	}
+
+	return e
+}
+
+func AddressOfEngine(name string) string {
+	return forgeModule + "/cmd/" + name
+}
+
 func EngineInDirectory(dir, name string) Engine {
 	return Engine{Directory: dir, command: func() (string, []string, error) {
 		bin, err := BuildEngineFromSource(dir, name)
@@ -75,7 +98,7 @@ func LocateEngine(packageName, forgeVersion string) (Engine, error) {
 	}
 
 	if IsForgeWorkspaceMember() {
-		return EngineOfWorkspaceMember(forgeModule + "/cmd/" + packageName), nil
+		return EngineOfWorkspaceMember(AddressOfEngine(packageName)), nil
 	}
 
 	if forgeVersion == "" {
@@ -88,7 +111,7 @@ func LocateEngine(packageName, forgeVersion string) (Engine, error) {
 		return engineOfCheckout(baseDir, packageName), err
 	}
 
-	return ReleasedEngine(forgeModule+"/cmd/"+packageName, trimDirty(forgeVersion)), nil
+	return ReleasedEngine(AddressOfEngine(packageName), trimDirty(forgeVersion)), nil
 }
 
 func engineOfCheckout(baseDir, packageName string) Engine {

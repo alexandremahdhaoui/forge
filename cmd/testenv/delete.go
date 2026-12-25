@@ -23,7 +23,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
@@ -114,7 +114,7 @@ func (c *testenvCommands) deleteEngine(subengine forge.SubengineRecord, env *for
 	subengine.Metadata = metadata
 
 	_, err := c.callEngine(context.Background(), subengine.Engine, "delete", inputsOf(subengine, env))
-	if errors.Is(err, engineresolver.ErrRemovedEngine) {
+	if errors.Is(err, engineregistry.ErrUnknownEngine) {
 		return fmt.Errorf("%w, and delete a test environment of an older forge with that older forge first", err)
 	}
 

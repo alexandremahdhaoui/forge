@@ -46,6 +46,20 @@ func IsReleaseTag(forgeVersion string) bool {
 	return semver.IsValid(version) && !module.IsPseudoVersion(version) && !gitDescribeSuffix.MatchString(version)
 }
 
+func ReleaseBefore(version string) (string, bool) {
+	version = trimDirty(version)
+
+	if module.IsPseudoVersion(version) {
+		base, err := module.PseudoVersionBase(version)
+
+		return base, err == nil && base != ""
+	}
+
+	release := gitDescribeSuffix.ReplaceAllString(version, "")
+
+	return release, semver.IsValid(release)
+}
+
 func trimDirty(version string) string {
 	version = strings.TrimSuffix(version, "-dirty")
 
@@ -154,15 +168,6 @@ func IsExternalModule(path string) bool {
 	firstSlash := strings.Index(path, "/")
 	firstSegment := path[:firstSlash]
 	return strings.Contains(firstSegment, ".")
-}
-
-func EngineCommand(packageName, forgeVersion string) (string, []string, error) {
-	engine, err := LocateEngine(packageName, forgeVersion)
-	if err != nil {
-		return "", nil, err
-	}
-
-	return engine.Command()
 }
 
 var (

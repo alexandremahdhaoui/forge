@@ -22,10 +22,13 @@ import (
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 	"github.com/stretchr/testify/require"
 )
 
 func TestMain(m *testing.M) {
+	newReader = func() (engineregistry.Reader, error) { return engineregistry.Reader{}, engineregistry.ErrNoKey }
+
 	os.Exit(allowlisttest.RunWithAllowedFixtures(m, "github.com/user/repo", "gitlab.com/org"))
 }
 

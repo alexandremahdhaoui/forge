@@ -354,7 +354,7 @@ testCases:
               - "the key \"envPropagation\" is unknown"
               - "forge.yaml lost this key, write the filter into spec"
 
-  - name: "an environment engine that moved to another repository is refused with its new address"
+  - name: "the old address of an engine that left forge is refused with its short name"
     setup:
       - command: write-forge-yaml
         input:
@@ -365,7 +365,7 @@ testCases:
               - alias: broken
                 type: testenv
                 testenv:
-                  - engine: "forge://testenv-kind"
+                  - engine: "forge://github.com/alexandremahdhaoui/forge/cmd/testenv-kind"
             test:
               - name: broken
                 runner: "forge://generic-test-runner"
@@ -383,7 +383,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge no longer has the engine testenv-kind, write forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"
+              - "the repository forge has no engine testenv-kind. Write forge://testenv-kind"
 
   - name: "a stage that does not exist fails by name"
     setup:

@@ -112,6 +112,15 @@ docs:
       - "security"
       - "configuration"
 
+  - name: "engine-registry"
+    title: "Engine Registry"
+    description: "How forge finds an engine by its short name and checks its program"
+    url: "docs/user/engine-registry.md"
+    tags:
+      - "usage"
+      - "security"
+      - "engines"
+
   - name: "migrating-from-makefile"
     title: "Migrating from Makefile"
     description: "Replace your Makefile with declarative YAML"

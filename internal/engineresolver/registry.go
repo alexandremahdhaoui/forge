@@ -1,4 +1,4 @@
-// Copyright 2024 Alexandre Mahdhaoui
+// Copyright 2026 Alexandre Mahdhaoui
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,34 +17,32 @@ package engineresolver
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
+	"sigs.k8s.io/yaml"
+
+	repository "github.com/alexandremahdhaoui/forge"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
-
-	"sigs.k8s.io/yaml"
+	"github.com/alexandremahdhaoui/forge/pkg/registrytypes"
 )
 
-// FactoryEnginesPath is the file forge-factory sync writes at the factory
-// root: the factory's engines by alias, the outer ring of the registry.
 const FactoryEnginesPath = ".forge/engines.yaml"
 
-// Registry is what forge://<short-name> consults before any fallback. The
-// inner ring is the repo's own forge.yaml engines: entries that carry an
-// engine; the outer ring is the enclosing factory's .forge/engines.yaml;
-// and a name in neither resolves to forge's own module, as it always did.
-// A customer with their own engines changes one entry, in one file.
 type Registry struct {
 	inner    map[string]string
 	innerDir string
 	outer    map[string]string
 	outerDir string
+	members  []registrytypes.Engine
 }
 
-// Lookup answers the target an alias names and the directory a relative
-// path target resolves from.
 func (r Registry) Lookup(alias string) (target, dir string, ok bool) {
 	if t, ok := r.inner[alias]; ok {
 		return t, r.innerDir, true
@@ -57,15 +55,28 @@ func (r Registry) Lookup(alias string) (target, dir string, ok bool) {
 	return "", "", false
 }
 
-type factoryEngines struct {
-	Engines []struct {
-		Alias  string `json:"alias"`
-		Engine string `json:"engine"`
-	} `json:"engines"`
-	Modules []struct {
-		Module  string `json:"module"`
-		Version string `json:"version"`
-	} `json:"modules"`
+func (r Registry) member(name string) (address string, found bool, err error) {
+	for _, member := range r.members {
+		switch {
+		case member.Name != name:
+		case found && member.Address != address:
+			return "", false, fmt.Errorf("two members of the workspace have an engine %s, so its short name is unclear. Write forge://%s or forge://%s", name, address, member.Address)
+		default:
+			address, found = member.Address, true
+		}
+	}
+
+	return address, found, nil
+}
+
+func (r Registry) directoryOf(address string) (string, bool) {
+	for _, member := range r.members {
+		if member.Address == address {
+			return filepath.Join(r.outerDir, filepath.FromSlash(member.Directory)), true
+		}
+	}
+
+	return "", false
 }
 
 func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
@@ -73,6 +84,10 @@ func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
 
 	if spec != nil {
 		r.inner = spec.Registry()
+
+		if err := r.addEnginesOfTheRepository(); err != nil {
+			return Registry{}, err
+		}
 	}
 
 	root, ok := factoryRoot(specDir)
@@ -87,6 +102,7 @@ func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
 
 	r.outer = map[string]string{}
 	r.outerDir = root
+	r.members = doc.Members
 
 	for _, e := range doc.Engines {
 		r.outer[e.Alias] = e.Engine
@@ -95,21 +111,38 @@ func Load(spec *forge.Spec, specDir workdir.Directory) (Registry, error) {
 	return r, nil
 }
 
-func readFactoryEngines(root string) (factoryEngines, error) {
+func (r Registry) addEnginesOfTheRepository() error {
+	engines, err := engineregistry.DeclaredEngines(func(name string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(r.innerDir, filepath.FromSlash(name)))
+	})
+	if err != nil {
+		return fmt.Errorf("listing the engines of the repository %s: %w", r.innerDir, err)
+	}
+
+	for _, engine := range engines {
+		if _, replaced := r.inner[engine.Name]; !replaced {
+			r.inner[engine.Name] = "./" + engine.Directory
+		}
+	}
+
+	return nil
+}
+
+func readFactoryEngines(root string) (registrytypes.Workspace, error) {
 	path := filepath.Join(root, filepath.FromSlash(FactoryEnginesPath))
 
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return factoryEngines{}, nil
+		return registrytypes.Workspace{}, nil
 	}
 
 	if err != nil {
-		return factoryEngines{}, fmt.Errorf("reading %s: %w", path, err)
+		return registrytypes.Workspace{}, fmt.Errorf("reading %s: %w", path, err)
 	}
 
-	var doc factoryEngines
+	var doc registrytypes.Workspace
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return factoryEngines{}, fmt.Errorf("parsing %s: %w", path, err)
+		return registrytypes.Workspace{}, fmt.Errorf("parsing %s: %w", path, err)
 	}
 
 	return doc, nil
@@ -141,8 +174,6 @@ var (
 	current   Registry
 )
 
-// Use installs the registry every resolution consults. A binary loads it
-// once at startup from the repo it runs in; tests install their own.
 func Use(r Registry) {
 	currentMu.Lock()
 	defer currentMu.Unlock()
@@ -157,8 +188,12 @@ func registry() Registry {
 	return current
 }
 
-func locateRegistered(alias, target, dir, forgeVersion string) (Engine, error) {
+func locateRegistered(alias, target, dir, version string, locateAddress func(address string) (Engine, error)) (Engine, error) {
 	if forge.IsEnginePath(target) {
+		if version != "" {
+			return Engine{}, fmt.Errorf("forge://%s@%s names a version, and the engine %s runs from the directory %s. Remove @%s", alias, version, alias, target, version)
+		}
+
 		pkgDir := target
 		if !filepath.IsAbs(pkgDir) {
 			pkgDir = filepath.Join(dir, pkgDir)
@@ -170,25 +205,60 @@ func locateRegistered(alias, target, dir, forgeVersion string) (Engine, error) {
 		}, nil
 	}
 
-	bare, _, _ := cutVersion(target)
+	bare, _, _ := strings.Cut(strings.TrimPrefix(target, "forge://"), "@")
 	if !forgepath.IsExternalModule(bare) {
 		return Engine{}, fmt.Errorf("engine %s is registered as %s, which is another short name; a registry entry names a module path or a source directory", alias, target)
 	}
 
-	return Locate(target, forgeVersion)
-}
-
-func cutVersion(uri string) (bare, version string, found bool) {
-	path := uri
-	if len(path) > len("forge://") && path[:len("forge://")] == "forge://" {
-		path = path[len("forge://"):]
+	if version != "" {
+		target = "forge://" + bare + "@" + version
 	}
 
-	for i := 0; i < len(path); i++ {
-		if path[i] == '@' {
-			return path[:i], path[i+1:], true
+	return locateAddress(target)
+}
+
+var OwnEngines = sync.OnceValues(func() ([]registrytypes.Engine, error) {
+	return engineregistry.DeclaredEngines(repository.Declarations.ReadFile)
+})
+
+func EnginesOfTheToolchain(forgeVersion string) (engines []registrytypes.Engine, release string, err error) {
+	own, err := OwnEngines()
+	engines = slices.Clone(own)
+
+	release, released := forgepath.ReleaseBefore(forgeVersion)
+	if err != nil || !released {
+		return engines, "", err
+	}
+
+	index, err := readRegistry(release)
+	for _, tool := range index.Tools {
+		if tool.Address != "" && !forgepath.IsForgeModulePath(tool.Address) {
+			engines = append(engines, registrytypes.Engine{Name: tool.Name, Address: tool.Address, Kind: tool.Kind})
 		}
 	}
 
-	return path, "", false
+	return engines, release, err
+}
+
+func isOwnEngine(name string) (bool, error) {
+	engines, err := OwnEngines()
+
+	return slices.ContainsFunc(engines, func(engine registrytypes.Engine) bool { return engine.Name == name }), err
+}
+
+func refuseUnknownOwnEngine(engineURI, bare string) error {
+	engines, err := OwnEngines()
+	if err != nil {
+		return err
+	}
+
+	names := make([]string, 0, len(engines))
+	for _, engine := range engines {
+		names = append(names, engine.Name)
+	}
+
+	name := path.Base(bare)
+
+	return fmt.Errorf("%s: %w: the repository forge has no engine %s. Write forge://%s when the engine lives in another repository of the toolchain. Similar names in forge: %s",
+		engineURI, engineregistry.ErrUnknownEngine, name, name, engineregistry.Similar(name, names))
 }
