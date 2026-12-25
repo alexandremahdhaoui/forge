@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -152,11 +153,16 @@ func addressesIn(spec *forge.Spec) []string {
 	return slices.DeleteFunc(addresses, func(address string) bool { return address == "" })
 }
 
+var filterOfTestenv = regexp.MustCompile(`^engines\[\d+\]\.testenv\[\d+\]\.spec\.` + keyOfTestenv + `$`)
+
 func refuseMistakes(path, text string, spec *forge.Spec) (warnings []string, err error) {
 	documents := readEngineDocuments(spec)
 	findings := findingsOf(forge.RefuseText(path, text, documents.of))
 	findings = append(findings, documents.mistakesBelowAliases(path, text, spec, findings)...)
 	findings = append(findings, documents.absentSpecs(path, text, spec)...)
+	findings = slices.DeleteFunc(findings, func(finding documenttypes.Finding) bool {
+		return finding.Rule == documenttypes.RuleUnknownKey && filterOfTestenv.MatchString(finding.Field)
+	})
 
 	if len(findings) == 0 {
 		return documents.warnings, nil
@@ -267,26 +273,7 @@ func readEngineDocuments(spec *forge.Spec) *engineDocuments {
 		}
 	}
 
-	for _, alias := range spec.Engines {
-		for _, item := range alias.Testenv {
-			allowKeyOfTestenv(d.documents[item.Engine])
-		}
-	}
-
 	return d
-}
-
-func allowKeyOfTestenv(document *documenttypes.Document) {
-	if document == nil || document.Schemas["Spec"] == nil {
-		return
-	}
-
-	schema := document.Schemas["Spec"]
-	known := slices.ContainsFunc(schema.Properties, func(property documenttypes.Property) bool { return property.Name == keyOfTestenv })
-
-	if schema.Type == "object" && !known {
-		schema.Properties = append(schema.Properties, documenttypes.Property{Name: keyOfTestenv, Schema: &documenttypes.Schema{}})
-	}
 }
 
 func (d *engineDocuments) of(address string) (*documenttypes.Document, error) {

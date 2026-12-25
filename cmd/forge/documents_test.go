@@ -261,6 +261,9 @@ func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.
 	require.Len(t, refs, 1)
 	require.Equal(t, map[string]any{"tags": "x"}, refs[0].Spec)
 	require.Contains(t, spec.Engines[3].Testenv[0].Spec, "envPropagation")
+
+	alsoInABuild := cluster + "build:\n  - name: a\n    src: .\n    engine: forge://own\n    spec:\n      envPropagation:\n        disabled: true\n"
+	require.Equal(t, []string{`27:7 the key "envPropagation" is unknown, the keys are tags`}, messagesOf(check(t, CheckInput{CWD: dir, Text: &alsoInABuild})))
 }
 
 func TestEachAnswerOfAnEngineBelongsToItsOwnEntry(t *testing.T) {

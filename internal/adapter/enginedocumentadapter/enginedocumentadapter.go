@@ -27,6 +27,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -46,6 +48,8 @@ var (
 
 	longestStart  = 5 * time.Minute
 	longestAnswer = 10 * time.Second
+
+	asked sync.Map
 )
 
 const (
@@ -153,7 +157,18 @@ func documentInDirectory(dir string) (string, error) {
 	return string(document), err
 }
 
-func askEngine(ctx context.Context, engine engineresolver.Engine) (string, error) {
+func askEngine(caller context.Context, engine engineresolver.Engine) (string, error) {
+	untilASignal, listenNoMore := cmdutil.UntilASignal(caller)
+	defer func() {
+		stoppedByASignal := untilASignal.Err() != nil && caller.Err() == nil
+
+		listenNoMore()
+
+		if stoppedByASignal {
+			_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+		}
+	}()
+
 	dir, leave, err := directoryToStartIn(engine)
 	if err != nil {
 		return "", err
@@ -165,7 +180,7 @@ func askEngine(ctx context.Context, engine engineresolver.Engine) (string, error
 		return "", err
 	}
 
-	ctx, end := context.WithCancelCause(ctx)
+	ctx, end := context.WithCancelCause(untilASignal)
 
 	cmd := cmdutil.CommandThatEndsWith(ctx, command, append(slices.Clone(args), "--mcp")...)
 	cmd.Dir = dir
@@ -234,29 +249,31 @@ func (w *lastWords) Write(part []byte) (int, error) {
 	return len(part), nil
 }
 
-func Keep(ctx context.Context, session *mcp.ClientSession, startedWith []string) {
-	if end := slices.Index(startedWith, "--"); end >= 0 {
-		startedWith = startedWith[:end]
+func Keep(ctx context.Context, command string, args []string) {
+	end := slices.Index(args, "--")
+	throughFactory := end >= 0
+
+	if !throughFactory {
+		end = len(args)
 	}
 
-	if len(startedWith) == 0 {
+	if end == 0 {
 		return
 	}
 
-	release := forgepath.EngineStartedBy(startedWith[len(startedWith)-1], "").Release
+	engine := engineresolver.Engine{Engine: forgepath.EngineStartedBy(args[end-1], command, args...), ThroughFactory: throughFactory}
 
-	file, cached := cacheFileOf(release)
+	file, cached := cacheFileOf(engine.Release)
 	if !cached {
 		return
 	}
 
-	if _, undamaged := readCopy(file); !undamaged {
-		document, err := documentFrom(ctx, session)
-		if err != nil && !errors.Is(err, errNoTool) {
-			log.Printf("forge reads no document of %s: %v", release, err)
-		}
+	if _, before := asked.LoadOrStore(file, true); before {
+		return
+	}
 
-		keep(release, file, document, err)
+	if _, err := documentOf(ctx, engine); err != nil && !errors.Is(err, errNoTool) {
+		log.Printf("forge reads no document of %s: %v", engine.Release, err)
 	}
 }
 

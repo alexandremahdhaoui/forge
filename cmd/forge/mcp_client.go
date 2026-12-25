@@ -77,7 +77,7 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 		return nil, fmt.Errorf("MCP tool call failed: %w", err)
 	}
 
-	enginedocumentadapter.Keep(ctx, session, args)
+	enginedocumentadapter.Keep(ctx, command, args)
 
 	if result.IsError {
 		errMsg := "unknown error"
