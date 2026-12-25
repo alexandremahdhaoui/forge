@@ -306,6 +306,7 @@ func (c *testenvCommands) createInOrder(ctx context.Context, config forge.Spec, 
 
 	accumulatedMetadata := make(map[string]string)
 	envTracker := testenvutil.NewEnvSourceTracker()
+	names := &promisedNames{owners: map[string]string{}}
 
 	unwind := func(cause error) error {
 		return errors.Join(cause, c.deleteRecordedSubengines(env))
@@ -385,15 +386,22 @@ func (c *testenvCommands) createInOrder(ctx context.Context, config forge.Spec, 
 				envTracker.Merge(portEnvVars, nil, subengineIndex)
 
 				for _, name := range slices.Sorted(maps.Keys(portEnvVars)) {
-					if !slices.Contains(env.Provides, allocatedPort(name)) {
-						env.Provides = append(env.Provides, allocatedPort(name))
-					}
+					names.addPort(name)
 				}
 			}
 		}
 
 		envPropagation, err := propagationOf(subengine)
 		if err != nil {
+			return unwind(err)
+		}
+
+		promised, err := c.promiseBeforeTheStart(ctx, subengine, specToUse, promises, subengineIndex, checkOfAnEngine(&config, env.Name, rootDir))
+		if err != nil {
+			return unwind(err)
+		}
+
+		if err := names.add(promised, envPropagation); err != nil {
 			return unwind(err)
 		}
 
@@ -412,14 +420,11 @@ func (c *testenvCommands) createInOrder(ctx context.Context, config forge.Spec, 
 
 		returned := textsIn(result, "env")
 
-		if subengineIndex < len(promises) {
-			if err := promises[subengineIndex].refuseOtherNames(returned); err != nil {
-				return unwind(err)
-			}
-
-			env.Provides = append(env.Provides, promises[subengineIndex].passing(envPropagation)...)
+		if err := promised.refuseOtherNames(returned); err != nil {
+			return unwind(err)
 		}
 
+		env.Provides = names.provided
 		envTracker.Merge(returned, envPropagation, subengineIndex)
 		env.Env = envTracker.ToMap()
 

@@ -31,8 +31,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/templateutil"
 )
 
-const placeholder = "1"
-
 type promise struct {
 	engine string
 	names  []forge.ProvidedName
@@ -61,12 +59,7 @@ func (c *testenvCommands) promisesOf(ctx context.Context, config forge.Spec, sta
 	refusals := []error{}
 
 	for _, subengine := range subengines {
-		one, err := c.promiseOf(ctx, subengine, names, mcptypes.ConfigValidateInput{
-			ForgeSpec:       &config,
-			SpecType:        "testenv-subengine",
-			SpecName:        stage.Name,
-			DirectoryParams: &mcptypes.DirectoryParams{RootDir: current.Path()},
-		})
+		one, err := c.promiseOf(ctx, subengine, names, checkOfAnEngine(&config, stage.Name, current.Path()))
 		if err != nil {
 			refusals = append(refusals, err)
 		}
@@ -81,6 +74,15 @@ func (c *testenvCommands) promisesOf(ctx context.Context, config forge.Spec, sta
 	return promises, errors.Join(refusals...)
 }
 
+func checkOfAnEngine(config *forge.Spec, stage, rootDir string) mcptypes.ConfigValidateInput {
+	return mcptypes.ConfigValidateInput{
+		ForgeSpec:       config,
+		SpecType:        "testenv-subengine",
+		SpecName:        stage,
+		DirectoryParams: &mcptypes.DirectoryParams{RootDir: rootDir},
+	}
+}
+
 func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.TestenvEngineSpec, names *promisedNames, input mcptypes.ConfigValidateInput) (promise, error) {
 	one := promise{engine: subengine.Engine}
 
@@ -89,7 +91,7 @@ func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.Testenv
 		return one, err
 	}
 
-	spec, isTemplate, err := names.expanded(subengine)
+	spec, isTemplate, err := names.expanded(subengine, "1")
 	if err != nil {
 		return one, fmt.Errorf("the spec of %s is wrong, so nothing was created: %w", subengine.Engine, err)
 	}
@@ -121,9 +123,70 @@ func (c *testenvCommands) promiseOf(ctx context.Context, subengine forge.Testenv
 		return one, nil
 	}
 
+	if isTemplate && !subengine.DeferTemplates {
+		followsAValue, err := c.namesFollowAValue(ctx, subengine, names, input, output.Provides)
+		if err != nil {
+			return one, err
+		}
+
+		if followsAValue {
+			fmt.Fprintf(os.Stderr, "%s names its variables with the value of a template, so forge checks these names directly before the start of the engine\n", subengine.Engine)
+
+			names.complete = false
+
+			return one, nil
+		}
+	}
+
 	one.names, one.known = output.Provides, true
 
 	return one, names.add(one, propagation)
+}
+
+func (c *testenvCommands) namesFollowAValue(ctx context.Context, subengine forge.TestenvEngineSpec, names *promisedNames, input mcptypes.ConfigValidateInput, first []forge.ProvidedName) (bool, error) {
+	if !names.complete {
+		return true, nil
+	}
+
+	spec, _, err := names.expanded(subengine, "2")
+	if err != nil {
+		return false, fmt.Errorf("the spec of %s is wrong, so nothing was created: %w", subengine.Engine, err)
+	}
+
+	input.Spec = specOfTheEngine(spec)
+
+	output, err := c.askForTheCheck(ctx, subengine.Engine, input)
+
+	return output == nil || !slices.Equal(first, output.Provides), err
+}
+
+func (c *testenvCommands) promiseBeforeTheStart(ctx context.Context, subengine forge.TestenvEngineSpec, spec map[string]any, promises []promise, index int, input mcptypes.ConfigValidateInput) (promise, error) {
+	if index >= len(promises) {
+		return promise{engine: subengine.Engine}, nil
+	}
+
+	isTemplate, err := holdsATemplate(subengine.Spec)
+	if err != nil || !isTemplate || subengine.DeferTemplates {
+		return promises[index], err
+	}
+
+	input.Spec = specOfTheEngine(spec)
+
+	output, err := c.askForTheCheck(ctx, subengine.Engine, input)
+	if output == nil || err != nil {
+		return promise{engine: subengine.Engine}, err
+	}
+
+	return promise{engine: subengine.Engine, names: output.Provides, known: output.Provides != nil}, nil
+}
+
+func holdsATemplate(spec map[string]any) (bool, error) {
+	written, err := json.Marshal(spec)
+	if err != nil {
+		return false, fmt.Errorf("reading the spec: %w", err)
+	}
+
+	return strings.Contains(string(written), "{{"), nil
 }
 
 func propagationOf(subengine forge.TestenvEngineSpec) (*forge.EnvPropagation, error) {
@@ -169,14 +232,10 @@ func mistakesOf(output *mcptypes.ConfigValidateOutput, what string) error {
 	return errors.Join(refusals...)
 }
 
-func (n *promisedNames) expanded(subengine forge.TestenvEngineSpec) (map[string]any, bool, error) {
-	written, err := json.Marshal(subengine.Spec)
-	if err != nil {
-		return nil, false, fmt.Errorf("reading the spec: %w", err)
-	}
-
-	if !strings.Contains(string(written), "{{") {
-		return subengine.Spec, false, nil
+func (n *promisedNames) expanded(subengine forge.TestenvEngineSpec, placeholder string) (map[string]any, bool, error) {
+	isTemplate, err := holdsATemplate(subengine.Spec)
+	if err != nil || !isTemplate {
+		return subengine.Spec, false, err
 	}
 
 	if subengine.DeferTemplates || !n.complete {
@@ -227,7 +286,7 @@ func (n *promisedNames) add(one promise, propagation *forge.EnvPropagation) erro
 
 	for _, provided := range one.passing(propagation) {
 		if owner, isTaken := n.owners[provided.Name]; isTaken {
-			refusals = append(refusals, fmt.Errorf("%s and %s both provide %s, so nothing was created, change the name in one of the two entries", owner, one.engine, provided.Name))
+			refusals = append(refusals, fmt.Errorf("%s and %s both provide %s, change the name in one of the two entries", owner, one.engine, provided.Name))
 			continue
 		}
 

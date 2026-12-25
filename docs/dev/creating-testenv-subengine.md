@@ -107,6 +107,10 @@ Forge refuses these mistakes before the first engine starts:
 - a template such as `{{.Env.SHOP_ADDR}}` with a name that no earlier engine provides
 - two engines that provide the same name
 
+A template can also decide a name, for example when the spec holds `name: "{{.Env.SHOP_NAME}}"` and the engine builds the variable from `name`. The value exists only after the start of an earlier engine. Forge therefore asks for these names directly before the start of the engine, refuses a double name there, and does not check the names of the runner.
+
+Never put a secret into `Metadata`. Forge prints the metadata, and only the value of a variable in `Env` gets hidden.
+
 Forge stops and deletes the environment when `Create` returns a variable that `Provides` did not name, and when a named variable is missing. An engine from an older forge does not name its variables. Forge prints one line for such an engine and checks no name after it.
 
 **Configure in forge.yaml:**

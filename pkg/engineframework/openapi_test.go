@@ -104,6 +104,10 @@ func TestTheToolConfigValidateNamesTheVariablesOfAValidSpec(t *testing.T) {
 	assert.False(t, refused.Valid)
 	assert.Equal(t, []mcptypes.ValidationError{{Field: "spec", Message: "reading stores.yaml"}}, refused.Errors)
 
+	wrong := valid
+	wrong.Spec = map[string]any{"command": 3}
+	assert.Nil(t, answering(names, nil).validate(wrong).Provides)
+
 	none, err := json.Marshal(answering(nil, nil).validate(valid))
 	require.NoError(t, err)
 	assert.Contains(t, string(none), `"provides":[]`)
