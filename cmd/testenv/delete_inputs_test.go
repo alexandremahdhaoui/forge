@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
 const twoEnginesWithSpecs = `name: test-project
@@ -65,6 +66,10 @@ func (r recordedInputs) commands(t *testing.T, answers map[engineCall]any) *test
 
 		if err, failed := answers[engineCall{engine, tool}].(error); failed {
 			return nil, err
+		}
+
+		if answer, isComputed := answers[engineCall{engine, tool}].(func(map[string]any) any); isComputed {
+			return answer(inputs), nil
 		}
 
 		return answers[engineCall{engine, tool}], nil
@@ -264,4 +269,29 @@ func argumentsFor[Input any](t *testing.T, arguments map[string]any) map[string]
 	assert.False(t, answer.IsError)
 
 	return sent
+}
+
+func TestAResourceThatStaysKeepsItsRecordAndFailsTheDelete(t *testing.T) {
+	projectOf(t, twoEnginesWithSpecs)
+
+	answers := answersOfTwoEngines()
+	testID, err := recordedInputs{}.commands(t, answers).cmdCreate(t.Context(), "integration")
+	require.NoError(t, err)
+
+	env := singleRecordedEnvironment(t, "artifact-store.yaml")
+	gone, stays := env.TmpDir, filepath.Join(t.TempDir(), "volume")+"/."
+	require.NoError(t, os.Mkdir(filepath.Dir(stays), 0o755))
+
+	env.ManagedResources = []string{stays, gone}
+	require.NoError(t, recordEnvironment(forge.Spec{ArtifactStorePath: "artifact-store.yaml"}, env))
+
+	first := recordedInputs{}
+	require.ErrorContains(t, first.commands(t, answers).cmdDelete(testID), "removing the resource "+stays)
+	assert.Contains(t, first, engineCall{"forge://one", "delete"})
+	assert.NoDirExists(t, gone)
+	assert.Equal(t, []string{stays}, singleRecordedEnvironment(t, "artifact-store.yaml").ManagedResources)
+
+	second := recordedInputs{}
+	require.Error(t, second.commands(t, answers).cmdDelete(testID))
+	assert.Empty(t, second)
 }

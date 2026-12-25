@@ -71,6 +71,8 @@ func (c *testenvCommands) cmdDelete(testID string) error {
 
 	if err := c.deleteRecordedSubengines(env); err != nil {
 		cleanupErr = fmt.Errorf("failed to orchestrate cleanup: %w", err)
+	} else {
+		cleanupErr = removeManagedResources(env)
 	}
 
 	if cleanupErr != nil {
@@ -81,18 +83,28 @@ func (c *testenvCommands) cmdDelete(testID string) error {
 		return cleanupErr
 	}
 
-	for _, resource := range env.ManagedResources {
-		if err := os.RemoveAll(resource); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: failed to remove resource %s: %v\n", resource, err)
-		}
-	}
-
 	if err := forge.AtomicDeleteTestEnvironment(artifactStorePath, testID); err != nil {
 		return fmt.Errorf("failed to delete test environment: %w", err)
 	}
 
 	fmt.Fprintf(os.Stderr, "Deleted test environment: %s\n", testID)
 	return nil
+}
+
+func removeManagedResources(env *forge.TestEnvironment) error {
+	refusals := []error{}
+	remaining := []string{}
+
+	for _, resource := range env.ManagedResources {
+		if err := os.RemoveAll(resource); err != nil {
+			refusals = append(refusals, fmt.Errorf("removing the resource %s: %w", resource, err))
+			remaining = append(remaining, resource)
+		}
+	}
+
+	env.ManagedResources = remaining
+
+	return errors.Join(refusals...)
 }
 
 func errRecordPredatesSubengineList(testID string, artifactStorePath string) error {
