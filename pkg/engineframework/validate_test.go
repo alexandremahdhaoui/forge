@@ -45,9 +45,9 @@ func TestValidateSpecNamesTheFieldAndTheRepair(t *testing.T) {
 
 	assert.False(t, output.Valid)
 	assert.ElementsMatch(t, []mcptypes.ValidationError{
-		{Field: "spec.command", Message: `the key "command" is missing, add command`},
-		{Field: "spec.comand", Message: `the key "comand" is unknown, the keys are args, command, write command`},
-		{Field: "spec.args[1]", Message: "the value 5 is no string, write a text, in quotes when it looks like a number"},
+		{Field: "spec.command", Message: `missing required key "command"`},
+		{Field: "spec.comand", Message: `unknown key "comand", did you mean "command"?`},
+		{Field: "spec.args[1]", Message: `expected a string but found 5, add quotes: "5"`},
 	}, output.Errors)
 }
 
@@ -59,7 +59,7 @@ func TestValidateSpecAcceptsTheValuesOfGoCode(t *testing.T) {
 func TestValidateSpecChecksAnAbsentSpecLikeAnEmptyOne(t *testing.T) {
 	output := ValidateSpec(engineDocument, nil)
 
-	assert.Equal(t, []mcptypes.ValidationError{{Field: "spec.command", Message: `the key "command" is missing, add command`}}, output.Errors)
+	assert.Equal(t, []mcptypes.ValidationError{{Field: "spec.command", Message: `missing required key "command"`}}, output.Errors)
 }
 
 func TestValidateSpecNamesTheDocumentThatNobodyCanRead(t *testing.T) {
@@ -68,7 +68,7 @@ func TestValidateSpecNamesTheDocumentThatNobodyCanRead(t *testing.T) {
 	assert.False(t, output.Valid)
 	assert.Equal(t, []mcptypes.ValidationError{{
 		Field:   "spec.openapi.yaml:5:7 components.schemas.Spec.not",
-		Message: `no reader checks the word "not", remove not`,
+		Message: `unsupported keyword "not"`,
 	}}, output.Errors)
 }
 
@@ -76,6 +76,6 @@ func TestRefuseSpecNamesEveryMistake(t *testing.T) {
 	assert.NoError(t, RefuseSpec(engineDocument, map[string]any{"command": "go"}))
 
 	err := RefuseSpec(engineDocument, map[string]any{"args": 5})
-	assert.ErrorContains(t, err, `spec.command: the key "command" is missing, add command`)
-	assert.ErrorContains(t, err, "spec.args: the value 5 is no array, write a list, each entry starts with a dash")
+	assert.ErrorContains(t, err, `spec.command: missing required key "command"`)
+	assert.ErrorContains(t, err, "spec.args: expected a list but found 5")
 }

@@ -67,7 +67,7 @@ func TestAnUnknownKeyIsRefusedAtEveryObjectOfForgeYaml(t *testing.T) {
 		"factory":       head + "factory:\n  planted: x\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			require.Contains(t, refusalOf(t, text), `the key "planted" is unknown, the keys are `)
+			require.Contains(t, refusalOf(t, text), `unknown key "planted", expected `)
 		})
 	}
 }
@@ -98,22 +98,22 @@ test:
 	}
 
 	require.ElementsMatch(t, []string{
-		`name the key "name" is missing, add name`,
-		`artifactStorePath the text has 0 characters, write at least 1 character`,
-		`build[0].engine the value "go-build" does not match the pattern ://, write a text that matches the pattern`,
-		`build[0].platforms[0] the value "linux" does not match the pattern ^[^/]+/[^/]+$, write a text that matches the pattern`,
-		`test[0].needs[0] the artifact "b" is unknown, the artifacts are a`,
-		`test[0].manual the value yes is no boolean, write true or false without quotes`,
+		`name missing required key "name"`,
+		`artifactStorePath expected at least 1 character but found 0`,
+		`build[0].engine "go-build" does not match the pattern ://`,
+		`build[0].platforms[0] "linux" does not match the pattern ^[^/]+/[^/]+$`,
+		`test[0].needs[0] unknown artifact "b", expected a`,
+		`test[0].manual expected true or false but found yes`,
 	}, places)
-	require.Contains(t, err.Error(), `forge.yaml:5:13: the value "go-build" does not match`)
+	require.Contains(t, err.Error(), `forge.yaml:5:13: "go-build" does not match`)
 }
 
 func TestASettingThatWouldReachTheEngineWithAnotherMeaningIsRefused(t *testing.T) {
 	for setting, repair := range map[string]string{
-		"<<: *base":                      `forge.yaml:13:7: the key "<<" is unknown, no reader merges keys`,
-		"mode: 0755":                     `forge.yaml:13:13: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 to keep the old meaning or "0755" for a text`,
-		"cache: no":                      `forge.yaml:13:14: the value no is false in YAML 1.1`,
-		"x:\n        ? - a\n        : c": `forge.yaml:14:13: the value is no string`,
+		"<<: *base":                      `forge.yaml:13:7: the merge key "<<" is not supported`,
+		"mode: 0755":                     `forge.yaml:13:13: ambiguous value 0755, it means 493 in YAML 1.1 but 755 in YAML 1.2, write 493 or "0755"`,
+		"cache: no":                      `forge.yaml:13:14: ambiguous value no, it means false in YAML 1.1`,
+		"x:\n        ? - a\n        : c": `forge.yaml:14:13: expected a string but found a list`,
 	} {
 		text := head + `build:
   - name: a
@@ -167,18 +167,18 @@ engines:
 
 func TestARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 	for text, repair := range map[string]string{
-		"cu:\n  compoURL: x\n":              `the key "cu" is unknown, .*\. forge\.yaml lost this key, delete the key, forge has no command cu`,
-		"kindenv:\n  namespace: x\n":        `the key "kindenv" is unknown, .*\. forge\.yaml lost this key, write the settings into spec of testenv-kind below engines\[\]\.testenv\[\]`,
-		"localContainerRegistry:\n  x: y\n": `forge\.yaml lost this key, write the settings into spec of testenv-lcr below engines\[\]\.testenv\[\]`,
-		"generateOpenAPI:\n  x: y\n":        `forge\.yaml lost this key, follow docs/migration-go-gen-openapi\.md`,
-		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    context: ../b\n":                                           `forge\.yaml:7:5:.*\. forge\.yaml lost this key, build the artifact in the repository that holds its source`,
-		"test:\n  - name: a\n    runner: forge://go-test\n    envPropagation:\n      disabled: true\n":                                 `forge\.yaml lost this key, write the filter into spec of the item below engines\[\]\.testenv\[\]`,
-		"run:\n  - name: a\n    src: .\n    factory: f\n  - name: b\n    src: .\n    factory: f\n    engine: forge://generic-runner\n": `forge\.yaml:10:5: .*\. forge\.yaml lost this key, delete the key, forge starts spec\.command itself`,
-		"engines:\n  - alias: a\n    type: test-runner\n    testRunner:\n      - engine: forge://go-test\n":                            `forge\.yaml lost this key, delete the alias and write its engine and its spec into the test stage`,
-		"engines:\n  - alias: a\n    type: dependency-detector\n    dependencyDetector:\n      - engine: forge://x\n":                  `forge\.yaml lost this key, delete the alias, no program uses it`,
-		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    depends:\n      - b\n":                                     `forge\.yaml:7:5:.*\. forge\.yaml lost this key, delete the key, forge builds the artifacts in the order of the list`,
+		"cu:\n  compoURL: x\n":              `the key "cu" was removed from forge.yaml, delete the key, forge has no command cu`,
+		"kindenv:\n  namespace: x\n":        `the key "kindenv" was removed from forge.yaml, write the settings into spec of testenv-kind below engines[].testenv[]`,
+		"localContainerRegistry:\n  x: y\n": `the key "localContainerRegistry" was removed from forge.yaml, write the settings into spec of testenv-lcr below engines[].testenv[]`,
+		"generateOpenAPI:\n  x: y\n":        `the key "generateOpenAPI" was removed from forge.yaml, follow docs/migration-go-gen-openapi.md`,
+		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    context: ../b\n":                                           `forge.yaml:7:5: the key "context" was removed from forge.yaml, build the artifact in the repository that holds its source`,
+		"test:\n  - name: a\n    runner: forge://go-test\n    envPropagation:\n      disabled: true\n":                                 `the key "envPropagation" was removed from forge.yaml, write the filter into spec of the item below engines[].testenv[]`,
+		"run:\n  - name: a\n    src: .\n    factory: f\n  - name: b\n    src: .\n    factory: f\n    engine: forge://generic-runner\n": `forge.yaml:10:5: the key "engine" was removed from forge.yaml, delete the key, forge starts spec.command itself`,
+		"engines:\n  - alias: a\n    type: test-runner\n    testRunner:\n      - engine: forge://go-test\n":                            `the key "testRunner" was removed from forge.yaml, delete the alias and write its engine and its spec into the test stage`,
+		"engines:\n  - alias: a\n    type: dependency-detector\n    dependencyDetector:\n      - engine: forge://x\n":                  `the key "dependencyDetector" was removed from forge.yaml, delete the alias, no program uses it`,
+		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    depends:\n      - b\n":                                     `forge.yaml:7:5: the key "depends" was removed from forge.yaml, delete the key, forge builds the artifacts in the order of the list`,
 	} {
-		require.Regexp(t, repair, refusalOf(t, head+text))
+		require.Contains(t, refusalOf(t, head+text), repair)
 	}
 }
 
@@ -205,8 +205,8 @@ func TestAnEntryOfEnginesNamesOneEngineOrOneGroup(t *testing.T) {
 func TestAnEmptyFileLacksEveryRequiredKey(t *testing.T) {
 	message := refusalOf(t, "")
 
-	require.Contains(t, message, `forge.yaml:1:1: the key "artifactStorePath" is missing`)
-	require.Contains(t, message, `forge.yaml:1:1: the key "name" is missing`)
+	require.Contains(t, message, `forge.yaml:1:1: missing required key "artifactStorePath"`)
+	require.Contains(t, message, `forge.yaml:1:1: missing required key "name"`)
 }
 
 func TestAnAddressOfAnEngineThatHoldsALoginIsRefusedWithoutTheLogin(t *testing.T) {

@@ -50,7 +50,7 @@ func TestConfigValidate_MissingCommand(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, `the key "command" is missing, add command`, output.Errors[0].Message)
+	assert.Equal(t, `missing required key "command"`, output.Errors[0].Message)
 }
 
 func TestConfigValidate_EmptyCommand(t *testing.T) {
@@ -63,7 +63,7 @@ func TestConfigValidate_EmptyCommand(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, "the text has 0 characters, write at least 1 character", output.Errors[0].Message)
+	assert.Equal(t, "expected at least 1 character but found 0", output.Errors[0].Message)
 }
 
 func TestConfigValidate_InvalidArgsType(t *testing.T) {
@@ -77,7 +77,7 @@ func TestConfigValidate_InvalidArgsType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no array")
+	assert.Contains(t, output.Errors[0].Message, "expected a list but found")
 }
 
 func TestConfigValidate_InvalidEnvType(t *testing.T) {
@@ -91,7 +91,7 @@ func TestConfigValidate_InvalidEnvType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no object")
+	assert.Contains(t, output.Errors[0].Message, "expected an object but found")
 }
 
 func TestConfigValidate_InvalidContextType(t *testing.T) {
@@ -105,7 +105,7 @@ func TestConfigValidate_InvalidContextType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no string")
+	assert.Contains(t, output.Errors[0].Message, "expected a string but found")
 }
 
 func TestConfigValidate_InvalidEnvFileType(t *testing.T) {
@@ -119,18 +119,16 @@ func TestConfigValidate_InvalidEnvFileType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no string")
+	assert.Contains(t, output.Errors[0].Message, "expected a string but found")
 }
 
 func TestConfigValidate_NilSpec(t *testing.T) {
 	output := ValidateMap(nil)
 
-	// With generated code, nil spec parses to empty Spec, which then fails
-	// validation because 'command' is required
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, `the key "command" is missing, add command`, output.Errors[0].Message)
+	assert.Equal(t, `missing required key "command"`, output.Errors[0].Message)
 }
 
 func TestConfigValidate_EmptySpec(t *testing.T) {
@@ -141,7 +139,7 @@ func TestConfigValidate_EmptySpec(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Equal(t, "spec.command", output.Errors[0].Field)
-	assert.Equal(t, `the key "command" is missing, add command`, output.Errors[0].Message)
+	assert.Equal(t, `missing required key "command"`, output.Errors[0].Message)
 }
 
 func TestConfigValidate_MinimalValidSpec(t *testing.T) {
@@ -166,7 +164,7 @@ func TestConfigValidate_InvalidArgsElementType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no string")
+	assert.Contains(t, output.Errors[0].Message, "expected a string but found")
 }
 
 func TestConfigValidate_InvalidEnvValueType(t *testing.T) {
@@ -182,10 +180,9 @@ func TestConfigValidate_InvalidEnvValueType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no string")
+	assert.Contains(t, output.Errors[0].Message, "expected a string but found")
 }
 
-// TestFromMap_Valid tests that FromMap correctly parses a valid spec
 func TestFromMap_Valid(t *testing.T) {
 	spec := map[string]interface{}{
 		"command": "echo",
@@ -207,7 +204,6 @@ func TestFromMap_Valid(t *testing.T) {
 	assert.Equal(t, ".env", s.EnvFile)
 }
 
-// TestToMap tests that ToMap correctly serializes a Spec
 func TestToMap(t *testing.T) {
 	s := &Spec{
 		Command: "echo",

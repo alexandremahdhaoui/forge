@@ -37,7 +37,7 @@ The `forge.yaml` file defines:
 `api/forge.v1.yaml` describes every key of `forge.yaml`. Every command refuses a key or a value that this document does not allow, and names the line, the column and the repair:
 
 ```
-forge.yaml:28:5: the key "depends" is unknown, the keys are dest, engine, name, platforms, spec, src
+forge.yaml:28:5: the key "depends" was removed from forge.yaml, delete the key, forge builds the artifacts in the order of the list
 ```
 
 `forge.yaml` follows YAML 1.2. A plain value such as `yes`, `0755` or `1_000` had another meaning in YAML 1.1, so forge refuses this value and names the repair. A key without a value is refused. The merge key `<<` is refused, but anchors and aliases work. The page [forge.yaml and forge-dev.yaml follow YAML 1.2](../migrations/yaml-1-2.md) lists every changed form.

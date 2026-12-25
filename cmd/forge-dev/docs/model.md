@@ -109,7 +109,7 @@ refusals:
       - x-ports
       - 0
       - instant
-    message: the key "instant" is unknown, the keys are adapters, kind, name, spec, remove instant
+    message: unknown key "instant", expected adapters, kind, name or spec
 ```
 
 | Key | Value |

@@ -18,7 +18,7 @@
     components:
       schemas: {}
   want:
-    - 'api.yaml:1:1-11 document openapi: the key "openapi" is missing, add openapi'
+    - 'api.yaml:1:1-11 document openapi: missing required key "openapi"'
 
 - name: a word with the wrong type
   text: |
@@ -29,7 +29,7 @@
           type: object
           required: a
   want:
-    - 'api.yaml:6:17-18 document components.schemas.A.required: the value a is no array, write a list, each entry starts with a dash'
+    - 'api.yaml:6:17-18 document components.schemas.A.required: expected a list but found a'
 
 - name: a list in place of a text
   text: |
@@ -41,7 +41,7 @@
           pattern:
             - a
   want:
-    - 'api.yaml:6:7-14 document components.schemas.A.pattern: the value is no string, write a text, in quotes when it looks like a number'
+    - 'api.yaml:6:7-14 document components.schemas.A.pattern: expected a string but found a list'
 
 - name: a circle through allOf
   text: |
@@ -52,7 +52,7 @@
           allOf:
             - $ref: '#/components/schemas/A'
   want:
-    - 'api.yaml:6:17-41 document components.schemas.A.allOf[0].$ref: the schema "A" refers only to itself, write its type'
+    - 'api.yaml:6:17-41 document components.schemas.A.allOf[0].$ref: schema "A" only refers to itself, add a type'
 
 - name: a circle through a mapping
   text: |
@@ -70,7 +70,7 @@
         B:
           type: object
   want:
-    - 'api.yaml:11:14-15 document components.schemas.A.discriminator.mapping.a: the schema "A" refers only to itself, write its type'
+    - 'api.yaml:11:14-15 document components.schemas.A.discriminator.mapping.a: schema "A" only refers to itself, add a type'
 
 - name: an unknown word below a discriminator
   text: |
@@ -82,7 +82,7 @@
             propertyName: kind
             maping: {}
   want:
-    - 'api.yaml:7:9-15 document components.schemas.A.discriminator.maping: the key "maping" is unknown, the keys are mapping, propertyName, write mapping'
+    - 'api.yaml:7:9-15 document components.schemas.A.discriminator.maping: unknown key "maping", did you mean "mapping"?'
 
 - name: an address outside of the document
   text: |
@@ -92,7 +92,7 @@
         A:
           $ref: 'b.yaml#/B'
   want:
-    - 'api.yaml:5:13-24 document components.schemas.A.$ref: the schema "b.yaml#/B" is unknown, the schemas are A'
+    - 'api.yaml:5:13-24 document components.schemas.A.$ref: unknown schema "b.yaml#/B", expected A'
 
 - name: a kind that points nowhere
   text: |
@@ -109,4 +109,4 @@
         B:
           type: object
   want:
-    - 'api.yaml:10:14-15 document components.schemas.A.discriminator.mapping.b: the schema "C" is unknown, the schemas are A, B'
+    - 'api.yaml:10:14-15 document components.schemas.A.discriminator.mapping.b: unknown schema "C", expected A or B'

@@ -96,7 +96,7 @@ func testAnUnknownKey(t *testing.T, engine Engine) {
 	got := validate(t, engine, map[string]any{"plantedKey": "x"})
 
 	require.False(t, got.Valid)
-	require.Contains(t, got.text, `the key \"plantedKey\" is unknown`)
+	require.Contains(t, got.text, `unknown key \"plantedKey\"`)
 }
 
 func testTheDeclaration(t *testing.T, engine Engine) {

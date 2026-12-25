@@ -237,9 +237,9 @@ func TestTheToolLintAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 		{"src/driver/lsp/lsp.yaml", "lsp", plantedInYAML, planted},
 		{"src/driver/lsp/lsp.yaml", "lsp", "top:\n  oldstyle: 1\n", "1:1: the key oldstyle is unknown"},
 		{"api/memo.v1.yaml", "rest", specOfTheProject + "top:\n  planted: 2\n", "7:3: the key planted is unknown"},
-		{"api/memo.v1.yaml", "rest", specOfTheProject + "      nott: {}\n", `6:7: no reader checks the word "nott", remove nott`},
-		{"src/driver/cli/forge-dev.yaml", "cli", saved("src/driver/cli/forge-dev.yaml") + "  packageNam: x\n", `10:3: the key "packageNam" is unknown`},
-		{"forge.yaml", "cli", saved("forge.yaml") + "    planted: 1\n", `19:5: the key "planted" is unknown`},
+		{"api/memo.v1.yaml", "rest", specOfTheProject + "      nott: {}\n", `6:7: unsupported keyword "nott"`},
+		{"src/driver/cli/forge-dev.yaml", "cli", saved("src/driver/cli/forge-dev.yaml") + "  packageNam: x\n", `10:3: unknown key "packageNam"`},
+		{"forge.yaml", "cli", saved("forge.yaml") + "    planted: 1\n", `19:5: unknown key "planted"`},
 	}
 
 	for _, name := range []string{"wiring.yaml", "e2e/cases.yaml", "api/memo.v1.yaml", "src/driver/cli/forge-dev.yaml", "forge.yaml"} {

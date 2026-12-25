@@ -27,21 +27,21 @@ func TestAMissingKeyOfARunOrOfAGroupOfEnginesIsNamed(t *testing.T) {
 		"a run without its factory": {`run:
   - name: a
     src: .
-`, `the key "factory" is missing, add factory`},
+`, `missing required key "factory"`},
 		"an engine of a builder without its address": {`engines:
   - alias: a
     type: builder
     builder:
       - spec:
           size: 1
-`, `the key "engine" is missing, add engine`},
+`, `missing required key "engine"`},
 		"an engine of a test environment without its address": {`engines:
   - alias: a
     type: testenv
     testenv:
       - spec:
           size: 1
-`, `the key "engine" is missing, add engine`},
+`, `missing required key "engine"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Contains(t, refusalOf(t, head+test.text), test.refusal)

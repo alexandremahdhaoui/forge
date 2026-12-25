@@ -94,7 +94,7 @@ func (c *checker) noJSONNumberMessage(node *yaml.Node) string {
 		return ""
 	}
 
-	return fmt.Sprintf("the number %s does not fit into JSON, write a smaller number, or write a text in quotes", node.Value)
+	return fmt.Sprintf("%s does not fit into JSON, write a smaller number or add quotes", node.Value)
 }
 
 func oldMeaningMessage(scalar *yaml.Node) string {
@@ -107,12 +107,12 @@ func oldMeaningMessage(scalar *yaml.Node) string {
 		return ""
 	}
 
-	now := "a text"
+	now := "a string"
 	if plainKind(scalar.Value) == documenttypes.Integer {
 		now = decimal(scalar.Value)
 	}
 
-	return fmt.Sprintf(`the value %s is %s in YAML 1.1 and %s in YAML 1.2, write %s to keep the old meaning or "%s" for a text`, scalar.Value, old, now, old, scalar.Value)
+	return fmt.Sprintf(`ambiguous value %s, it means %s in YAML 1.1 but %s in YAML 1.2, write %s or "%s"`, scalar.Value, old, now, old, scalar.Value)
 }
 
 func (t text) wrongTagMessage(node *yaml.Node) string {
@@ -124,13 +124,13 @@ func (t text) wrongTagMessage(node *yaml.Node) string {
 
 	switch {
 	case !known:
-		return fmt.Sprintf("the tag %s is unknown, remove %s", node.Tag, node.Tag)
+		return "unsupported tag " + node.Tag
 	case tagFits(kind, node):
 		return ""
 	case kind == "null":
-		return fmt.Sprintf("the value %sis not empty, remove !!null", withSpace(t.shownText(node)))
+		return "expected no value after !!null but found " + t.found(node, hasQuotes(node))
 	default:
-		return t.wrongTypeMessage(node, kind)
+		return t.expectedMessage(node, kind, hasQuotes(node))
 	}
 }
 

@@ -224,7 +224,7 @@ func (t text) oldLineBreaks() []documenttypes.Finding {
 	for i, line := range t.lines {
 		for j, letter := range line {
 			if letter == '\u0085' || letter == '\u2028' || letter == '\u2029' {
-				message := fmt.Sprintf(`the character U+%04X ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u%04X" in double quotes`, letter, letter)
+				message := fmt.Sprintf(`the character U+%04X is a line break in YAML 1.1 but not in YAML 1.2, remove it or write "\u%04X" in double quotes`, letter, letter)
 				return []documenttypes.Finding{t.finding(place{line: i + 1, column: j + 1, end: j + 2}, documenttypes.RuleSyntax, "", message)}
 			}
 		}
@@ -272,7 +272,7 @@ func (r *treeReader) readInside(node *yaml.Node) (int, error) {
 
 	if node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode {
 		if r.levels == mostLevels {
-			return 0, fmt.Errorf("yaml: line %d: the value stands deeper than %d levels", node.Line, mostLevels)
+			return 0, fmt.Errorf("yaml: line %d: objects and lists are nested too deeply, the maximum is %d levels", node.Line, mostLevels)
 		}
 
 		r.levels++
@@ -283,7 +283,7 @@ func (r *treeReader) readInside(node *yaml.Node) (int, error) {
 
 	for i, inner := range node.Content {
 		if node.Kind == yaml.MappingNode && i%2 == 0 && hasNoText(inner) {
-			return 0, fmt.Errorf("yaml: line %d: the key has no text, write a key before the colon", inner.Line)
+			return 0, fmt.Errorf("yaml: line %d: missing key before the colon", inner.Line)
 		}
 
 		below, err := r.read(inner)
@@ -305,7 +305,7 @@ func (r *treeReader) copy(alias *yaml.Node) (int, error) {
 
 	r.copied += size
 	if r.copied > mostCopiedValues {
-		return 0, fmt.Errorf("yaml: line %d: the aliases of the file copy more than %d values", alias.Line, mostCopiedValues)
+		return 0, fmt.Errorf("yaml: line %d: the aliases in this file expand to more than %d values", alias.Line, mostCopiedValues)
 	}
 
 	return size, nil

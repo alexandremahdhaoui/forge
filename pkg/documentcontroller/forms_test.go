@@ -56,7 +56,7 @@ func TestAFormThatLosesItsMeaningIsRefusedInTypedAndInFreePlaces(t *testing.T) {
 
 func TestARepairOfABooleanInQuotesNamesTheQuotes(t *testing.T) {
 	assert.Equal(t,
-		[]string{"f.yaml:1:9-15 wrong-type frozen: the value true is no boolean, write true or false without quotes"},
+		[]string{"f.yaml:1:9-15 wrong-type frozen: expected true or false but found \"true\""},
 		check(t, fileWithFreeSettings, "frozen: \"true\"\n"))
 }
 
@@ -89,7 +89,7 @@ func TestDecodeRefusesANumberThatJSONCannotHold(t *testing.T) {
 	for _, number := range []string{".nan", ".inf", "-.INF", "1e400"} {
 		var got any
 		assert.EqualError(t, documentcontroller.Decode("f.yaml", "a:\n  - "+number+"\n", &got),
-			"f.yaml:2:5: the number "+number+" does not fit into JSON, write a smaller number, or write a text in quotes")
+			"f.yaml:2:5: "+number+" does not fit into JSON, write a smaller number or add quotes")
 		assert.NoError(t, documentcontroller.Decode("f.yaml", "a: \""+number+"\"\n", &got))
 	}
 }

@@ -142,53 +142,47 @@ func TestAnUnknownKeyIsRefusedAtEveryObjectOfForgeDevYaml(t *testing.T) {
 		"layout:\n  commands:\n    - name: a\n      description: b\n      planted: x",
 	} {
 		_, err := readConfigText(t, programYAML+object+"\n")
-		require.ErrorContains(t, err, `the key "planted" is unknown, the keys are `, object)
+		require.ErrorContains(t, err, `unknown key "planted", expected `, object)
 	}
 
 	for _, line := range []string{"openapi:\n", "generate:\n"} {
 		_, err := readConfigText(t, strings.Replace(programYAML, line, line+"  planted: x\n", 1))
-		require.ErrorContains(t, err, `the key "planted" is unknown, the keys are `, line)
+		require.ErrorContains(t, err, `unknown key "planted", expected `, line)
 	}
 
 	_, err := readConfigText(t, programYAML+"  specTypes:\n    enabled: false\n    planted: x\n")
-	require.ErrorContains(t, err, `the key "planted" is unknown, the keys are enabled, outputPath, packageName`)
+	require.ErrorContains(t, err, `unknown key "planted", expected enabled, outputPath or packageName`)
 }
 
 func TestAMistakeInForgeDevYamlIsNamedWithItsPlace(t *testing.T) {
 	for change, message := range map[[2]string]string{
-		{"name: my-program", "name: My-Program"}:                               `forge-dev.yaml:1:7: the value "My-Program" does not match the pattern ^[a-z][a-z0-9-]*$`,
-		{"name: my-program", "name: a" + strings.Repeat("b", 64)}:              "the text has 65 characters, write at most 64 characters",
-		{"name: my-program\n", ""}:                                             `the key "name" is missing, add name`,
-		{"kind: mcp-server", "kind: ''"}:                                       "forge-dev.yaml:2:7: the text has 0 characters",
-		{"version: 0.1.0", "version: 0.1"}:                                     "forge-dev.yaml:3:10: the value 0.1 is no string, write a text, in quotes when it looks like a number",
-		{"version: 0.1.0", "version: v0.1.0"}:                                  `the value "v0.1.0" does not match the pattern`,
-		{"version: 0.1.0", "version: 0.1.0#rc1"}:                               `the value "0.1.0#rc1" does not match the pattern`,
-		{"name: my-program", "name: my-program?"}:                              `the value "my-program?" does not match the pattern`,
-		{"version: 0.1.0", "version: ghcr.io/x/y:v1@sha256:abc"}:               `the value "ghcr.io/x/y:v1@sha256:abc" does not match the pattern`,
-		{"specPath: ./spec.openapi.yaml", "{}"}:                                `the key "specPath" is missing, add specPath`,
-		{"packageName: main", "{}"}:                                            `the key "packageName" is missing, add packageName`,
-		{"packageName: main", "packageName: 1a"}:                               `the value "1a" does not match the pattern`,
-		{"packageName: main", "packageName: a\n  handlersFunc: new"}:           `the value "new" does not match the pattern ^[A-Z]`,
+		{"name: my-program", "name: My-Program"}:                               `forge-dev.yaml:1:7: "My-Program" does not match the pattern ^[a-z][a-z0-9-]*$`,
+		{"name: my-program", "name: a" + strings.Repeat("b", 64)}:              "expected at most 64 characters but found 65",
+		{"name: my-program\n", ""}:                                             `missing required key "name"`,
+		{"kind: mcp-server", "kind: ''"}:                                       "forge-dev.yaml:2:7: expected at least 1 character but found 0",
+		{"version: 0.1.0", "version: 0.1"}:                                     `forge-dev.yaml:3:10: expected a string but found 0.1, add quotes: "0.1"`,
+		{"version: 0.1.0", "version: v0.1.0"}:                                  `"v0.1.0" does not match the pattern`,
+		{"version: 0.1.0", "version: 0.1.0#rc1"}:                               `"0.1.0#rc1" does not match the pattern`,
+		{"name: my-program", "name: my-program?"}:                              `"my-program?" does not match the pattern`,
+		{"version: 0.1.0", "version: ghcr.io/x/y:v1@sha256:abc"}:               `"ghcr.io/x/y:v1@sha256:abc" does not match the pattern`,
+		{"specPath: ./spec.openapi.yaml", "{}"}:                                `missing required key "specPath"`,
+		{"packageName: main", "{}"}:                                            `missing required key "packageName"`,
+		{"packageName: main", "packageName: 1a"}:                               `"1a" does not match the pattern`,
+		{"packageName: main", "packageName: a\n  handlersFunc: new"}:           `"new" does not match the pattern ^[A-Z]`,
 		{"packageName: main", "packageName: a\n  docsBaseURL: https://a.b/c/"}: "does not match the pattern ^https?://",
 		{"packageName: main", "packageName: a\n  docsBaseURL: ftp://a.b/c"}:    "does not match the pattern ^https?://",
 		{"kind: mcp-server", "kind: gui\ngenerator: https://a.b"}:              "does not match the pattern ^forge://",
 		{"kind: mcp-server", "kind: gui\nconfigGenerator: https://a.b"}:        "does not match the pattern ^forge://",
-		{"kind: mcp-server", "kind: gui\nconfigGenerator:\n  outputDir: a"}:    `the key "engine" is missing, add engine`,
-		{"kind: mcp-server", "kind: gui\nprofile: generic"}:                    "the value \"generic\" is unknown, the values are builder, test-runner, testenv-subengine, dependency-detector",
-		{"kind: mcp-server", "kind: builder\ncapabilities:\n  platforms: all"}: `the value "all" does not match the pattern`,
-		{"kind: mcp-server", "kind: a\nlayout:\n  tools:\n    - name: 1a\n      description: ''\n      input: in\n      output: out"}: `forge-dev.yaml:5:13: the value "1a" does not match the pattern`,
-		{"kind: mcp-server", "surface:\n  tools: []\nkind: a"}:                                                                        `the key "surface" is unknown, .* forge-dev\.yaml lost this key, rename the key to layout`,
-		{"kind: mcp-server", "type: builder"}:                                                                                         `forge-dev\.yaml lost this key, write its value into kind`,
-		{"packageName: main", "packageName: main\n  tools: []"}:                                                                       `forge-dev\.yaml lost this key, write the tools into layout\.tools`,
+		{"kind: mcp-server", "kind: gui\nconfigGenerator:\n  outputDir: a"}:    `missing required key "engine"`,
+		{"kind: mcp-server", "kind: gui\nprofile: generic"}:                    `unknown value "generic", expected builder, test-runner, testenv-subengine or dependency-detector`,
+		{"kind: mcp-server", "kind: builder\ncapabilities:\n  platforms: all"}: `"all" does not match the pattern`,
+		{"kind: mcp-server", "kind: a\nlayout:\n  tools:\n    - name: 1a\n      description: ''\n      input: in\n      output: out"}: `forge-dev.yaml:5:13: "1a" does not match the pattern`,
+		{"kind: mcp-server", "surface:\n  tools: []\nkind: a"}:                                                                        `the key "surface" was removed from forge-dev.yaml, rename the key to layout`,
+		{"kind: mcp-server", "type: builder"}:                                                                                         `the key "type" was removed from forge-dev.yaml, write its value into kind`,
+		{"packageName: main", "packageName: main\n  tools: []"}:                                                                       `the key "tools" was removed from forge-dev.yaml, write the tools into layout.tools`,
 	} {
 		_, err := readConfigText(t, strings.Replace(programYAML, change[0], change[1], 1))
-		require.Error(t, err, change[1])
-
-		if strings.Contains(message, "lost this key") {
-			require.Regexp(t, message, err.Error())
-		} else {
-			require.ErrorContains(t, err, message)
-		}
+		require.ErrorContains(t, err, message, change[1])
 	}
 }
 

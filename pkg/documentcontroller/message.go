@@ -25,19 +25,56 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
-var endOfWrongType = map[string]string{
-	"string":  "write a text, in quotes when it looks like a number",
-	"integer": "write a number without quotes, such as 1",
-	"number":  "write a number without quotes, such as 1.5",
-	"boolean": "write true or false without quotes",
-	"array":   "write a list, each entry starts with a dash",
-	"object":  "write keys with values",
+var expectedOf = map[string]string{
+	"string":  "a string",
+	"integer": "an integer",
+	"number":  "a number",
+	"boolean": "true or false",
+	"array":   "a list",
+	"object":  "an object",
 }
 
-const mergeKeyMessage = `the key "<<" is unknown, no reader merges keys, write the keys of the other object here`
+const mergeKeyMessage = `the merge key "<<" is not supported, copy the keys of the other object here`
 
 func (t text) wrongTypeMessage(value *yaml.Node, kind string) string {
-	return fmt.Sprintf("the value %sis no %s, %s", withSpace(t.shownText(value)), kind, endOfWrongType[kind])
+	return t.expectedMessage(value, kind, readsAsText(value))
+}
+
+func (t text) expectedMessage(value *yaml.Node, kind string, isQuoted bool) string {
+	message := fmt.Sprintf("expected %s but found %s", expectedOf[kind], t.found(value, isQuoted))
+
+	if shown := t.shownText(value); kind == "string" && !isQuoted && shown != "" {
+		message += ", add quotes: " + quoted(shown)
+	}
+
+	return message
+}
+
+func (t text) found(value *yaml.Node, isQuoted bool) string {
+	shown := t.shownText(value)
+
+	switch {
+	case value.Kind == yaml.MappingNode:
+		return "an object"
+	case value.Kind == yaml.SequenceNode:
+		return "a list"
+	case shown != "" && isQuoted:
+		return quoted(shown)
+	case shown != "":
+		return shown
+	case value.Value == "" && !isQuoted:
+		return "no value"
+	default:
+		return "a string"
+	}
+}
+
+func hasQuotes(value *yaml.Node) bool {
+	return value.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle|yaml.LiteralStyle|yaml.FoldedStyle) != 0
+}
+
+func readsAsText(value *yaml.Node) bool {
+	return hasQuotes(value) || scalarOf(value).Kind == documenttypes.String && plainKind(value.Value) != documenttypes.String
 }
 
 func (t text) shownText(value *yaml.Node) string {
@@ -48,17 +85,9 @@ func (t text) shownText(value *yaml.Node) string {
 	return allowlist.TextWithoutLogin(value.Value, "")
 }
 
-func withSpace(word string) string {
-	if word == "" {
-		return ""
-	}
-
-	return word + " "
-}
-
 func unknownKeyMessage(key string, keys []string) string {
 	if len(keys) == 0 {
-		return fmt.Sprintf("the key %s is unknown, no key is allowed here, remove %s", quoted(key), key)
+		return fmt.Sprintf("unknown key %s, no keys are allowed here", quoted(key))
 	}
 
 	return unknownMessage("key", key, keys)
@@ -66,20 +95,28 @@ func unknownKeyMessage(key string, keys []string) string {
 
 func unknownNameMessage(set, name string, names []string) string {
 	if len(names) == 0 {
-		return fmt.Sprintf("the %s %s is unknown, no %s is defined", set, quoted(name), set)
+		return fmt.Sprintf("unknown %s %s, no %s is defined", set, quoted(name), set)
 	}
 
 	return unknownMessage(set, name, names)
 }
 
 func unknownMessage(noun, word string, allowed []string) string {
-	message := fmt.Sprintf("the %s %s is unknown, the %s are %s", noun, quoted(word), plural(noun), strings.Join(allowed, ", "))
-
-	if near := nearest(word, allowed); near != "" {
-		message += ", write " + near
+	if near := nearest(word, allowed); near != "" && near != word {
+		return fmt.Sprintf("unknown %s %s, did you mean %s?", noun, quoted(word), quoted(near))
 	}
 
-	return message
+	return fmt.Sprintf("unknown %s %s, expected %s", noun, quoted(word), alternatives(allowed))
+}
+
+func alternatives(allowed []string) string {
+	if len(allowed) < 2 {
+		return strings.Join(allowed, "")
+	}
+
+	last := len(allowed) - 1
+
+	return strings.Join(allowed[:last], ", ") + " or " + allowed[last]
 }
 
 func quoted(word string) string {
@@ -87,57 +124,39 @@ func quoted(word string) string {
 }
 
 func missingKeyMessage(key string) string {
-	return fmt.Sprintf("the key %s is missing, add %s", quoted(key), key)
+	return "missing required key " + quoted(key)
 }
 
 func duplicateKeyMessage(key string) string {
-	return fmt.Sprintf("the key %s stands twice, remove one of them", quoted(key))
+	return "duplicate key " + quoted(key)
 }
 
 func (t text) patternMessage(value *yaml.Node, pattern string) string {
-	shown := t.shownText(value)
-	if shown != "" {
-		shown = quoted(shown)
+	shown := "the value"
+	if written := t.shownText(value); written != "" {
+		shown = quoted(written)
 	}
 
-	return fmt.Sprintf("the value %sdoes not match the pattern %s, write a text that matches the pattern", withSpace(shown), pattern)
+	return fmt.Sprintf("%s does not match the pattern %s", shown, pattern)
 }
 
-func boundMessage(value string, bound documenttypes.Bound, size, extreme, more, than string) string {
+func boundMessage(value string, bound documenttypes.Bound, size, extreme, than string) string {
 	number, _ := numberOf(bound.Text)
-	limit := number.shown()
 
 	if bound.Exclusive {
-		return fmt.Sprintf("the value %s is too %s, write %s than %s", value, size, than, limit)
+		return fmt.Sprintf("%s is too %s, it must be %s than %s", value, size, than, number.shown())
 	}
 
-	return fmt.Sprintf("the value %s is too %s, the %s value is %s, write %s or %s", value, size, extreme, limit, limit, more)
+	return fmt.Sprintf("%s is too %s, the %s is %s", value, size, extreme, number.shown())
 }
 
-func lengthMessage(holder, one, many string, count int, side string, bound int) string {
-	return fmt.Sprintf("the %s has %s, write at %s %s", holder, counted(count, one, many), side, counted(bound, one, many))
-}
-
-func counted(count int, one, many string) string {
-	if count == 1 {
-		return "1 " + one
+func lengthMessage(one, many string, count int, side string, bound int) string {
+	unit := many
+	if bound == 1 {
+		unit = one
 	}
 
-	return fmt.Sprintf("%d %s", count, many)
-}
-
-func plural(noun string) string {
-	for _, end := range []string{"s", "x", "ch", "sh"} {
-		if strings.HasSuffix(noun, end) {
-			return noun + "es"
-		}
-	}
-
-	if before, ok := strings.CutSuffix(noun, "y"); ok && before != "" && !strings.ContainsAny(before[len(before)-1:], "aeiou") {
-		return before + "ies"
-	}
-
-	return noun + "s"
+	return fmt.Sprintf("expected at %s %d %s but found %d", side, bound, unit, count)
 }
 
 func nearest(word string, allowed []string) string {

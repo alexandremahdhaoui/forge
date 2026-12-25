@@ -43,7 +43,7 @@ The answers are one JSON object. Each key is the name of a case, and each value 
 ```json
 { "a_wrong_key_is_unknown": [
   { "path": "menu.yaml", "line": 1, "column": 1, "endColumn": 6, "rule": "unknown-key",
-    "message": "the key \"titel\" is unknown, the keys are title, write title" } ] }
+    "message": "unknown key \"titel\", did you mean \"title\"?" } ] }
 ```
 
 - The findings are sorted by path, line, column, rule and message.
@@ -64,50 +64,63 @@ The answers are one JSON object. Each key is the name of a case, and each value 
 | Rule | Message |
 |---|---|
 | `syntax` | text of the YAML library. The comparison looks only at the path and the rule |
-| `unknown-key` | `the key "minuts" is unknown, the keys are cook, minutes, write minutes` |
-| `missing-key` | `the key "minutes" is missing, add minutes` |
-| `duplicate-key` | `the key "minutes" stands twice, remove one of them` |
-| `wrong-type` | `the value 5 is no string, write a text, in quotes when it looks like a number` |
-| `unknown-value` | `the value "rad" is unknown, the values are blue, red, write red` |
-| `unknown-value` for a `discriminator` | `the kind "Profil" is unknown, the kinds are Profile, ScriptSet, write Profile` |
-| `bounds` | `the value 0 is too small, the smallest value is 1, write 1 or more` |
-| `pattern` | `the value "Ab" does not match the pattern ^[a-z]+$, write a text that matches the pattern` |
-| `unknown-name` | `the dish "sup" is unknown, the dishes are soup, stew, write soup` |
+| `unknown-key` | `unknown key "minuts", did you mean "minutes"?` or `unknown key "colour", expected cook, hot or minutes` |
+| `missing-key` | `missing required key "minutes"` |
+| `duplicate-key` | `duplicate key "minutes"` |
+| `wrong-type` | `expected an integer but found many` or `expected a string but found 5, add quotes: "5"` |
+| `unknown-value` | `unknown value "rad", did you mean "red"?` or `unknown value "3", expected 1, 2 or 4` |
+| `unknown-value` for a `discriminator` | `unknown kind "Profil", did you mean "Profile"?` |
+| `bounds` | `0 is too small, the minimum is 1` |
+| `pattern` | `"Ab" does not match the pattern ^[a-z]+$` |
+| `unknown-name` | `unknown dish "sup", did you mean "soup"?` |
 | `unknown-engine` | the message of the program that searched the address |
 | `document` | a part of an OpenAPI document that no reader can check |
 
 - Allowed keys and names are sorted by their characters. The values of `enum` and the kinds keep the order of the document. The kinds of a `mapping` keep the order of the `mapping`.
-- `, write WORD` appears when the nearest allowed word differs in at most 2 characters and in fewer characters than the wrong word has. The first of several nearest words wins. A swap of two characters counts as 2.
-- The plural of a set name ends with `es` after `s`, `x`, `ch` and `sh`. The plural ends with `ies` in place of `y` after a consonant. Every other plural ends with `s`.
-- A message without allowed words ends with `, no key is allowed here, remove WORD` or with `, no dish is defined`.
+- `did you mean "WORD"?` appears when the nearest allowed word differs in 1 or 2 characters and in fewer characters than the wrong word has. The first of several nearest words wins. A swap of two characters counts as 2.
+- Every other message lists the allowed words: `expected a`, `expected a or b`, `expected a, b or c`. An example is the value `"3"` where the number `3` is allowed.
+- A message without allowed words ends with `, no keys are allowed here` or with `, no dish is defined`.
 
-| Case of `wrong-type` | End of the message |
+A message of `wrong-type` has the form `expected KIND but found VALUE`.
+
+| Expected type | Text of `KIND` |
 |---|---|
-| string | `write a text, in quotes when it looks like a number` |
-| integer | `write a number without quotes, such as 1` |
-| number | `write a number without quotes, such as 1.5` |
-| boolean | `write true or false without quotes` |
-| array | `write a list, each entry starts with a dash` |
-| object | `write keys with values` |
+| string | `a string` |
+| integer | `an integer` |
+| number | `a number` |
+| boolean | `true or false` |
+| array | `a list` |
+| object | `an object` |
+
+| Found value | Text of `VALUE` |
+|---|---|
+| a map | `an object` |
+| a list | `a list` |
+| a value without quotes in one line | the written text, for example `5` |
+| a value with quotes in one line | the text between two quotes, for example `"5"` |
+| an empty value | `no value` |
+| an empty text in quotes, a text over several lines or a text with a line break | `a string` |
+
+The message for a string ends with `, add quotes: "5"` when the value stands in one line without quotes.
 
 | Case of `document` | Place and message |
 |---|---|
-| `$ref` without a target | the address: `the schema "Dsh" is unknown, the schemas are Dish, Menu, write Dish` |
-| `$ref` in a circle without any type | each address in the circle: `the schema "Menu" refers only to itself, write its type`. The message names the schema that contains the address |
+| `$ref` without a target | the address: `unknown schema "Dsh", did you mean "Dish"?` |
+| `$ref` in a circle without any type | each address in the circle: `schema "Menu" only refers to itself, add a type`. The message names the schema that contains the address |
 | a word with a value of the wrong type | the value, or its key: the message of `wrong-type` |
-| `pattern` | the pattern: `the pattern "^(?!soup)" is refused at character 2, write (, (?: or (?P<name> for a group`. The section about the grammar of a pattern lists the allowed forms |
-| `minLength`, `maxLength`, `minItems` and `maxItems` with a sign `-` or above 9223372036854775807 | the value: the message of `wrong-type` for an integer |
-| a word of OpenAPI that no reader checks | the word: `no reader checks the word "not", remove not` |
-| `type` | the type: `the type "text" is unknown, the types are array, boolean, integer, number, object, string` |
+| `pattern` | the pattern: `invalid pattern "^(?!soup)" at character 2, a group must start with (, (?: or (?P<name>`. The section about the grammar of a pattern lists the allowed forms |
+| `minLength`, `maxLength`, `minItems` and `maxItems` with any other value than an integer from 0 to 9223372036854775807 | the value: `expected an integer from 0 to 9223372036854775807 but found -1` |
+| a word of OpenAPI that no reader checks | the word: `unsupported keyword "not"` |
+| `type` | the type: `unknown type "text", expected array, boolean, integer, number, object or string` |
 
-A message prints a word or an address without any change between two quotes, and prints a line break as `\n`. A value in the message is the written text without quotes. For a map, a list, a text over several lines, a text with a line break or an empty value the message starts with `the value is no KIND` or with `the value does not match the pattern`. The words are `1 character` and `1 entry` in the singular.
+A message prints a word or an address without any change between two quotes, and prints a line break as `\n`. A message of the rule `pattern` starts with `the value does not match the pattern` for an empty text, a text over several lines and a text with a line break. The words are `1 character` and `1 entry` in the singular.
 
 | Case of `bounds` | Message |
 |---|---|
-| `minimum`, `maximum` | `the value 0 is too small, the smallest value is 1, write 1 or more`, `the value 9 is too large, the largest value is 5, write 5 or less` |
-| `exclusiveMinimum`, `exclusiveMaximum` | `the value 0 is too small, write more than 0`, `the value 5 is too large, write less than 5` |
-| `minLength`, `maxLength` | `the text has 2 characters, write at least 8 characters`, `the text has 9 characters, write at most 5 characters` |
-| `minItems`, `maxItems` | `the list has 0 entries, write at least 1 entry`, `the list has 3 entries, write at most 2 entries` |
+| `minimum`, `maximum` | `0 is too small, the minimum is 1`, `9 is too large, the maximum is 5` |
+| `exclusiveMinimum`, `exclusiveMaximum` | `0 is too small, it must be greater than 0`, `5 is too large, it must be less than 5` |
+| `minLength`, `maxLength` | `expected at least 8 characters but found 2`, `expected at most 5 characters but found 9` |
+| `minItems`, `maxItems` | `expected at least 1 entry but found 0`, `expected at most 2 entries but found 3` |
 
 A message prints a bound exactly, in its shortest decimal form without an exponent, so `1.0` in the document becomes `1`. A bound with more than 40 digits in this form appears as written in the document.
 
@@ -119,14 +132,14 @@ A reader refuses these forms in every place of a file, also below a free key tha
 
 | Form | Rule | Message |
 |---|---|---|
-| a merge key without quotes | `unknown-key` | `the key "<<" is unknown, no reader merges keys, write the keys of the other object here` |
-| a key that is a map or a list | `wrong-type` | `the value is no string, write a text, in quotes when it looks like a number`, at the first word inside the key |
-| a key that stands twice | `duplicate-key` | `the key "minutes" stands twice, remove one of them` |
+| a merge key without quotes | `unknown-key` | `the merge key "<<" is not supported, copy the keys of the other object here` |
+| a key that is a map or a list | `wrong-type` | `expected a string but found an object` or `expected a string but found a list`, at the first word inside the key |
+| a key that stands twice | `duplicate-key` | `duplicate key "minutes"` |
 | a tag that does not fit its value, such as `!!bool "yes"` or `!!str {}` | `wrong-type` | the message of `wrong-type` for the type of the tag |
-| `!!null` before a value that is not empty | `wrong-type` | `the value x is not empty, remove !!null` |
-| every tag except `!!null`, `!!bool`, `!!int`, `!!float`, `!!str`, `!!map` and `!!seq` | `wrong-type` | `the tag !foo is unknown, remove !foo` |
-| a plain value with another meaning in YAML 1.1 | `wrong-type` | `the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 to keep the old meaning or "0755" for a text` |
-| | | `the value yes is true in YAML 1.1 and a text in YAML 1.2, write true to keep the old meaning or "yes" for a text` |
+| `!!null` before a value that is not empty | `wrong-type` | `expected no value after !!null but found x` |
+| every tag except `!!null`, `!!bool`, `!!int`, `!!float`, `!!str`, `!!map` and `!!seq` | `wrong-type` | `unsupported tag !foo` |
+| a plain value with another meaning in YAML 1.1 | `wrong-type` | `ambiguous value 0755, it means 493 in YAML 1.1 but 755 in YAML 1.2, write 493 or "0755"` |
+| | | `ambiguous value yes, it means true in YAML 1.1 but a string in YAML 1.2, write true or "yes"` |
 
 - YAML 1.1 reads `y`, `yes` and `on` as true, and `n`, `no` and `off` as false. The words also count with a large first letter or with only large letters.
 - YAML 1.1 reads a number with a leading 0 as octal, reads `0b` as binary, accepts a sign or a large letter before `0x`, and ignores each `_` after the first digit.
@@ -136,15 +149,15 @@ A reader refuses these forms in every place of a file, also below a free key tha
 - The written keys keep the meaning of `<<` when a key of the own object wins over the same key of the other object.
 - The value of a merge key, and the value of a key that is a map or a list, are not checked for forms.
 - A tag before a key is checked too. A key can have the text `yes` or `0755`.
-- A text or a number with an unfit or unknown tag counts as a text for the schema.
+- A text or a number with an unfit or unknown tag counts as a text for the schema. A message then shows a number, `true`, `false` or `null` between two quotes, because the value is no longer a number, a boolean or `null`.
 
 A file with one of these forms has only one finding of the rule `syntax`:
 
-- The characters U+2028, U+2029 and U+0085 end a line in YAML 1.1 and not in YAML 1.2. A reader refuses them everywhere, also in a comment, with `the character U+2028 ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u2028" in double quotes`. The written escape is allowed.
+- The characters U+2028, U+2029 and U+0085 end a line in YAML 1.1 and not in YAML 1.2. A reader refuses them everywhere, also in a comment, with `the character U+2028 is a line break in YAML 1.1 but not in YAML 1.2, remove it or write "\u2028" in double quotes`. The written escape is allowed.
 - A text after `...` needs `---` before it.
 - The line `%YAML 1.2` is refused in Go and accepted in Rust, because the library in Go knows only YAML 1.1. The list holds no case for this line.
 - A key without any text, as in `: 1`, is refused. `~` and `""` are keys with a text.
-- A map or a list that stands inside 128 other maps and lists is refused with `the value stands deeper than 128 levels`.
+- A map or a list that stands inside 128 other maps and lists is refused with `objects and lists are nested too deeply, the maximum is 128 levels`.
 
 ## Grammar of a pattern
 
@@ -191,7 +204,7 @@ The readers check `$ref`, `type`, `properties`, `required`, `items`, `enum`, `on
 - A value equals an entry of `enum` when both have the same type and the same text. Two numbers are equal when their values are equal, so `1.0` equals `1`.
 - An identical finding appears once, for example for an anchor and its aliases. An anchor that contains itself is a finding of the rule `syntax`.
 - The value of a key that stands twice is checked like the value of the first key.
-- Settings with `x-spec-of` are not checked when the address is missing or unknown. An unknown address gives one finding at the address. A document without the schema `Spec` gives the finding `the document of the engine "ADDRESS" has no schema Spec` of the rule `unknown-engine`.
+- Settings with `x-spec-of` are not checked when the address is missing or unknown. An unknown address gives one finding at the address. A document without the schema `Spec` gives the finding `the document of engine "ADDRESS" has no schema "Spec"` of the rule `unknown-engine`.
 - Each YAML document of a file with several documents is checked. An empty document beside other documents is skipped. A file without any content counts as an empty map.
 - `oneOf` with `discriminator` chooses the schema whose name stands in the key. `mapping` replaces the names. `oneOf` without `discriminator` prefers the schemas whose `type` fits the value, and chooses the first schema with the fewest findings among them. A missing or unknown kind ends the check of the object.
 - `x-defines` on an object defines each free key. `x-defines` on a text defines the text. `x-refers` works at the same two places.

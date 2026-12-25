@@ -38,7 +38,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:1:1: the key \"name\" is missing, add name"
+              - "forge.yaml:1:1: missing required key \"name\""
 
   - name: "an unknown key fails validation with its place"
     setup:
@@ -63,14 +63,14 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:7:5: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"
+              - "forge.yaml:7:5: the key \"depends\" was removed from forge.yaml, delete the key, forge builds the artifacts in the order of the list"
       - mode: cli
         command: build
         expected:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:7:5: the key \"depends\" is unknown, the keys are dest, engine, name, platforms, spec, src"
+              - "forge.yaml:7:5: the key \"depends\" was removed from forge.yaml, delete the key, forge builds the artifacts in the order of the list"
 
   - name: "a wrong key in a second stage with the same runner and below an alias fails at both places"
     setup:
@@ -108,8 +108,8 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:9:11: the key \"planted\" is unknown"
-              - "forge.yaml:20:7: the key \"arg\" is unknown"
+              - "forge.yaml:9:11: unknown key \"planted\""
+              - "forge.yaml:20:7: unknown key \"arg\""
 
   - name: "a missing key below spec of a second stage fails"
     setup:
@@ -135,7 +135,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:8:5: the key \"spec\" is missing, forge://generic-test-runner needs it: the key \"command\" is missing, add command"
+              - "forge.yaml:8:5: forge://generic-test-runner requires a spec: missing required key \"command\""
 
   - name: "a correct file with an alias passes"
     setup:
@@ -192,4 +192,4 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:7:17: the value \"not-a-valid-uri\" does not match the pattern ://"
+              - "forge.yaml:7:17: \"not-a-valid-uri\" does not match the pattern ://"

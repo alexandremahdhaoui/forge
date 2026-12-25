@@ -19,7 +19,7 @@ forge also refuses these forms in every place of both files:
 - A key that stands twice in one object.
 - A key without any text, such as `: 1`.
 - The characters U+2028, U+2029 and U+0085. YAML 1.1 ended a line there. The written form `"\u2028"` in double quotes still works.
-- Aliases that copy more than 100000 values together.
+- Aliases that expand to more than 100000 values together.
 
 A boolean in quotes, such as `frozen: "true"`, is a text. Write `frozen: true` without quotes.
 

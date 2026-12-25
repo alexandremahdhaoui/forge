@@ -596,7 +596,7 @@ Lint one file and return every mistake with its place. The tool reads the unsave
       "column": 7,
       "endColumn": 10,
       "rule": "unknown-key",
-      "message": "the key \"tag\" is unknown, the keys are tags, write tags"
+      "message": "unknown key \"tag\", did you mean \"tags\"?"
     }
   ],
   "warnings": ["the engine has no OpenAPI document"]

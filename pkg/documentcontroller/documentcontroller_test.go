@@ -112,7 +112,7 @@ func manyAliases() string {
 
 func TestDecodeRefusesAliasesThatCopyALot(t *testing.T) {
 	var got any
-	require.ErrorContains(t, documentcontroller.Decode("f.yaml", manyAliases(), &got), "the aliases of the file copy more than 100000 values")
+	require.ErrorContains(t, documentcontroller.Decode("f.yaml", manyAliases(), &got), "the aliases in this file expand to more than 100000 values")
 }
 
 const fileWithAnEngine = `
@@ -157,10 +157,10 @@ func TestTheAddressOfAnEngineNamesTheDocumentOfItsSettings(t *testing.T) {
 	}
 
 	for name, test := range map[string]struct{ address, want string }{
-		"settings":           {"forge://a", `f.yaml:3:6-7 wrong-type spec.b: the value 1 is no string, write a text, in quotes when it looks like a number`},
+		"settings":           {"forge://a", `f.yaml:3:6-7 wrong-type spec.b: expected a string but found 1, add quotes: "1"`},
 		"unknown address":    {"forge://b", `f.yaml:1:9-18 unknown-engine engine: forge://b is not on your allow list`},
-		"no schema Spec":     {"forge://empty", `f.yaml:1:9-22 unknown-engine engine: the document of the engine "forge://empty" has no schema Spec`},
-		"document of engine": {"forge://broken", `forge://broken:5:7-10 document components.schemas.Spec.not: no reader checks the word "not", remove not`},
+		"no schema Spec":     {"forge://empty", `f.yaml:1:9-22 unknown-engine engine: the document of engine "forge://empty" has no schema "Spec"`},
+		"document of engine": {"forge://broken", `forge://broken:5:7-10 document components.schemas.Spec.not: unsupported keyword "not"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			text := "engine: " + test.address + "\nspec:\n  b: 1\n"
@@ -180,8 +180,8 @@ func TestSettingsWithAnAliasAreCheckedForEachEngine(t *testing.T) {
 	findings := documentcontroller.Check([]documenttypes.Source{{Path: "f.yaml", Text: text, Document: list, Schema: "File"}}, documents)
 
 	assert.Equal(t, []string{
-		`f.yaml:3:5-6 unknown-key [1].spec.a: the key "a" is unknown, the keys are b`,
-		`f.yaml:5:3-7 missing-key [1].spec.b: the key "b" is missing, add b`,
+		`f.yaml:3:5-6 unknown-key [1].spec.a: unknown key "a", expected b`,
+		`f.yaml:5:3-7 missing-key [1].spec.b: missing required key "b"`,
 	}, written(findings))
 }
 

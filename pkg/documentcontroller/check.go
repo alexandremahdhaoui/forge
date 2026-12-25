@@ -300,7 +300,7 @@ func (c *checker) checkScalar(value *yaml.Node, schema *documenttypes.Schema, at
 	}
 
 	length := utf8.RuneCountInString(scalar.Text)
-	c.checkLength(value, "text", "character", "characters", length, schema.MinLength, schema.MaxLength, at)
+	c.checkLength(value, "character", "characters", length, schema.MinLength, schema.MaxLength, at)
 
 	if schema.Pattern != "" && !regexp.MustCompile(schema.Pattern).MatchString(scalar.Text) {
 		c.reportValue(value, at, documenttypes.RulePattern, c.patternMessage(value, schema.Pattern))
@@ -343,25 +343,25 @@ func (c *checker) checkNumber(value *yaml.Node, scalar documenttypes.Scalar, sch
 	if schema.Minimum != nil {
 		order, ok := compareNumbers(scalar.Text, schema.Minimum.Text)
 		if ok && (order < 0 || order == 0 && schema.Minimum.Exclusive) {
-			c.reportValue(value, at, documenttypes.RuleBounds, boundMessage(scalar.Text, *schema.Minimum, "small", "smallest", "more", "more"))
+			c.reportValue(value, at, documenttypes.RuleBounds, boundMessage(scalar.Text, *schema.Minimum, "small", "minimum", "greater"))
 		}
 	}
 
 	if schema.Maximum != nil {
 		order, ok := compareNumbers(scalar.Text, schema.Maximum.Text)
 		if ok && (order > 0 || order == 0 && schema.Maximum.Exclusive) {
-			c.reportValue(value, at, documenttypes.RuleBounds, boundMessage(scalar.Text, *schema.Maximum, "large", "largest", "less", "less"))
+			c.reportValue(value, at, documenttypes.RuleBounds, boundMessage(scalar.Text, *schema.Maximum, "large", "maximum", "less"))
 		}
 	}
 }
 
-func (c *checker) checkLength(value *yaml.Node, holder, one, many string, length int, least, most *int, at position) {
+func (c *checker) checkLength(value *yaml.Node, one, many string, length int, least, most *int, at position) {
 	if least != nil && length < *least {
-		c.reportValue(value, at, documenttypes.RuleBounds, lengthMessage(holder, one, many, length, "least", *least))
+		c.reportValue(value, at, documenttypes.RuleBounds, lengthMessage(one, many, length, "least", *least))
 	}
 
 	if most != nil && length > *most {
-		c.reportValue(value, at, documenttypes.RuleBounds, lengthMessage(holder, one, many, length, "most", *most))
+		c.reportValue(value, at, documenttypes.RuleBounds, lengthMessage(one, many, length, "most", *most))
 	}
 }
 
@@ -394,7 +394,7 @@ func (c *checker) checkList(value *yaml.Node, parts []*documenttypes.Schema, at 
 	var items []*documenttypes.Schema
 
 	for _, part := range parts {
-		c.checkLength(value, "list", "entry", "entries", len(value.Content), part.MinItems, part.MaxItems, at)
+		c.checkLength(value, "entry", "entries", len(value.Content), part.MinItems, part.MaxItems, at)
 
 		if part.Items != nil {
 			items = append(items, part.Items)
@@ -531,7 +531,7 @@ func (c *checker) engine(address string) (*documenttypes.Document, error) {
 	}
 
 	if _, ok := document.Schemas[engineSchema]; !ok && len(document.Findings) == 0 {
-		return nil, fmt.Errorf("the document of the engine %s has no schema %s", quoted(address), engineSchema)
+		return nil, fmt.Errorf("the document of engine %s has no schema %s", quoted(address), quoted(engineSchema))
 	}
 
 	return document, nil

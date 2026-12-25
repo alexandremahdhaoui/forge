@@ -38,10 +38,10 @@ const engineWithAFilter = head + `engines:
 
 func TestAWrongKeyInTheFilterOfTheVariablesIsRefusedWithItsPlace(t *testing.T) {
 	for filter, refusal := range map[string]string{
-		"            disabld: true\n":                                       `forge.yaml:11:13: the key "disabld" is unknown, the keys are blacklist, disabled, envs, priority, whitelist, write disabled`,
-		"            disabled: 1\n":                                         `forge.yaml:11:23: the value 1 is no boolean`,
+		"            disabld: true\n":                                       `forge.yaml:11:13: unknown key "disabld", did you mean "disabled"?`,
+		"            disabled: 1\n":                                         `forge.yaml:11:23: expected true or false but found 1`,
 		"            priority: 100000\n":                                    `forge.yaml:11:23: `,
-		"            envs:\n              HOME:\n                prio: 1\n": `forge.yaml:13:17: the key "prio" is unknown, the keys are priority`,
+		"            envs:\n              HOME:\n                prio: 1\n": `forge.yaml:13:17: unknown key "prio", expected priority`,
 	} {
 		require.Contains(t, refusalOf(t, engineWithAFilter+filter), refusal)
 	}

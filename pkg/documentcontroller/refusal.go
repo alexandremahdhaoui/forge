@@ -47,7 +47,7 @@ func RefuseFile(file documenttypes.Source, repairsOfRemovedKeys map[string]strin
 	for i, finding := range findings {
 		repair := repairsOfRemovedKeys[numberInBrackets.ReplaceAllString(finding.Field, "[]")]
 		if repair != "" && finding.Rule == documenttypes.RuleUnknownKey {
-			findings[i].Message += fmt.Sprintf(". %s lost this key, %s", filepath.Base(file.Path), repair)
+			findings[i].Message = fmt.Sprintf("the key %s was removed from %s, %s", quoted(lastKey(finding.Field)), filepath.Base(file.Path), repair)
 		}
 	}
 
