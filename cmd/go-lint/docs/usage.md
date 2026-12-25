@@ -65,6 +65,8 @@ test:
 
 Each run compiles the files like its stage, so two files with the same function and different tags never meet. A mistake that several runs find appears once in the report. Tags in `run.build-tags` of your settings file count in every run.
 
+A stage with another runner gets no run of its own, for example a stage with an alias or a stage that calls `go test -tags` through `forge://generic-test-runner`. go-lint reads the test files of such a stage only when `run.build-tags` in your settings file names their tag.
+
 go-lint refuses a directory without `forge.yaml`, because nobody names the tags there.
 
 ## Which version of golangci-lint runs?

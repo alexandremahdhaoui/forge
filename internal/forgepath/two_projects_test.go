@@ -44,4 +44,8 @@ func TestEachProjectFindsItsOwnCheckoutOfForge(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, checkout, found)
 	}
+
+	assert.True(t, IsForgeWorkspaceMember())
+	t.Setenv("GOWORK", "off")
+	assert.False(t, IsForgeWorkspaceMember(), "the answer for another GOWORK stays")
 }
