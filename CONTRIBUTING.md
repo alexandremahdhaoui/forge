@@ -79,7 +79,7 @@ go run ./cmd/forge test run generated        # Verify that a build changes no co
 
 The stage `unit-nonroot` exists for machines where the tests run as root. Root can create a directory below `/`, so a test with a wrong absolute path passes for root and fails for every other user. The stage runs the unit tests as a user who cannot write to `/`.
 
-No stage of forge creates a cluster. The tests that need a cluster live in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv), together with the engines that create it. The stage `integration` requires `clang` with BPF support.
+No stage of forge creates a cluster. The tests that need a cluster live in the repository [forge-engine-kubernetes](https://github.com/alexandremahdhaoui/forge-engine-kubernetes), together with the engines that create it. The stage `integration` requires `clang` with BPF support.
 
 ## How is the project structured?
 

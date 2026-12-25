@@ -383,7 +383,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge no longer has the engine testenv-kind, write forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+              - "forge no longer has the engine testenv-kind, write forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"
 
   - name: "a stage that does not exist fails by name"
     setup:

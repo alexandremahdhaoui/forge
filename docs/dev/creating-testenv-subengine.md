@@ -16,7 +16,7 @@ A subengine:
 - Returns metadata for test runners to consume
 - Cleans up resources on delete
 
-**Examples:** testenv-kind, testenv-lcr, testenv-helm-install and testenv-stack in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv)
+**Examples:** `cmd/testenv-stack` in this repository, and testenv-kind, testenv-lcr and testenv-helm-install in the repository [forge-engine-kubernetes](https://github.com/alexandremahdhaoui/forge-engine-kubernetes)
 
 ## What MCP tools must it provide?
 

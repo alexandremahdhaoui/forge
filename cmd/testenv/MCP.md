@@ -134,6 +134,6 @@ Stored in artifact store:
 
 ## See Also
 
-- [testenv-kind MCP Server](https://github.com/alexandremahdhaoui/forge-testenv/blob/main/cmd/testenv-kind/MCP.md)
-- [testenv-lcr MCP Server](https://github.com/alexandremahdhaoui/forge-testenv/blob/main/cmd/testenv-lcr/MCP.md)
+- [testenv-kind MCP Server](https://github.com/alexandremahdhaoui/forge-engine-kubernetes/blob/main/cmd/testenv-kind/MCP.md)
+- [testenv-lcr MCP Server](https://github.com/alexandremahdhaoui/forge-engine-kubernetes/blob/main/cmd/testenv-lcr/MCP.md)
 - [Test Environment Documentation](../../docs/user/testing.md#how-do-i-create-test-environments)

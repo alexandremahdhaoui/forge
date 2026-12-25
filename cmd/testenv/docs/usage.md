@@ -36,14 +36,14 @@ engines:
   - alias: my-testenv
     type: testenv
     testenv:
-      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind
-      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr
+      - engine: forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind
+      - engine: forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-lcr
         spec:
           enabled: true
           imagePullSecretNamespaces:
             - default
             - my-app
-      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install
+      - engine: forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-helm-install
         spec:
           charts:
             - name: cert-manager
@@ -83,4 +83,5 @@ This allows testenv-lcr to use the kubeconfig from testenv-kind, and testenv-hel
 
 - [environment.md](environment.md) - Keys of forge.yaml, recorded environments and variables
 - [MCP.md](../MCP.md) - MCP tool documentation
-- [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) - The repository with testenv-kind, testenv-lcr, testenv-helm-install and testenv-stack
+- [forge-engine-kubernetes](https://github.com/alexandremahdhaoui/forge-engine-kubernetes) - The repository with testenv-kind, testenv-lcr and testenv-helm-install
+- [testenv-stack](../../testenv-stack/docs/usage.md) - The engine that starts several programs for a test

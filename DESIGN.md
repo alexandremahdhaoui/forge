@@ -411,7 +411,7 @@ The tools in `cmd/`, built with Go 1.25.0:
 | go-gen-protobuf | `cmd/go-gen-protobuf` | Code Generation | `build` |
 | go-gen-bpf | `cmd/go-gen-bpf` | Code Generation | `build` |
 
-The repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) holds `testenv-kind`, `testenv-lcr`, `testenv-helm-install` and `testenv-stack`. The repository [forge-container](https://github.com/alexandremahdhaoui/forge-container) holds `container-build` and `container-build-simple`. forge refuses the old short names and prints the new addresses.
+The repository [forge-engine-kubernetes](https://github.com/alexandremahdhaoui/forge-engine-kubernetes) holds `testenv-kind`, `testenv-lcr` and `testenv-helm-install`. The repository [forge-engine-container](https://github.com/alexandremahdhaoui/forge-engine-container) holds `container-build` and `container-build-simple`. forge refuses the old short names and prints the new addresses.
 
 ### Public Package Catalog
 

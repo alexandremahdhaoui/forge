@@ -48,8 +48,8 @@ func TestAnEngineThatMovedToAnotherRepositoryRunsUnderItsNewAddress(t *testing.T
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 
 	for repository, engines := range map[string][]string{
-		"forge-container": {"container-build", "container-build-simple"},
-		"forge-testenv":   {"testenv-helm-install", "testenv-kind", "testenv-lcr"},
+		"forge-engine-container":  {"container-build", "container-build-simple"},
+		"forge-engine-kubernetes": {"testenv-helm-install", "testenv-kind", "testenv-lcr"},
 	} {
 		for _, name := range engines {
 			address := "github.com/alexandremahdhaoui/" + repository + "/cmd/" + name

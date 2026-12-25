@@ -87,7 +87,7 @@ build:
 
   - name: my-app-image
     src: ./containers/my-app/Containerfile
-    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 
 test:
   - name: unit
@@ -101,11 +101,11 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:                 # Testenv chain: engines run sequentially, each propagating env vars to the next
-      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind
-      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr
+      - engine: forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind
+      - engine: forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-lcr
         spec:
           enabled: true
-      - engine: forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-helm-install
+      - engine: forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-helm-install
         spec:
           charts:
             - name: my-chart
@@ -154,12 +154,12 @@ Every tool of Forge is an MCP server.
 | Orchestration | 2 | forge, forge-dev | CLI orchestrator, engine scaffolding |
 | Build Engines | 2 | go-build, generic-builder | Go binaries, arbitrary commands |
 | Dependency Detection | 1 | go-dependency-detector | Track file and package dependencies for lazy rebuild |
-| Test Environment | 2 | testenv, testenv-stub | Start and stop all engines of one test environment |
+| Test Environment | 3 | testenv, testenv-stack, testenv-stub | Start and stop all engines of one test environment, start several programs for a test |
 | Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
 | Code Quality | 6 | go-format, go-lint, go-lint-licenses, license-header, license-lint, rust-license-header | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |
 
-The engines that create clusters, registries, charts and services for a test live in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv). The engines that build container images live in the repository [forge-container](https://github.com/alexandremahdhaoui/forge-container).
+The engines that create clusters, registries and charts for a test live in the repository [forge-engine-kubernetes](https://github.com/alexandremahdhaoui/forge-engine-kubernetes). The engines that build container images live in the repository [forge-engine-container](https://github.com/alexandremahdhaoui/forge-engine-container).
 
 ## How do I extend Forge?
 

@@ -152,5 +152,5 @@ build:
 ## See Also
 
 - [go-build MCP Server](../go-build/MCP.md)
-- [container-build MCP Server](https://github.com/alexandremahdhaoui/forge-container/blob/main/cmd/container-build/MCP.md)
+- [container-build MCP Server](https://github.com/alexandremahdhaoui/forge-engine-container/blob/main/cmd/container-build/MCP.md)
 - [generic-test-runner MCP Server](../generic-test-runner/MCP.md)

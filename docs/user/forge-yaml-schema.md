@@ -109,8 +109,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-lcr"
         spec:
           enabled: true  # Enable for this test environment
           images:
@@ -120,7 +120,7 @@ engines:
             - my-app-namespace
 ```
 
-**See also:** [testenv-lcr](https://github.com/alexandremahdhaoui/forge-testenv/blob/main/cmd/testenv-lcr/MCP.md) for detailed testenv-lcr engine documentation.
+**See also:** [testenv-lcr](https://github.com/alexandremahdhaoui/forge-engine-kubernetes/blob/main/cmd/testenv-lcr/MCP.md) for detailed testenv-lcr engine documentation.
 
 #### `engines` (array of EngineConfig, optional)
 
@@ -190,8 +190,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-lcr"
         spec:
           enabled: true
           images:
@@ -202,7 +202,7 @@ engines:
 
 Each testenv sub-engine configuration supports these fields:
 
-- `engine` (string, required) - Engine URI (e.g., `forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind`)
+- `engine` (string, required) - Engine URI (e.g., `forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind`)
 - `deferTemplates` (boolean, optional, default: `false`) - When `true`, forge skips template expansion for this engine's `spec`. The spec is passed verbatim to the sub-engine, allowing it to perform its own template expansion with a richer context (e.g., access to `.Networks`, `.Keys`, or other sub-engine-specific variables).
 - `spec` (map, optional) - Engine-specific configuration
 
@@ -213,7 +213,7 @@ engines:
     type: testenv
     testenv:
       # Engine using forge template expansion (default)
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"
         spec:
           name: "{{.Env.CLUSTER_NAME}}"  # Expanded by forge
 
@@ -277,7 +277,7 @@ build:
 
   - name: my-container
     src: ./containers/my-app/Containerfile
-    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 ```
 
 The artifact store file is automatically created and managed by forge. The file holds the name, the type, the version, the build time and the place of each artifact. The artifact store retains only the 3 most recent build artifacts for each unique `type:name` combination.
@@ -373,7 +373,7 @@ Engine URI specifying which build engine to use.
 
 **Supported Engines:**
 - `forge://go-build` - Build Go binaries with automatic dependency tracking
-- `forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build` - Build container images
+- `forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build` - Build container images
 - `forge://go-dependency-detector` - Detect Go dependencies (used internally)
 - `forge://generic-builder` - Execute any command as a build step
 - `alias://<alias-name>` - Custom engine alias defined in `engines` section
@@ -386,7 +386,7 @@ See [Engine Protocol](#engine-protocol) for details.
 engine: forge://go-build
 
 # Build container image
-engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 
 # Use custom engine alias
 engine: alias://my-custom-builder
@@ -457,7 +457,7 @@ build:
 build:
   - name: api-server-image
     src: ./containers/api-server/Containerfile
-    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
     spec:
       dependsOn:
         - engine: forge://go-dependency-detector
@@ -468,7 +468,7 @@ build:
 
 **See also:**
 - [cmd/go-build/MCP.md](../../cmd/go-build/MCP.md) for go-build specific configuration
-- [container-build](https://github.com/alexandremahdhaoui/forge-container/blob/main/cmd/container-build/MCP.md) for container-build specific configuration
+- [container-build](https://github.com/alexandremahdhaoui/forge-engine-container/blob/main/cmd/container-build/MCP.md) for container-build specific configuration
 - [cmd/generic-builder/MCP.md](../../cmd/generic-builder/MCP.md) for generic-builder configuration
 
 ### Complete BuildSpec Examples
@@ -492,7 +492,7 @@ build:
 ```yaml
 - name: my-api
   src: ./containers/my-api/Containerfile
-  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 ```
 
 **Results in:**
@@ -663,7 +663,7 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 ```yaml
 - name: api-image
   src: ./containers/api/Containerfile
-  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
   spec:
     dependsOn:
       - engine: forge://go-dependency-detector
@@ -676,15 +676,15 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 
 #### container-build
 
-**URI:** `forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build`
+**URI:** `forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build`
 
-**Purpose:** Build container images with docker, podman or kaniko. The engine lives in the repository [forge-container](https://github.com/alexandremahdhaoui/forge-container) together with `container-build-simple`, which packs finished programs into an image without a Containerfile.
+**Purpose:** Build container images with docker, podman or kaniko. The engine lives in the repository [forge-engine-container](https://github.com/alexandremahdhaoui/forge-engine-container) together with `container-build-simple`, which packs finished programs into an image without a Containerfile.
 
 **Example:**
 ```yaml
 - name: my-api
   src: ./containers/my-api/Containerfile
-  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 ```
 
 **Build Command:**
@@ -802,8 +802,8 @@ Test environment engine URI. Omit this field for tests that don't need an enviro
 
 **Available Engines:**
 - `"forge://testenv"` - Complete test environment (Kind cluster + registry + helm)
-- `"forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"` - Kind cluster only
-- `"forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"` - Local container registry only
+- `"forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"` - Kind cluster only
+- `"forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-lcr"` - Local container registry only
 - `"alias://<name>"` - Custom engine alias from engines section
 
 **Example:**
@@ -949,8 +949,8 @@ engines:
   - alias: setup-integration
     type: testenv
     testenv:
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-kind"
-      - engine: "forge://github.com/alexandremahdhaoui/forge-testenv/cmd/testenv-lcr"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-kind"
+      - engine: "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/testenv-lcr"
         spec:
           enabled: true
           images:
@@ -979,11 +979,11 @@ build:
   - name: api-server-image
     src: ./containers/api-server/Containerfile
     dest: localhost:5000
-    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 
   - name: worker
     src: ./containers/worker/Containerfile
-    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 
 # Test stages configuration
 test:
@@ -1147,7 +1147,7 @@ dest: localhost:5000
 
 # Container images: use container-build
 - name: my-image
-  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-engine-container/cmd/container-build
 ```
 
 ### 5. Self-Hosting
