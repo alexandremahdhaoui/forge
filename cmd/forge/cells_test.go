@@ -147,7 +147,7 @@ func TestTheToolLintSaysWhenNoCellGetsTheTextOfAFile(t *testing.T) {
 
 func TestTheToolLintFindsTheProjectOfAnAbsolutePath(t *testing.T) {
 	dir := writeProject(t)
-	nested := filepath.Join(dir, "client", "forge.yaml")
+	nested := filepath.Join(dir, "api", "forge.yaml")
 	require.NoError(t, os.WriteFile(nested, []byte("name: nested\nartifactStorePath: .forge/artifact-store.yaml\n"), 0o600))
 	t.Chdir(t.TempDir())
 
@@ -159,8 +159,13 @@ func TestTheToolLintFindsTheProjectOfAnAbsolutePath(t *testing.T) {
 
 	require.Empty(t, lint(t, LintInput{Path: nested}).Findings)
 
-	output = lint(t, LintInput{Path: dir + "/client/cli.yaml", Text: new(string)})
-	require.Contains(t, strings.Join(output.Warnings, "\n"), "forge linted the saved text of "+dir+"/client/cli.yaml", "the project nearest to the file counts")
+	inBoth := dir + "/api/memo.v1.yaml"
+	output = lint(t, LintInput{Path: inBoth})
+	require.Equal(t, []string{"no build entry has a cell that reads " + inBoth + ", so forge lints nothing"}, output.Warnings, "the project nearest to the file counts")
+
+	output = lint(t, LintInput{CWD: dir, Path: inBoth})
+	require.Empty(t, output.Warnings, "the given project counts before the nearest one")
+	require.Len(t, output.Findings, 1)
 
 	foreign := filepath.Join(t.TempDir(), "cli.yaml")
 	output = lint(t, LintInput{Path: foreign, Text: new(string)})
