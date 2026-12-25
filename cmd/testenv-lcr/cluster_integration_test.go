@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -145,7 +146,12 @@ func TestTheRegistryOfTheStageRefusesAWrongPassword(t *testing.T) {
 }
 
 func TestEachDeclaredNamespaceHoldsThePullSecret(t *testing.T) {
-	for i, want := range []string{"default", "test-podinfo"} {
+	namespaces := []string{"default", "test-podinfo"}
+	if count := fromStage(t, "FORGE_METADATA_TESTENV_LCR_IMAGEPULLSECRETCOUNT"); count != strconv.Itoa(len(namespaces)) {
+		t.Errorf("imagePullSecretCount = %s, want %d", count, len(namespaces))
+	}
+
+	for i, want := range namespaces {
 		namespace := fromStage(t, fmt.Sprintf("FORGE_METADATA_TESTENV_LCR_IMAGEPULLSECRET_%d_NAMESPACE", i))
 		secret := fromStage(t, fmt.Sprintf("FORGE_METADATA_TESTENV_LCR_IMAGEPULLSECRET_%d_SECRETNAME", i))
 
