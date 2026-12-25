@@ -133,7 +133,8 @@ generator answered. A check stops before the writing, so both give the same
 refusals.
 
 - `src` names the directory of `forge-dev.yaml`.
-- `path` and `text` hold the unsaved text of one file of the cell.
+- `path` and `text` hold the unsaved text of one file of the cell. forge-dev
+  refuses the text of a file that the cell does not read.
 - The answer `findings` holds `path`, `line`, `column`, `endColumn`, `rule` and
   `message` of each refusal.
 - forge-dev starts a generator only when the allow list carries the directory

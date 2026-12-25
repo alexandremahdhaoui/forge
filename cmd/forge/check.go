@@ -51,17 +51,7 @@ func handleCheckTool(ctx context.Context, _ *mcp.CallToolRequest, input CheckInp
 
 	path := cmp.Or(input.Path, forge.ConfigPath)
 
-	if input.Text == nil {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return mcputil.ErrorResult(fmt.Sprintf("reading %s: %v", path, err)), nil, nil
-		}
-
-		text := string(content)
-		input.Text = &text
-	}
-
-	output, err := checkFile(path, *input.Text)
+	output, err := checkFile(path, input.Text)
 	if err != nil {
 		return mcputil.ErrorResult(err.Error()), nil, nil
 	}
@@ -71,8 +61,13 @@ func handleCheckTool(ctx context.Context, _ *mcp.CallToolRequest, input CheckInp
 	return result, artifact, nil
 }
 
-func checkFile(path, text string) (CheckOutput, error) {
+func checkFile(path string, unsaved *string) (CheckOutput, error) {
 	name := filepath.Base(path)
+
+	text, err := textOf(path, unsaved)
+	if err != nil {
+		return CheckOutput{}, err
+	}
 
 	switch verb, hasCompanion := verbsByFile[name]; {
 	case isForgeYAML(path):
@@ -82,8 +77,21 @@ func checkFile(path, text string) (CheckOutput, error) {
 	case strings.HasPrefix(name, "zz_generated"):
 		return CheckOutput{}, fmt.Errorf("forge does not check the generated file %s yet, check its spec", path)
 	default:
-		return checkCells(path, text)
+		return checkCells(path, unsaved)
 	}
+}
+
+func textOf(path string, unsaved *string) (string, error) {
+	if unsaved != nil {
+		return *unsaved, nil
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	return string(content), nil
 }
 
 func isForgeYAML(path string) bool {

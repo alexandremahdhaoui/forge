@@ -198,10 +198,13 @@ func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 
 	defer func() { _ = session.Close() }()
 
-	checked := func(path, text string) CheckOutput {
-		answer, err := session.CallTool(context.Background(), &mcp.CallToolParams{
-			Name: "check", Arguments: map[string]any{"path": path, "text": text},
-		})
+	checked := func(path string, unsaved ...string) CheckOutput {
+		arguments := map[string]any{"path": path}
+		for _, text := range unsaved {
+			arguments["text"] = text
+		}
+
+		answer, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "check", Arguments: arguments})
 		require.NoError(t, err)
 		require.False(t, answer.IsError, "%+v", answer.Content)
 
@@ -243,27 +246,36 @@ func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 		require.Empty(t, checked(name, saved(name)).Findings, name)
 	}
 
-	messages := make([]string, len(cases))
+	onlyFinding := func(file string, output CheckOutput) string {
+		require.Len(t, output.Findings, 1, file)
+		require.Equal(t, file, output.Findings[0].Path)
 
-	for i, test := range cases {
-		found := checked(test.file, test.text).Findings
-		require.Len(t, found, 1, test.file)
-		require.Equal(t, test.file, found[0].Path)
+		return fmt.Sprintf("%d:%d: %s", output.Findings[0].Line, output.Findings[0].Column, output.Findings[0].Message)
+	}
 
-		messages[i] = fmt.Sprintf("%d:%d: %s", found[0].Line, found[0].Column, found[0].Message)
-		require.Contains(t, messages[i], test.want, test.file)
+	for _, test := range cases {
+		require.Contains(t, onlyFinding(test.file, checked(test.file, test.text)), test.want, test.file)
 	}
 
 	require.Equal(t, before, namesIn(t, dir), "a check writes nothing")
 	require.NoFileExists(t, envrcRan, "a check never runs .envrc")
 
-	for i, test := range cases {
+	const wrongByte = "# \xff\n"
+
+	for _, file := range []string{"api/memo.v1.yaml", "src/driver/rest/forge-dev.yaml"} {
+		cases = append(cases, struct{ file, entry, text, want string }{file, "rest", saved(file) + wrongByte, "1:1: yaml: invalid leading UTF-8 octet"})
+	}
+
+	for _, test := range cases {
 		original := saved(test.file)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, test.file), []byte(test.text), 0o600))
 
+		found := onlyFinding(test.file, checked(test.file))
+		require.Contains(t, found, test.want, "%s after a save", test.file)
+
 		output, err := forgeIn(t, dir, "build", test.entry).CombinedOutput()
 		require.Error(t, err)
-		require.Contains(t, string(output), test.file+":"+messages[i])
+		require.Contains(t, string(output), test.file+":"+found)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, test.file), []byte(original), 0o600))
 	}
 

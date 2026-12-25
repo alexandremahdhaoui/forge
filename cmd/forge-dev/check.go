@@ -45,7 +45,12 @@ func Check(_ context.Context, input CheckInput) (*CheckOutput, error) {
 		unsaved[path] = input.Text
 	}
 
-	_, err := generateCellInto(newCellFiles(unsaved), input.Src)
+	files := newCellFiles(unsaved)
+
+	_, err := generateCellInto(files, input.Src)
+	if err == nil && len(unsaved) > 0 && !files.unsavedWasRead {
+		return nil, fmt.Errorf("the cell %s reads no file %s, so forge-dev cannot check its text", input.Src, input.Path)
+	}
 
 	output := &CheckOutput{Findings: []Finding{}}
 	for _, finding := range findingsOf(err, filepath.Join(input.Src, ConfigFileName)) {

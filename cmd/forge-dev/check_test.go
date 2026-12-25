@@ -337,3 +337,31 @@ func TestACheckStartsNoGeneratorInADirectoryOutsideOfTheAllowList(t *testing.T) 
 	require.ErrorContains(t, err, "forge-dev starts no generator for "+dir)
 	require.Empty(t, stub.model)
 }
+
+func TestAWrongByteInASavedFileIsRefusedByTheBuildAndTheCheck(t *testing.T) {
+	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))})
+
+	for name, text := range map[string]string{"spec.openapi.yaml": minimalSpec, "forge-dev.yaml": cellWithEveryDocument} {
+		dir := writeCellWithEveryDocument(t)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text+"# \xff\n"), 0o600))
+
+		requireTheSameRefusals(t, dir, name+":1:1: yaml: invalid leading UTF-8 octet")
+	}
+}
+
+func TestACheckRefusesTheTextOfAFileThatTheCellDoesNotRead(t *testing.T) {
+	dir := writeCellWithEveryDocument(t)
+	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))})
+
+	_, err := Check(context.Background(), CheckInput{Src: dir, Path: filepath.Join(dir, "other.yaml"), Text: "a: 1\n"})
+	require.ErrorContains(t, err, "the cell "+dir+" reads no file "+dir+"/other.yaml")
+}
+
+func TestABuildNamesTheFileThatItCannotWrite(t *testing.T) {
+	dir := writeCellWithEveryDocument(t)
+	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))})
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "zz_generated_a.rs"), 0o755))
+
+	_, err := generate(context.Background(), mcptypes.BuildInput{Name: "fixture", Src: dir, Engine: "forge://forge-dev"})
+	require.ErrorContains(t, err, "writing "+dir+"/zz_generated_a.rs")
+}

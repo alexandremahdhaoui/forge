@@ -165,7 +165,7 @@ func resolvedPath(path string) string {
 	return absolute
 }
 
-func checkCells(path, text string) (CheckOutput, error) {
+func checkCells(path string, unsaved *string) (CheckOutput, error) {
 	output := CheckOutput{Findings: []documenttypes.Finding{}}
 
 	cells, warnings := cellsThatRead(path)
@@ -182,11 +182,12 @@ func checkCells(path, text string) (CheckOutput, error) {
 	}
 
 	for _, cell := range cells {
-		if cell.Path != "" {
-			cell.Text = text
+		question := cellOfFile{Src: cell.Src}
+		if unsaved != nil && cell.Path != "" {
+			question.Path, question.Text = cell.Path, *unsaved
 		}
 
-		findings, err := findingsOfCell(cell)
+		findings, err := findingsOfCell(question)
 		if err != nil {
 			return output, fmt.Errorf("checking the cell %s with forge-dev: %w", cell.Src, err)
 		}

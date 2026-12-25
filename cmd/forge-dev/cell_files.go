@@ -29,6 +29,8 @@ type cellFiles struct {
 	paths   []string
 	removed map[string]bool
 	notes   []string
+
+	unsavedWasRead bool
 }
 
 func newCellFiles(unsaved map[string]string) *cellFiles {
@@ -47,6 +49,8 @@ func (f *cellFiles) read(path string) ([]byte, error) {
 	}
 
 	if text, isUnsaved := f.unsaved[path]; isUnsaved {
+		f.unsavedWasRead = true
+
 		return []byte(text), nil
 	}
 

@@ -237,3 +237,14 @@ func TestTheDocumentOfForgeYamlNeedsNoAllowListAndTheDocumentOfACellFileDoes(t *
 	require.Equal(t, api.Forge, files[0].Document)
 	require.Contains(t, files[1].Refusal, "forge starts no engine here")
 }
+
+func TestTheToolCheckLetsForgeDevReadASavedFileItself(t *testing.T) {
+	dir := writeProject(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tool", "wiring.yaml"), []byte("ports: {} # \xff\n"), 0o600))
+
+	asked := withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/wiring.yaml"), nil })
+	output := check(t, CheckInput{CWD: dir, Path: "tool/wiring.yaml"})
+
+	require.Equal(t, []cellOfFile{{Src: dir + "/tool"}}, *asked, "JSON replaces a wrong byte, so a copy of the text hides the mistake")
+	require.Equal(t, "tool/wiring.yaml", output.Findings[0].Path)
+}
