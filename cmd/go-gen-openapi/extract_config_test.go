@@ -289,31 +289,31 @@ func TestExtractOpenAPIConfigFromInput(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := extractOpenAPIConfigFromInput(tt.input)
+			got, err := extractOpenAPIConfig(tt.input.Spec)
 
 			if tt.wantError {
 				if err == nil {
-					t.Errorf("extractOpenAPIConfigFromInput() expected error containing %q, got nil", tt.errorMsg)
+					t.Errorf("extractOpenAPIConfig() expected error containing %q, got nil", tt.errorMsg)
 					return
 				}
 				if tt.errorMsg != "" && err.Error() != tt.errorMsg {
-					t.Errorf("extractOpenAPIConfigFromInput() error = %v, want error containing %q", err, tt.errorMsg)
+					t.Errorf("extractOpenAPIConfig() error = %v, want error containing %q", err, tt.errorMsg)
 				}
 				return
 			}
 
 			if err != nil {
-				t.Errorf("extractOpenAPIConfigFromInput() unexpected error = %v", err)
+				t.Errorf("extractOpenAPIConfig() unexpected error = %v", err)
 				return
 			}
 
 			if got == nil {
-				t.Fatal("extractOpenAPIConfigFromInput() returned nil config")
+				t.Fatal("extractOpenAPIConfig() returned nil config")
 			}
 
 			// Compare the result
 			if len(got.Specs) != 1 {
-				t.Errorf("extractOpenAPIConfigFromInput() specs length = %d, want 1", len(got.Specs))
+				t.Errorf("extractOpenAPIConfig() specs length = %d, want 1", len(got.Specs))
 				return
 			}
 

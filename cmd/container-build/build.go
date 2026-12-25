@@ -56,14 +56,8 @@ type Envs struct {
 
 // ----------------------------------------------------- BUILD ------------------------------------------------------- //
 
-// Build implements the BuildFunc for building container images
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
 	log.Printf("Building container: %s from %s", input.Name, input.Src)
-
-	// Note: spec contains typed fields like Dockerfile, Context, BuildArgs, Tags, Target, Push, Registry
-	// These can be used in future iterations to enhance build functionality
-	// For now, the build uses input.Src as the Dockerfile path and input.Spec for dependsOn parsing
-	_ = spec // TODO: Use spec fields for enhanced build configuration
 
 	// Parse environment variables (CONTAINER_BUILD_ENGINE is required)
 	envs := Envs{} //nolint:exhaustruct
@@ -87,13 +81,12 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		}
 	}
 
-	// Create BuildSpec from input (include Spec for dependsOn support)
 	buildSpec := forge.BuildSpec{
 		Name:   input.Name,
 		Src:    input.Src,
 		Dest:   input.Dest,
 		Engine: input.Engine,
-		Spec:   input.Spec,
+		Spec:   spec.ToMap(),
 	}
 
 	// Get git version

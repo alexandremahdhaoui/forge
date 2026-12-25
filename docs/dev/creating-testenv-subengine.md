@@ -87,13 +87,16 @@ func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) 
 
 **Configure in forge.yaml:**
 ```yaml
+engines:
+  - alias: cluster-with-postgres
+    type: testenv
+    testenv:
+      - engine: forge://testenv-kind
+      - engine: forge://github.com/acme/tools/cmd/testenv-postgres
+        spec:
+          image: postgres:15
 test:
   - name: integration
-    testenv:
-      engine: forge://testenv
-      subengines:
-        - forge://testenv-kind
-        - forge://testenv-postgres
-    spec:
-      image: postgres:15
+    testenv: alias://cluster-with-postgres
+    runner: forge://go-test
 ```

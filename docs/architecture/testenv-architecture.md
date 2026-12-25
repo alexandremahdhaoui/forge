@@ -327,8 +327,11 @@ Example: testenv-helm-install
          - engine: "forge://testenv-lcr"
          - engine: "forge://testenv-helm-install"
            spec:
-             chart: "my-chart"
-             values: "values.yaml"
+             charts:
+               - name: podinfo-release
+                 sourceType: helm-repo
+                 url: https://stefanprodan.github.io/podinfo
+                 chartName: podinfo
    ```
 
 ## Key Design Principles
@@ -361,7 +364,7 @@ Example: testenv-helm-install
 ## Migration from test-integration
 
 ### Old Approach
-```yaml
+```text
 # Old forge.yaml
 test:
   - name: integration

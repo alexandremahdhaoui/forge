@@ -587,6 +587,7 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     spec:
-      ldflags: "-X main.Version={{.GitVersion}}"
+      args:
+        - -trimpath
   # ... 23 more build targets
 ```

@@ -17,6 +17,7 @@
 package main
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -310,86 +311,48 @@ func TestExtractSubenginesFromForgeSpec_NilSpec(t *testing.T) {
 	}
 }
 
-// -----------------------------------------------------------------------------
-// Tests for getSubengineConfig
-// -----------------------------------------------------------------------------
+func TestAnEngineNeverReceivesTheKeyOfTestenv(t *testing.T) {
+	written := map[string]any{"enabled": true, "envPropagation": map[string]any{"disabled": true}}
+	config := testenvSpecWithSubengines(filepath.Join(t.TempDir(), "artifact-store.yaml"), "forge://one")
+	config.Engines[0].Testenv[0].Spec = written
 
-// Every engine is validated against the spec on its own entry. testenv-kind
-// and testenv-lcr used to be handed a top-level forge.yaml key instead, so
-// what was validated was never what the engine ran with.
-func TestGetSubengineConfig_EveryEngineGetsItsOwnEntrySpec(t *testing.T) {
-	forgeSpec := &forge.Spec{Name: "x"}
-	own := map[string]interface{}{"enabled": true, "namespace": "registry-ns"}
+	received := map[string]any{}
+	commands := &testenvCommands{callEngine: func(_, tool string, params map[string]any) (any, error) {
+		received[tool] = params["spec"]
+		return map[string]any{"valid": true, "env": map[string]any{"TOKEN": "a"}}, nil
+	}}
 
-	for _, uri := range []string{"forge://testenv-kind", "forge://testenv-lcr", "forge://testenv-stub"} {
-		result := getSubengineConfig(uri, own, forgeSpec)
-		if result["enabled"] != true || result["namespace"] != "registry-ns" {
-			t.Errorf("%s: expected the entry's own spec, got %v", uri, result)
+	output := commands.validateTestenvSpec(t.Context(), mcptypes.ConfigValidateInput{ForgeSpec: &config, SpecName: "integration"})
+	if !output.Valid {
+		t.Errorf("expected a valid configuration, got %+v", output)
+	}
+
+	if !reflect.DeepEqual(received["config-validate"], map[string]any{"enabled": true}) {
+		t.Errorf("the check received %v, want only the keys of the engine", received["config-validate"])
+	}
+
+	delete(received, "config-validate")
+	if err := commands.refuseWrongSpecs(config, "integration"); err != nil {
+		t.Errorf("refuseWrongSpecs() error = %v", err)
+	}
+
+	environment := newTestEnvironment(t.TempDir())
+	if err := commands.orchestrateCreate(config, "setup", environment); err != nil {
+		t.Fatalf("orchestrateCreate() error = %v", err)
+	}
+
+	for _, tool := range []string{"config-validate", "create"} {
+		if !reflect.DeepEqual(received[tool], map[string]any{"enabled": true}) {
+			t.Errorf("%s received %v, want only the keys of the engine", tool, received[tool])
 		}
 	}
-}
 
-func TestGetSubengineConfig_HelmInstallEngine(t *testing.T) {
-	subengineSpec := map[string]interface{}{
-		"charts": []interface{}{
-			map[string]interface{}{
-				"name": "my-chart",
-				"repo": "https://charts.example.com",
-			},
-		},
+	if len(environment.Env) != 0 {
+		t.Errorf("expected no variable, because envPropagation is disabled, got %v", environment.Env)
 	}
 
-	forgeSpec := &forge.Spec{}
-
-	result := getSubengineConfig("forge://testenv-helm-install", subengineSpec, forgeSpec)
-
-	if result == nil {
-		t.Fatal("Expected non-nil result for helm-install engine")
-	}
-	if !reflect.DeepEqual(result, subengineSpec) {
-		t.Errorf("Expected helm-install to return subengineSpec directly, got %+v", result)
-	}
-}
-
-func TestGetSubengineConfig_AliasEngine(t *testing.T) {
-	subengineSpec := map[string]interface{}{
-		"custom": "value",
-	}
-	forgeSpec := &forge.Spec{
-		Engines: []forge.EngineConfig{
-			{Alias: "custom-env"},
-		},
-	}
-
-	result := getSubengineConfig("alias://custom-env", subengineSpec, forgeSpec)
-
-	if !reflect.DeepEqual(result, subengineSpec) {
-		t.Errorf("Expected alias engine to return subengineSpec, got %+v", result)
-	}
-}
-
-func TestGetSubengineConfig_UnknownEngine(t *testing.T) {
-	subengineSpec := map[string]interface{}{
-		"data": "value",
-	}
-	forgeSpec := &forge.Spec{}
-
-	result := getSubengineConfig("forge://unknown-engine", subengineSpec, forgeSpec)
-
-	if !reflect.DeepEqual(result, subengineSpec) {
-		t.Errorf("Expected unknown engine to return subengineSpec, got %+v", result)
-	}
-}
-
-func TestGetSubengineConfig_NilForgeSpec(t *testing.T) {
-	subengineSpec := map[string]interface{}{
-		"data": "value",
-	}
-
-	result := getSubengineConfig("forge://testenv-kind", subengineSpec, nil)
-
-	if !reflect.DeepEqual(result, subengineSpec) {
-		t.Errorf("Expected subengineSpec when forgeSpec is nil, got %+v", result)
+	if _, kept := written["envPropagation"]; !kept {
+		t.Error("expected the configuration of the user to stay unchanged")
 	}
 }
 

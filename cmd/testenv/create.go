@@ -128,7 +128,7 @@ func (c *testenvCommands) refuseWrongSpecs(config forge.Spec, stageName string) 
 		}
 
 		answer, err := c.callEngine(subengine.Engine, "config-validate", configValidateInputToParams(mcptypes.ConfigValidateInput{
-			Spec:      subengine.Spec,
+			Spec:      specOfTheEngine(subengine.Spec),
 			ForgeSpec: &config,
 			SpecType:  "testenv-subengine",
 			SpecName:  stageName,
@@ -432,7 +432,7 @@ func (c *testenvCommands) orchestrateCreate(config forge.Spec, setupAlias string
 		}
 
 		var envPropagation *forge.EnvPropagation
-		if envPropSpec, exists := subengine.Spec["envPropagation"]; exists {
+		if envPropSpec, exists := subengine.Spec[keyOfTestenv]; exists {
 			var err error
 			envPropagation, err = extractEnvPropagation(envPropSpec)
 			if err != nil {
@@ -449,7 +449,7 @@ func (c *testenvCommands) orchestrateCreate(config forge.Spec, setupAlias string
 			RootDir:  rootDir,
 			Metadata: maps.Clone(accumulatedMetadata),
 			Env:      envTracker.ToMap(),
-			Spec:     specToUse,
+			Spec:     specOfTheEngine(specToUse),
 		}, envPropagation, env)
 		if err != nil {
 			return unwind(fmt.Errorf("failed to create with %s: %w", subengine.Engine, err))
