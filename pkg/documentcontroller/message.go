@@ -128,7 +128,7 @@ func alternatives(allowed []string) string {
 }
 
 func quoted(word string) string {
-	return `"` + strings.ReplaceAll(word, "\n", `\n`) + `"`
+	return `"` + strings.ReplaceAll(allowlist.TextWithoutLogin(word, ""), "\n", `\n`) + `"`
 }
 
 func missingKeyMessage(key string) string {

@@ -1,0 +1,97 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+documents:
+  numbers: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Numbers:
+          type: array
+          items:
+            type: integer
+  places: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Places:
+          type: object
+          properties:
+            allowed:
+              enum:
+                - https://a.example
+            path:
+              type: string
+              pattern: ^/
+            place:
+              type: string
+              x-refers: place
+            quoted:
+              type: integer
+cases:
+  - name: no_message_shows_the_login_of_an_address
+    files:
+      - path: places.yaml
+        document: places
+        schema: Places
+        text: |
+          allowed: https://user:SECRET@b.example/x
+          path: https://user:SECRET@b.example/x
+          place: https://user:SECRET@b.example/x
+          quoted: "https://user:SECRET@b.example/x"
+          https://user:SECRET@b.example/x: 1
+      - path: numbers.yaml
+        document: numbers
+        schema: Numbers
+        text: |
+          - https://user:SECRET@evil.com/a/b.git
+          - https://SECRET@evil.com/a/b.git
+          - https://evil.com/a/b.git?token=SECRET
+          - https://user:SEC/SECRET@evil.com/a/b.git
+          - https://user:SEC/SECRET
+          - https://evil.com/user:SECRET@evil.com/a/b.git
+          - forge://SECRET@evil.com/a/b
+          - forge://SECRET@evil.com/a/b@v1.0.0
+          - forge://user%3ASECRET@evil.com/a/b
+          - forge://evil.com/a/b?token=SECRET
+          - https://evil.com/a/b.git#SECRET
+          - https://evil.com/a/b.git#x?token=SECRET
+          - https://user:SE?CRET#SECRET@evil.com/a/b
+          - https://git:SECRET@evil.com/a/b
+          - https://SECRET%40evil.com/a/b
+          - forge://SECRET@evil.com/a/b@feature/x
+          - https://to.ken.SECRET@evil/a/b
+          - https://user/SECRET@evil/a/b
+          - https://us.er/SECRET@gitserver:80/a/b
+          - ssh://git@user:SECRET@evil.com:a/b.git
+          - postgres://user:SECRET@[::1]:5432/db
+          - alias://user:SECRET@name
+          - see https://user:SECRET@evil.com/a and http://SECRET@evil.com/b
+  - name: a_message_shows_an_address_without_a_login_as_written
+    files:
+      - path: numbers.yaml
+        document: numbers
+        schema: Numbers
+        text: |
+          - forge://evil.com/a/b/cmd/tool@v1.0.0
+          - https://evil.com:8443/a/b.git
+          - ssh://git@evil.com/a/b.git
+          - forge://evil.com:8443/a/b/cmd/tool@v1.0.0
+          - forge://go-build@v1.0.0
+          - forge://go-build@main
+          - forge://github.com/a/b/cmd/x@release/v1.2
+          - file:///home/ada/a@b
+          - alias://both
+          - ada@example.com

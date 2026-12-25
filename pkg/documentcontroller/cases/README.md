@@ -114,8 +114,13 @@ A tag that fits its value replaces the quotes of the file. The message shows a v
 | `minLength`, `maxLength`, `minItems` and `maxItems` with any other value than an integer from 0 to 9223372036854775807 | the value: `expected an integer from 0 to 9223372036854775807 but found -1` |
 | a word of OpenAPI that no reader checks | the word: `unsupported keyword "not"` |
 | `type` | the type: `unknown type "text", expected array, boolean, integer, number, object or string` |
+| an empty text in `x-defines`, `x-refers`, `x-spec-of` or `propertyName` | the text: `expected at least 1 character but found 0` |
+| a `discriminator` without `propertyName` | the key `discriminator`: `missing required key "propertyName"` |
+| a `discriminator` without `mapping` beside a choice without `$ref` | the choice: `a choice with a discriminator needs a name, write its schema below components.schemas and refer to it` |
 
-A message prints a word or an address without any change between two quotes, and prints a line break as `\n`. A message of the rule `pattern` starts with `the value does not match the pattern` for an empty text, a text over several lines and a text with a line break. The words are `1 character` and `1 entry` in the singular.
+A message prints a word without any change between two quotes, and prints a line break as `\n`. An address is the one exception: a message prints `https://host/path` for `https://user:password@host/path?token=x`, because the output of a lint often lands in a log. The user name, the password, the query and the fragment never appear. A message prints only the scheme, such as `https://`, when a reader cannot tell the host from a password. A version stays, as in `forge://host/tool@v1.0.0`.
+
+A message of the rule `pattern` starts with `the value does not match the pattern` for an empty text, a text over several lines and a text with a line break. The words are `1 character` and `1 entry` in the singular.
 
 | Case of `bounds` | Message |
 |---|---|

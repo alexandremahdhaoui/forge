@@ -130,7 +130,66 @@ documents:
           discriminator:
             propertyName: kind
             unknown: x
+  values: |
+    openapi: 3.0.3
+    components:
+      schemas:
+        Menu:
+          type: object
+          properties:
+            a:
+              format: 5
+              description: 5
+            b:
+              discriminator: 5
+            c:
+              discriminator:
+                propertyName: 5
+            d:
+              additionalProperties: 5
+            e:
+              additionalProperties:
+            f:
+              x-refers: ""
+              x-defines: ""
+              x-spec-of: ""
+            g:
+              type: ""
+            h:
+              required:
+                - 5
+                - a: b
+            i:
+              discriminator:
+                mapping: {}
+            j:
+              type: string
+              x-refers: 5
+              pattern: 5
+              nullable: "true"
+              minimum: "1"
+              enum: a
+            k:
+              discriminator:
+                propertyName: ""
+            l:
+              oneOf:
+                - $ref: "#/components/schemas/Menu"
+                - type: object
+              discriminator:
+                propertyName: kind
+            m:
+              type:
+                - "null"
+                - a: b
 cases:
+  - name: every_word_with_a_value_of_the_wrong_type_is_refused
+    files:
+      - path: menu.yaml
+        document: values
+        schema: Menu
+        text: |
+          dish: soup
   - name: a_mapping_that_leads_to_its_own_schema
     files:
       - path: menu.yaml

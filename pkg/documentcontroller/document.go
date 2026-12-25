@@ -182,6 +182,14 @@ func (r *documentReader) word(node *yaml.Node, field string) string {
 	return node.Value
 }
 
+func (r *documentReader) name(node *yaml.Node, field string) string {
+	if node != nil && fits(node, "string") && node.Value == "" {
+		r.refuse(node, field, lengthMessage("character", "characters", 0, "least", 1))
+	}
+
+	return r.word(node, field)
+}
+
 func (r *documentReader) count(node *yaml.Node, field string) *int {
 	number, err := strconv.Atoi(node.Value)
 	if !fits(node, "integer") || err != nil || strings.HasPrefix(node.Value, "-") {
@@ -239,7 +247,7 @@ func (r *documentReader) readWord(schema *documenttypes.Schema, node *yaml.Node,
 		}
 
 		schema.Type = r.word(value, field)
-		if schema.Type != "" && !slices.Contains(schemaTypes, schema.Type) {
+		if fits(value, "string") && !slices.Contains(schemaTypes, schema.Type) {
 			r.refuse(value, field, unknownMessage("type", schema.Type, schemaTypes))
 		}
 	case "description":
@@ -285,11 +293,11 @@ func (r *documentReader) readWord(schema *documenttypes.Schema, node *yaml.Node,
 	case "maxItems":
 		schema.MaxItems = r.count(value, field)
 	case "x-defines":
-		schema.Defines = r.word(value, field)
+		schema.Defines = r.name(value, field)
 	case "x-refers":
-		schema.Refers = r.word(value, field)
+		schema.Refers = r.name(value, field)
 	case "x-spec-of":
-		schema.SpecOf = r.word(value, field)
+		schema.SpecOf = r.name(value, field)
 	default:
 		if !wordsWithoutCheck[word] && !strings.HasPrefix(word, "x-") {
 			r.refuse(keyOf(node, word), field, "unsupported keyword "+quoted(word))
@@ -368,9 +376,9 @@ func (r *documentReader) pattern(node *yaml.Node, field string) string {
 
 func (r *documentReader) discriminator(schema *documenttypes.Schema, node, oneOf *yaml.Node, field string) *documenttypes.Discriminator {
 	parts := r.object(node, field)
-	discriminator := &documenttypes.Discriminator{PropertyName: r.word(parts["propertyName"], field+".propertyName")}
+	discriminator := &documenttypes.Discriminator{PropertyName: r.name(parts["propertyName"], field+".propertyName")}
 
-	if discriminator.PropertyName == "" {
+	if fits(node, "object") && parts["propertyName"] == nil {
 		r.refuse(node, field+".propertyName", missingKeyMessage("propertyName"))
 	}
 
