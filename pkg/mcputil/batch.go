@@ -22,6 +22,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+const HeadlineOfBatchErrors = "Batch build completed with errors:"
+
 // HandleBatchBuild is a generic handler for batch build operations.
 // It takes a slice of build specs and a handler function for single builds.
 // The handler should return (result, artifact, error) as per MCP conventions.
@@ -105,7 +107,7 @@ func FormatBatchResult(operationType string, artifacts []any, errorMsgs []string
 	}
 
 	if len(errorMsgs) > 0 {
-		batchResult.Summary = "Batch build completed with errors:\n" + strings.Join(errorMsgs, "\n")
+		batchResult.Summary = HeadlineOfBatchErrors + "\n" + strings.Join(errorMsgs, "\n")
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
 				&mcp.TextContent{Text: batchResult.Summary},
