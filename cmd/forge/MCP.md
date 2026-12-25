@@ -573,9 +573,9 @@ Return the OpenAPI document of each engine address. The schema `Spec` of a docum
 
 ---
 
-### `check`
+### `lint`
 
-Check one file and return every mistake with its place. The tool reads the unsaved text of an editor, writes nothing, never runs `.envrc` and never calls `config-validate`.
+Lint one file and return every mistake with its place. The tool reads the unsaved text of an editor, writes nothing, never runs `.envrc` and never calls `config-validate`.
 
 **Input Schema:**
 ```json
@@ -604,18 +604,18 @@ Check one file and return every mistake with its place. The tool reads the unsav
 ```
 
 - forge reads the file at `path` when `text` is absent. The default of `path` is `forge.yaml`.
-- In a denied repository forge checks only the structure of `forge.yaml`, starts no engine and returns a warning.
+- In a denied repository forge lints only the structure of `forge.yaml`, starts no engine and returns a warning.
 
-| File | Program that checks the file |
+| File | Program that lints the file |
 |---|---|
 | `forge.yaml` | forge |
-| `forge-dev.yaml` | forge-dev, with its tool `check` |
+| `forge-dev.yaml` | forge-dev, with its tool `lint` |
 | A file that `openapi.specPath`, `proto.specPath` or `wiring.specPath` of a cell names | forge-dev, once for each cell that a build entry of `forge.yaml` names |
 | Another file beside a `forge-dev.yaml`, for example `controllers.yaml` | forge-dev with the saved file. The answer holds a warning, because forge-dev hands no text of this file to the generator |
 | `forge-factory.yaml`, `forge-ci.yaml` | `forge-factory validate`, `forge-ci validate`. Both programs stop at the first mistake and name a line only for broken YAML. Every other mistake stands on line 1 |
 | `zz_generated*` | None. The tool returns an error |
 
-- A mistake can stand in another file than the checked file. The key `path` names the file.
+- A mistake can stand in another file than the linted file. The key `path` names the file.
 - The rule `refused` marks a mistake that a program found and that no OpenAPI document describes. The message is the text of the program.
 - A file that no cell reads gets no finding and one warning.
 

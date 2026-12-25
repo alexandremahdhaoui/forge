@@ -186,7 +186,7 @@ func namesIn(t *testing.T, dir string) []string {
 	return names
 }
 
-func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
+func TestTheToolLintAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 	t.Parallel()
 
 	dir, envrcRan := writeProjectThatNeedsGenerators(t)
@@ -198,20 +198,20 @@ func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 
 	defer func() { _ = session.Close() }()
 
-	checked := func(path string, unsaved ...string) CheckOutput {
+	linted := func(path string, unsaved ...string) LintOutput {
 		arguments := map[string]any{"path": path}
 		for _, text := range unsaved {
 			arguments["text"] = text
 		}
 
-		answer, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "check", Arguments: arguments})
+		answer, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "lint", Arguments: arguments})
 		require.NoError(t, err)
 		require.False(t, answer.IsError, "%+v", answer.Content)
 
 		content, err := json.Marshal(answer.StructuredContent)
 		require.NoError(t, err)
 
-		var output CheckOutput
+		var output LintOutput
 		require.NoError(t, json.Unmarshal(content, &output))
 		require.Empty(t, output.Warnings)
 
@@ -243,10 +243,10 @@ func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 	}
 
 	for _, name := range []string{"wiring.yaml", "e2e/cases.yaml", "api/memo.v1.yaml", "src/driver/cli/forge-dev.yaml", "forge.yaml"} {
-		require.Empty(t, checked(name, saved(name)).Findings, name)
+		require.Empty(t, linted(name, saved(name)).Findings, name)
 	}
 
-	onlyFinding := func(file string, output CheckOutput) string {
+	onlyFinding := func(file string, output LintOutput) string {
 		require.Len(t, output.Findings, 1, file)
 		require.Equal(t, file, output.Findings[0].Path)
 
@@ -254,11 +254,11 @@ func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 	}
 
 	for _, test := range cases {
-		require.Contains(t, onlyFinding(test.file, checked(test.file, test.text)), test.want, test.file)
+		require.Contains(t, onlyFinding(test.file, linted(test.file, test.text)), test.want, test.file)
 	}
 
-	require.Equal(t, before, namesIn(t, dir), "a check writes nothing")
-	require.NoFileExists(t, envrcRan, "a check never runs .envrc")
+	require.Equal(t, before, namesIn(t, dir), "the tool lint writes nothing")
+	require.NoFileExists(t, envrcRan, "the tool lint never runs .envrc")
 
 	const wrongByte = "# \xff\n"
 
@@ -270,7 +270,7 @@ func TestACheckAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 		original := saved(test.file)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, test.file), []byte(test.text), 0o600))
 
-		found := onlyFinding(test.file, checked(test.file))
+		found := onlyFinding(test.file, linted(test.file))
 		require.Contains(t, found, test.want, "%s after a save", test.file)
 
 		output, err := forgeIn(t, dir, "build", test.entry).CombinedOutput()

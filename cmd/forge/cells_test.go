@@ -99,7 +99,7 @@ func findingIn(path string) map[string]any {
 	}}}
 }
 
-func TestTheToolCheckPassesEachFileToTheCellsThatReadIt(t *testing.T) {
+func TestTheToolLintPassesEachFileToTheCellsThatReadIt(t *testing.T) {
 	dir := writeProject(t)
 	unsaved := "unsaved: true\n"
 
@@ -114,7 +114,7 @@ func TestTheToolCheckPassesEachFileToTheCellsThatReadIt(t *testing.T) {
 		},
 	} {
 		asked := withForgeDev(t, func(cell cellOfFile) (any, error) { return findingIn(cell.Path), nil })
-		output := check(t, CheckInput{CWD: dir, Path: name, Text: &unsaved})
+		output := lint(t, LintInput{CWD: dir, Path: name, Text: &unsaved})
 
 		require.Equal(t, want, *asked, name)
 		require.Len(t, output.Findings, min(len(want), 1), "%s: two cells with the same refusal give one finding", name)
@@ -126,41 +126,41 @@ func TestTheToolCheckPassesEachFileToTheCellsThatReadIt(t *testing.T) {
 	}
 }
 
-func TestTheToolCheckSaysWhenNoCellGetsTheTextOfAFile(t *testing.T) {
+func TestTheToolLintSaysWhenNoCellGetsTheTextOfAFile(t *testing.T) {
 	dir := writeProject(t)
 	withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/wiring.yaml"), nil })
 
-	output := check(t, CheckInput{CWD: dir, Path: "orphan/cli.yaml"})
-	require.Equal(t, []string{"no build entry has a cell that reads orphan/cli.yaml, so forge checks nothing"}, output.Warnings)
+	output := lint(t, LintInput{CWD: dir, Path: "orphan/cli.yaml"})
+	require.Equal(t, []string{"no build entry has a cell that reads orphan/cli.yaml, so forge lints nothing"}, output.Warnings)
 
-	output = check(t, CheckInput{CWD: dir, Path: "tool/controllers.yaml"})
+	output = lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml"})
 	require.Equal(t, dir+"/tool/wiring.yaml", output.Findings[0].Path)
 	require.Len(t, output.Warnings, 1)
 	require.Contains(t, output.Warnings[0], "forge-dev hands no text of tool/controllers.yaml to the generator")
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "client", "forge-dev.yaml"), []byte("openapi: ["), 0o600))
-	require.Contains(t, check(t, CheckInput{CWD: dir, Path: "api/memo.v1.yaml"}).Warnings[0], "forge does not know the files of the cell "+dir+"/client")
+	require.Contains(t, lint(t, LintInput{CWD: dir, Path: "api/memo.v1.yaml"}).Warnings[0], "forge does not know the files of the cell "+dir+"/client")
 
 	require.NoError(t, os.Remove(filepath.Join(dir, "forge.yaml")))
-	require.Contains(t, check(t, CheckInput{CWD: dir, Path: "tool/wiring.yaml"}).Warnings[0], "forge finds the cell of tool/wiring.yaml through the build entries")
+	require.Contains(t, lint(t, LintInput{CWD: dir, Path: "tool/wiring.yaml"}).Warnings[0], "forge finds the cell of tool/wiring.yaml through the build entries")
 }
 
-func TestTheToolCheckStartsNoForgeDevInADeniedRepository(t *testing.T) {
+func TestTheToolLintStartsNoForgeDevInADeniedRepository(t *testing.T) {
 	dir := writeProject(t)
 	allowlisttest.Allow(t, "example.com")
 
 	asked := withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(""), nil })
-	output := check(t, CheckInput{CWD: dir, Path: "tool/wiring.yaml"})
+	output := lint(t, LintInput{CWD: dir, Path: "tool/wiring.yaml"})
 
 	require.Empty(t, *asked)
 	require.Empty(t, output.Findings)
-	require.Contains(t, output.Warnings[0], "forge starts no engine here, so forge-dev checks nothing")
+	require.Contains(t, output.Warnings[0], "forge starts no engine here, so forge-dev lints nothing")
 }
 
-func TestTheToolCheckRefusesAGeneratedFileByName(t *testing.T) {
+func TestTheToolLintRefusesAGeneratedFileByName(t *testing.T) {
 	dir := writeProject(t)
 
-	result, _, err := handleCheckTool(context.Background(), nil, CheckInput{CWD: dir, Path: "tool/src/driver/rest/zz_generated.rs"})
+	result, _, err := handleLintTool(context.Background(), nil, LintInput{CWD: dir, Path: "tool/src/driver/rest/zz_generated.rs"})
 	require.NoError(t, err)
 	require.True(t, result.IsError)
 }
@@ -176,7 +176,7 @@ esac
 echo fine
 `
 
-func TestTheToolCheckPassesTheFilesOfForgeFactoryAndForgeCIToTheirProgram(t *testing.T) {
+func TestTheToolLintPassesTheFilesOfForgeFactoryAndForgeCIToTheirProgram(t *testing.T) {
 	dir := writeProject(t)
 	bin := t.TempDir()
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -192,7 +192,7 @@ func TestTheToolCheckPassesTheFilesOfForgeFactoryAndForgeCIToTheirProgram(t *tes
 			"membrs: []\n":           {`1:1 reading ` + file + `: json: unknown field "membrs"`},
 			"a: 1\nb: 2\n  broken\n": {`3:1 reading ` + file + `: yaml: line 3: did not find expected key`},
 		} {
-			require.Equal(t, want, messagesOf(check(t, CheckInput{CWD: dir, Path: file, Text: &text})), name)
+			require.Equal(t, want, messagesOf(lint(t, LintInput{CWD: dir, Path: file, Text: &text})), name)
 		}
 
 		args, err := os.ReadFile(program + ".args")
@@ -200,7 +200,7 @@ func TestTheToolCheckPassesTheFilesOfForgeFactoryAndForgeCIToTheirProgram(t *tes
 		require.Equal(t, "validate --config /dev/stdin --root "+dir+"\n", string(args))
 
 		text := "crash"
-		result, _, err := handleCheckTool(context.Background(), nil, CheckInput{CWD: dir, Path: file, Text: &text})
+		result, _, err := handleLintTool(context.Background(), nil, LintInput{CWD: dir, Path: file, Text: &text})
 		require.NoError(t, err)
 		require.True(t, result.IsError, "a program that fails without a message about the file is no mistake in the file")
 	}
@@ -238,12 +238,12 @@ func TestTheDocumentOfForgeYamlNeedsNoAllowListAndTheDocumentOfACellFileDoes(t *
 	require.Contains(t, files[1].Refusal, "forge starts no engine here")
 }
 
-func TestTheToolCheckLetsForgeDevReadASavedFileItself(t *testing.T) {
+func TestTheToolLintLetsForgeDevReadASavedFileItself(t *testing.T) {
 	dir := writeProject(t)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "tool", "wiring.yaml"), []byte("ports: {} # \xff\n"), 0o600))
 
 	asked := withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/wiring.yaml"), nil })
-	output := check(t, CheckInput{CWD: dir, Path: "tool/wiring.yaml"})
+	output := lint(t, LintInput{CWD: dir, Path: "tool/wiring.yaml"})
 
 	require.Equal(t, []cellOfFile{{Src: dir + "/tool"}}, *asked, "JSON replaces a wrong byte, so a copy of the text hides the mistake")
 	require.Equal(t, "tool/wiring.yaml", output.Findings[0].Path)

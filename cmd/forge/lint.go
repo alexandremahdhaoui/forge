@@ -31,18 +31,18 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 )
 
-type CheckInput struct {
+type LintInput struct {
 	Path string  `json:"path,omitempty" jsonschema:"Path of the file, for example forge.yaml, forge-dev.yaml, forge-factory.yaml, forge-ci.yaml or a spec file of a cell. Defaults to forge.yaml in the project directory."`
 	Text *string `json:"text,omitempty" jsonschema:"Unsaved text of the file. forge reads the file when the text is absent."`
 	CWD  string  `json:"cwd,omitempty" jsonschema:"Absolute or relative path to the project directory containing forge.yaml. Overrides the server working directory."`
 }
 
-type CheckOutput struct {
+type LintOutput struct {
 	Findings []documenttypes.Finding `json:"findings"`
 	Warnings []string                `json:"warnings,omitempty"`
 }
 
-func handleCheckTool(ctx context.Context, _ *mcp.CallToolRequest, input CheckInput) (*mcp.CallToolResult, any, error) {
+func handleLintTool(ctx context.Context, _ *mcp.CallToolRequest, input LintInput) (*mcp.CallToolResult, any, error) {
 	cleanup, err := setupCWD(ctx, input.CWD)
 	if err != nil {
 		return mcputil.ErrorResult(err.Error()), nil, nil
@@ -51,7 +51,7 @@ func handleCheckTool(ctx context.Context, _ *mcp.CallToolRequest, input CheckInp
 
 	path := cmp.Or(input.Path, forge.ConfigPath)
 
-	output, err := checkFile(path, input.Text)
+	output, err := lintFile(path, input.Text)
 	if err != nil {
 		return mcputil.ErrorResult(err.Error()), nil, nil
 	}
@@ -61,23 +61,23 @@ func handleCheckTool(ctx context.Context, _ *mcp.CallToolRequest, input CheckInp
 	return result, artifact, nil
 }
 
-func checkFile(path string, unsaved *string) (CheckOutput, error) {
+func lintFile(path string, unsaved *string) (LintOutput, error) {
 	name := filepath.Base(path)
 
 	text, err := textOf(path, unsaved)
 	if err != nil {
-		return CheckOutput{}, err
+		return LintOutput{}, err
 	}
 
 	switch verb, hasCompanion := verbsByFile[name]; {
 	case isForgeYAML(path):
-		return checkText(path, text), nil
+		return lintText(path, text), nil
 	case hasCompanion:
-		return checkWithCompanion(verb, path, text)
+		return lintWithCompanion(verb, path, text)
 	case strings.HasPrefix(name, "zz_generated"):
-		return CheckOutput{}, fmt.Errorf("forge does not check the generated file %s yet, check its spec", path)
+		return LintOutput{}, fmt.Errorf("forge does not lint the generated file %s yet, lint its spec", path)
 	default:
-		return checkCells(path, unsaved)
+		return lintCells(path, unsaved)
 	}
 }
 
@@ -98,8 +98,8 @@ func isForgeYAML(path string) bool {
 	return filepath.Base(path) == forge.ConfigPath || configPath != "" && resolvedPath(path) == resolvedPath(configPath)
 }
 
-func checkText(path, text string) CheckOutput {
-	output := CheckOutput{Findings: []documenttypes.Finding{}}
+func lintText(path, text string) LintOutput {
+	output := LintOutput{Findings: []documenttypes.Finding{}}
 
 	var spec forge.Spec
 	if err := documentcontroller.Decode(path, text, &spec); err != nil {
@@ -107,7 +107,7 @@ func checkText(path, text string) CheckOutput {
 	}
 
 	if err := errors.Join(checkEnginesMayStart(path), installEngineRegistryOf(&spec)); err != nil {
-		output.Warnings = []string{fmt.Sprintf("forge checks no spec of an engine here: %v", err)}
+		output.Warnings = []string{fmt.Sprintf("forge lints no spec of an engine here: %v", err)}
 
 		return output.with(path, cmp.Or(forge.RefuseText(path, text, nil), spec.Validate()))
 	}
@@ -118,7 +118,7 @@ func checkText(path, text string) CheckOutput {
 	return output.with(path, cmp.Or(err, spec.Validate()))
 }
 
-func (o CheckOutput) with(path string, err error) CheckOutput {
+func (o LintOutput) with(path string, err error) LintOutput {
 	var refusal *documentcontroller.Refusal
 
 	switch {

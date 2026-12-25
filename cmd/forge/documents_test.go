@@ -138,13 +138,13 @@ func TestAMistakeInASecondStageWithTheSameRunnerIsFoundAtItsPlace(t *testing.T) 
 func TestAnEngineWithoutADocumentKeepsItsSpecAndGetsAWarning(t *testing.T) {
 	dir, configPath := projectWithStages(t, "  - name: unit\n    runner: forge://silent\n    spec:\n      anything: 1\n")
 
-	output := check(t, CheckInput{Path: configPath, CWD: dir})
+	output := lint(t, LintInput{Path: configPath, CWD: dir})
 	require.Empty(t, output.Findings)
 	require.Len(t, output.Warnings, 1)
 	require.Contains(t, output.Warnings[0], "forge://silent")
 }
 
-func TestBothChecksFindAnAbsentSpecAndAWrongSpecOfAnAliasAtTheSamePlace(t *testing.T) {
+func TestTheToolLintAndConfigValidateFindAnAbsentSpecAndAWrongSpecOfAnAliasAtTheSamePlace(t *testing.T) {
 	const documentOfNeeds = `openapi: 3.0.3
 components:
   schemas:
@@ -219,7 +219,7 @@ engines:
 			}
 			require.NoError(t, os.WriteFile(configPath, []byte(engines+test.rest), 0o600))
 
-			found := messagesOf(check(t, CheckInput{CWD: dir}))
+			found := messagesOf(lint(t, LintInput{CWD: dir}))
 			require.Equal(t, test.want, found)
 
 			if len(test.want) == 0 {
@@ -252,7 +252,7 @@ func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.
               - HOME
 `
 	require.NoError(t, os.WriteFile(configPath, []byte(cluster), 0o600))
-	require.Empty(t, check(t, CheckInput{CWD: dir}).Findings)
+	require.Empty(t, lint(t, LintInput{CWD: dir}).Findings)
 
 	spec, err := forge.ReadSpecFromPath(configPath)
 	require.NoError(t, err)
@@ -263,7 +263,7 @@ func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.
 	require.Contains(t, spec.Engines[3].Testenv[0].Spec, "envPropagation")
 
 	alsoInABuild := cluster + "build:\n  - name: a\n    src: .\n    engine: forge://own\n    spec:\n      envPropagation:\n        disabled: true\n"
-	require.Equal(t, []string{`27:7 the key "envPropagation" is unknown, the keys are tags`}, messagesOf(check(t, CheckInput{CWD: dir, Text: &alsoInABuild})))
+	require.Equal(t, []string{`27:7 the key "envPropagation" is unknown, the keys are tags`}, messagesOf(lint(t, LintInput{CWD: dir, Text: &alsoInABuild})))
 }
 
 func TestEachAnswerOfAnEngineBelongsToItsOwnEntry(t *testing.T) {
@@ -278,17 +278,17 @@ func TestEachAnswerOfAnEngineBelongsToItsOwnEntry(t *testing.T) {
 	}
 }
 
-func check(t *testing.T, input CheckInput) CheckOutput {
+func lint(t *testing.T, input LintInput) LintOutput {
 	t.Helper()
 
-	result, output, err := handleCheckTool(context.Background(), nil, input)
+	result, output, err := handleLintTool(context.Background(), nil, input)
 	require.NoError(t, err)
 	require.False(t, result.IsError)
 
-	return output.(CheckOutput)
+	return output.(LintOutput)
 }
 
-func messagesOf(output CheckOutput) []string {
+func messagesOf(output LintOutput) []string {
 	messages := make([]string, len(output.Findings))
 	for i, finding := range output.Findings {
 		messages[i] = fmt.Sprintf("%d:%d %s", finding.Line, finding.Column, finding.Message)
@@ -297,17 +297,17 @@ func messagesOf(output CheckOutput) []string {
 	return messages
 }
 
-func TestTheToolCheckReadsTheUnsavedTextAndItsNewAlias(t *testing.T) {
+func TestTheToolLintReadsTheUnsavedTextAndItsNewAlias(t *testing.T) {
 	dir, _ := projectWithStages(t, oneStage)
 	unsaved := strings.NewReplacer("alias: own", "alias: renamed", "forge://own", "forge://renamed").
 		Replace(projectWithOwnEngine + oneStage + "    spec:\n      tag: x\n")
 
-	require.Empty(t, check(t, CheckInput{CWD: dir}).Findings)
+	require.Empty(t, lint(t, LintInput{CWD: dir}).Findings)
 	require.Equal(t, []string{`17:7 the key "tag" is unknown, the keys are tags, write tags`},
-		messagesOf(check(t, CheckInput{CWD: dir, Text: &unsaved})))
+		messagesOf(lint(t, LintInput{CWD: dir, Text: &unsaved})))
 }
 
-func TestTheToolCheckNamesAMistakeInEveryStateOfATextThatSomebodyWrites(t *testing.T) {
+func TestTheToolLintNamesAMistakeInEveryStateOfATextThatSomebodyWrites(t *testing.T) {
 	dir, _ := projectWithStages(t, oneStage)
 
 	for text, message := range map[string]string{
@@ -317,21 +317,21 @@ func TestTheToolCheckNamesAMistakeInEveryStateOfATextThatSomebodyWrites(t *testi
 		"name: small\nartifactStorePath: x\nengines:\n  - alias: a\n": "1:1 ",
 		projectWithOwnEngine + "  - name: a\n    runner: alias://b\n": "engine alias not found: b",
 	} {
-		got := messagesOf(check(t, CheckInput{CWD: dir, Text: &text}))
+		got := messagesOf(lint(t, LintInput{CWD: dir, Text: &text}))
 		require.NotEmpty(t, got, text)
 		require.Contains(t, got[0], message)
 	}
 }
 
-func TestTheToolCheckChecksOnlyTheStructureInADeniedRepository(t *testing.T) {
+func TestTheToolLintReadsOnlyTheStructureInADeniedRepository(t *testing.T) {
 	dir, _ := projectWithStages(t, oneStage+"    spec:\n      tag: x\n    planted: 1\n")
 	config := t.TempDir()
 	require.NoError(t, allowlisttest.WriteConfig(config, "example.com"))
 	t.Setenv("XDG_CONFIG_HOME", config)
 
-	output := check(t, CheckInput{CWD: dir})
+	output := lint(t, LintInput{CWD: dir})
 	require.Len(t, output.Findings, 1)
 	require.Contains(t, output.Findings[0].Message, "planted")
 	require.Len(t, output.Warnings, 1)
-	require.Contains(t, output.Warnings[0], "forge checks no spec of an engine here")
+	require.Contains(t, output.Warnings[0], "forge lints no spec of an engine here")
 }

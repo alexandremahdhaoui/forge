@@ -26,10 +26,10 @@ import (
 )
 
 func NewHandlers() Handlers {
-	return Handlers{Check: Check}
+	return Handlers{Lint: Lint}
 }
 
-func Check(_ context.Context, input CheckInput) (*CheckOutput, error) {
+func Lint(_ context.Context, input LintInput) (*LintOutput, error) {
 	if _, err := allowlist.Directory(input.Src); err != nil {
 		return nil, fmt.Errorf("forge-dev starts no generator for %s: %w", input.Src, err)
 	}
@@ -49,10 +49,10 @@ func Check(_ context.Context, input CheckInput) (*CheckOutput, error) {
 
 	_, err := generateCellInto(files, input.Src)
 	if err == nil && len(unsaved) > 0 && !files.unsavedWasRead {
-		return nil, fmt.Errorf("the cell %s reads no file %s, so forge-dev cannot check its text", input.Src, input.Path)
+		return nil, fmt.Errorf("the cell %s reads no file %s, so forge-dev cannot lint its text", input.Src, input.Path)
 	}
 
-	output := &CheckOutput{Findings: []Finding{}}
+	output := &LintOutput{Findings: []Finding{}}
 	for _, finding := range findingsOf(err, filepath.Join(input.Src, ConfigFileName)) {
 		output.Findings = append(output.Findings, Finding{
 			Path: finding.Path, Line: finding.Line, Column: finding.Column, EndColumn: finding.EndColumn,
