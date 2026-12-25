@@ -196,7 +196,7 @@ func TestStartReturnsThePortFromTheListeningLineAndStopEndsTheProcess(t *testing
 		t.Fatal("the service must outlive Start")
 	}
 
-	pidsPath := filepath.Join(tmpDir, PidsFileName)
+	pidsPath := filepath.Join(tmpDir, PidsFileOf("hello"))
 	if err := WritePids(pidsPath, []Started{started}); err != nil {
 		t.Fatal(err)
 	}

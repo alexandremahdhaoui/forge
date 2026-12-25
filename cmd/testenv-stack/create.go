@@ -32,11 +32,12 @@ import (
 const pidsPathKey = "testenv-stack.pidsPath"
 
 func Create(ctx context.Context, input engineframework.CreateInput, spec *Spec) (*engineframework.TestEnvArtifact, error) {
-	pidsPath := filepath.Join(input.TmpDir, testenvstack.PidsFileName)
+	pidsFile := testenvstack.PidsFileOf(spec.Services[0].Name)
+	pidsPath := filepath.Join(input.TmpDir, pidsFile)
 
 	artifact := &engineframework.TestEnvArtifact{
 		TestID:           input.TestID,
-		Files:            map[string]string{"stack.pids": testenvstack.PidsFileName},
+		Files:            map[string]string{"stack." + pidsFile: pidsFile},
 		Env:              map[string]string{},
 		Metadata:         map[string]string{pidsPathKey: pidsPath},
 		ManagedResources: []string{pidsPath},

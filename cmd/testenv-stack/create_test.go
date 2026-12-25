@@ -129,7 +129,7 @@ func TestCreateStartsEveryServiceExportsItsAddressAndDeleteStopsIt(t *testing.T)
 		t.Errorf("env: %v", artifact.Env)
 	}
 
-	if artifact.Files["stack.hello.log"] != "hello.log" || artifact.Files["stack.pids"] != "stack.pids" {
+	if artifact.Files["stack.hello.log"] != "hello.log" || artifact.Files["stack.hello.pids"] != "hello.pids" {
 		t.Errorf("files: %v", artifact.Files)
 	}
 
@@ -138,7 +138,7 @@ func TestCreateStartsEveryServiceExportsItsAddressAndDeleteStopsIt(t *testing.T)
 		t.Fatalf("metadata: %v", artifact.Metadata)
 	}
 
-	if artifact.Metadata[pidsPathKey] != filepath.Join(tmpDir, "stack.pids") {
+	if artifact.Metadata[pidsPathKey] != filepath.Join(tmpDir, "hello.pids") {
 		t.Errorf("metadata: %v", artifact.Metadata)
 	}
 
@@ -328,7 +328,7 @@ func TestCreateStopsTheServiceWhenAnAfterCommandFindsNothingToExport(t *testing.
 		t.Fatalf("got %v", err)
 	}
 
-	pids, err := testenvstack.ReadPids(filepath.Join(input.TmpDir, "stack.pids"))
+	pids, err := testenvstack.ReadPids(filepath.Join(input.TmpDir, "hello.pids"))
 	if err == nil && len(pids) > 0 {
 		t.Errorf("no pid file must survive a failed create: %v", pids)
 	}
@@ -349,7 +349,7 @@ func TestCreateStopsTheServicesAlreadyStartedWhenALaterOneFails(t *testing.T) {
 		t.Fatal("a failing service must fail create")
 	}
 
-	pids, err := testenvstack.ReadPids(filepath.Join(input.TmpDir, "stack.pids"))
+	pids, err := testenvstack.ReadPids(filepath.Join(input.TmpDir, "hello.pids"))
 	if err == nil && len(pids) > 0 {
 		t.Errorf("no pid file must survive a failed create: %v", pids)
 	}
@@ -360,7 +360,7 @@ func TestCreateReportsAPidFileThatCannotBeWritten(t *testing.T) {
 	writeBinary(t, root, "hello", fakeService)
 
 	tmpDir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(tmpDir, "stack.pids"), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(tmpDir, "hello.pids"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -377,14 +377,14 @@ func TestDeleteWithoutAPidFileDoesNothing(t *testing.T) {
 		t.Error(err)
 	}
 
-	gone := filepath.Join(t.TempDir(), "stack.pids")
+	gone := filepath.Join(t.TempDir(), "hello.pids")
 	if err := Delete(context.Background(), engineframework.DeleteInput{TestID: "t1", Metadata: map[string]string{pidsPathKey: gone}}, nil); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestDeleteReportsAPidFileItCannotRead(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "stack.pids")
+	path := filepath.Join(t.TempDir(), "hello.pids")
 	if err := os.WriteFile(path, []byte("hello notanumber\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

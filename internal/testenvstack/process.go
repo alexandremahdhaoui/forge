@@ -16,6 +16,7 @@ package testenvstack
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -114,7 +115,11 @@ func Start(ctx context.Context, tmpDir string, base map[string]string, service S
 
 	logPath := filepath.Join(tmpDir, service.Name+".log")
 
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return Started{}, fmt.Errorf("the test environment already has a service %q, give each service its own name", service.Name)
+	}
+
 	if err != nil {
 		return Started{}, fmt.Errorf("opening the log of service %q: %w", service.Name, err)
 	}

@@ -99,9 +99,15 @@ Every export lands in the artifact env and in the metadata as
 
 ## Teardown
 
-Each service runs as the leader of its own session and process group,
-and its pid sits in `<TmpDir>/stack.pids`. Delete reads that file, sends
-SIGTERM to each group, and sends SIGKILL to any group still alive after
-five seconds. Grandchildren die with their service. The artifact lists
-`stack.<name>.log` and `stack.pids` under files and reports each pid in
-metadata as `testenv-stack.<name>.pid`.
+Each service runs as the leader of its own session and process group.
+The process numbers of all services of one entry stand in the file
+`<TmpDir>/<name>.pids`, where `<name>` is the first service of the entry.
+Delete reads that file, sends SIGTERM to each group, and sends SIGKILL to
+any group still alive after five seconds. Grandchildren die with their
+service. The artifact lists `stack.<name>.log` and `stack.<name>.pids`
+under files and reports each process number in metadata as
+`testenv-stack.<name>.pid`.
+
+An environment can hold several entries of `testenv-stack`. Each service
+of the environment needs its own name, and create refuses a name that
+the environment already has.

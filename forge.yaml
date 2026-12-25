@@ -98,6 +98,22 @@ engines:
                     - token
                   export: DEMO_TOKEN_LINE
                   regex: '"id":"([^"]+)"'
+      - engine: forge://testenv-stack
+        spec:
+          services:
+            - name: second-demo
+              binary: ./build/bin/demo-stack
+              args:
+                - serve
+                - --listen
+                - "127.0.0.1:@port.main@"
+              addrEnv: SECOND_DEMO_ADDR
+              ports:
+                - main
+              ready:
+                kind: tcp
+                port: main
+              readyTimeoutSeconds: 15
 
 # -- test defines the test stages and their configuration
 # The CLI as a first class run target. Every toolchain runnable declares
@@ -164,6 +180,7 @@ test:
       args:
         - check
         - DEMO_ADDR_MAIN
+        - SECOND_DEMO_ADDR_MAIN
         - DEMO_TOKEN_ID=demo-token
         - DEMO_TOKEN_LINE=demo-token
 

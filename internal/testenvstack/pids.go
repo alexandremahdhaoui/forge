@@ -26,9 +26,11 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
-const PidsFileName = "stack.pids"
-
 const KillGrace = 5 * time.Second
+
+func PidsFileOf(firstService string) string {
+	return firstService + ".pids"
+}
 
 func WritePids(path string, started []Started) error {
 	var b strings.Builder
