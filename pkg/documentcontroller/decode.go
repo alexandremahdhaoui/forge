@@ -17,20 +17,19 @@ package documentcontroller
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 )
 
-func Decode(text string, into any) error {
-	source, roots, broken := readYAML("", text)
+func Decode(path, text string, into any) error {
+	source, roots, broken := readYAML(path, text)
 	if broken != nil {
 		return &Refusal{Findings: broken}
 	}
 
-	forms := &checker{text: source, answers: &answers{}}
+	forms := &checker{text: source, answers: &answers{}, forJSON: true}
 	if forms.checkForms(roots[0], topOfFile); len(forms.answers.findings) > 0 {
 		return &Refusal{Findings: forms.answers.findings}
 	}
@@ -79,14 +78,7 @@ func plainScalar(scalar documenttypes.Scalar) any {
 	case documenttypes.Integer:
 		return json.Number(decimal(scalar.Text))
 	case documenttypes.Number:
-		number, ok := numberOf(scalar.Text)
-		if !ok {
-			return math.NaN()
-		}
-
-		float, _ := number.Float64()
-
-		return float
+		return nearestFloat(scalar.Text)
 	default:
 		return scalar.Text
 	}

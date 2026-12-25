@@ -83,16 +83,18 @@ forge test-all
 
 ## Implementation Details
 
-- Runs `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{version} run --fix`
-- Version controlled via `GOLANGCI_LINT_VERSION` environment variable (default: v2.6.0)
-- Automatically applies fixes where possible (`--fix` flag)
+- Runs `golangci-lint run --fix=false` with the program in `PATH` when its version is the wanted one
+- Refuses a program in `PATH` with another version, and names both versions in the message
+- Runs `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{version} run --fix=false` when `PATH` has no golangci-lint, or when `GOLANGCI_LINT_VERSION` names another version
+- Changes no file, also when the settings file contains `issues.fix: true`
+- Names the file, the line and the linter of each mistake in `ErrorMessage`, and the build step that repairs a wrong format
 - Returns structured test report for artifact store integration
 - Lint output written to stderr
 - JSON report written to stdout
 
 ## Environment Variables
 
-- **GOLANGCI_LINT_VERSION**: Version of golangci-lint to use (default: `v2.6.0`)
+- **GOLANGCI_LINT_VERSION**: Version of golangci-lint to use (default: `v2.13.1`)
 
 ## Exit Behavior
 
@@ -107,4 +109,4 @@ Uses `.golangci.yml` in project root if present. Falls back to golangci-lint def
 
 - [go-test MCP Server](../go-test/MCP.md)
 - [go-format MCP Server](../go-format/MCP.md)
-- [Forge Test Documentation](../../docs/forge-test-usage.md)
+- [Forge Test Documentation](../../docs/user/testing.md)

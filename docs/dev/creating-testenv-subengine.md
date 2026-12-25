@@ -42,6 +42,19 @@ type CreateOutput struct {
 }
 ```
 
+**delete receives what create received.** Forge records the inputs of `create` before the call, so your `delete` gets them also after a `create` that failed or got killed.
+
+| Field | Value |
+|---|---|
+| `TestID`, `Stage`, `TmpDir`, `RootDir` | The values of `create`. |
+| `Spec` | The spec of `create`, with its templates filled in. The third parameter holds the same spec as a typed value. It is nil when `create` had no spec. |
+| `Env` | The variables that earlier subengines returned. Forge never records the variables of its own process. |
+| `Metadata` | The metadata that `create` received, and the metadata that it returned when it succeeded. |
+
+An engine that needs a variable of the process, for example `KIND_BINARY`, reads it again during `delete`. Name a missing variable in the error, so the user can set it and repeat the command.
+
+An engine built with an older forge receives only the fields that its tool `delete` names.
+
 ## How does it integrate with testenv?
 
 The orchestrator calls subengines in order during create, **reverse order** during delete.
@@ -74,13 +87,16 @@ func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) 
 
 **Configure in forge.yaml:**
 ```yaml
+engines:
+  - alias: cluster-with-postgres
+    type: testenv
+    testenv:
+      - engine: forge://testenv-kind
+      - engine: forge://github.com/acme/tools/cmd/testenv-postgres
+        spec:
+          image: postgres:15
 test:
   - name: integration
-    testenv:
-      engine: forge://testenv
-      subengines:
-        - forge://testenv-kind
-        - forge://testenv-postgres
-    spec:
-      image: postgres:15
+    testenv: alias://cluster-with-postgres
+    runner: forge://go-test
 ```

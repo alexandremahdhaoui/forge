@@ -18,144 +18,91 @@ package main
 
 import (
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// TestGolangciLintVersion tests that the correct golangci-lint version is used
-func TestGolangciLintVersion(t *testing.T) {
-	tests := []struct {
-		name        string
-		envValue    string
-		expected    string
-		description string
-	}{
-		{
-			name:        "Default version",
-			envValue:    "",
-			expected:    "v2.6.0",
-			description: "Should use v2.6.0 as default when env var not set",
-		},
-		{
-			name:        "Custom version from env",
-			envValue:    "v2.7.0",
-			expected:    "v2.7.0",
-			description: "Should use custom version when env var is set",
-		},
-	}
+const projectWithAFormatStep = `name: test-project
+artifactStorePath: artifact-store.yaml
+build:
+  - name: format-code
+    src: .
+    engine: forge://go-format
+`
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Clear environment
-			originalEnv := os.Getenv("GOLANGCI_LINT_VERSION")
-			defer os.Setenv("GOLANGCI_LINT_VERSION", originalEnv)
+const projectWithoutAFormatStep = `name: test-project
+artifactStorePath: artifact-store.yaml
+`
 
-			if tt.envValue != "" {
-				os.Setenv("GOLANGCI_LINT_VERSION", tt.envValue)
-			} else {
-				os.Unsetenv("GOLANGCI_LINT_VERSION")
-			}
+func projectWhereTheLinterSays(t *testing.T, forgeYAML, answer string, exitCode string) {
+	t.Helper()
 
-			// Simulate the version selection logic from runLint
-			golangciVersion := os.Getenv("GOLANGCI_LINT_VERSION")
-			if golangciVersion == "" {
-				golangciVersion = "v2.6.0"
-			}
+	t.Setenv("GOLANGCI_LINT_VERSION", "")
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.WriteFile("forge.yaml", []byte(forgeYAML), 0o644))
 
-			if golangciVersion != tt.expected {
-				t.Errorf("%s: expected %s, got %s", tt.description, tt.expected, golangciVersion)
-			}
+	programs := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "answer"), []byte(answer), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "golangci-lint"), []byte(`#!/bin/sh
+case "$*" in
+--version) echo "golangci-lint has version 2.13.1" ;;
+"run --fix=false") while IFS= read -r line; do echo "$line"; done < `+programs+`/answer; exit `+exitCode+` ;;
+*) echo "wrong arguments $*"; exit 9 ;;
+esac
+`), 0o755))
+	t.Setenv("PATH", programs)
+}
+
+func TestAStageWithoutMistakesPasses(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "0 issues.\n", "0")
+
+	report, err := Run(t.Context(), mcptypes.RunInput{ID: "a", Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "passed", report.Status)
+	assert.Equal(t, "a", report.ID)
+	assert.Empty(t, report.ErrorMessage)
+}
+
+func TestAWrongFormatIsReportedWithFileLineAndTheCommandThatRepairsIt(t *testing.T) {
+	const answer = "a.go:3:1: File is not properly formatted (goimports)\nimport \"strings\"\n^\nb/b.go:12:7: var b is unused (unused)\nvar b = 2\n2 issues:\n* goimports: 1\n* unused: 1\n"
+	const mistakes = "linting failed with exit code 1\na.go:3:1: File is not properly formatted (goimports)\nb/b.go:12:7: var b is unused (unused)\n"
+
+	for name, test := range map[string]struct{ forgeYAML, repair string }{
+		"with a format step":    {projectWithAFormatStep, `"forge build format-code" repairs the format`},
+		"without a format step": {projectWithoutAFormatStep, `add a step with the engine forge://go-format to build in forge.yaml, then "forge build" repairs the format`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			projectWhereTheLinterSays(t, test.forgeYAML, answer, "1")
+
+			report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+			require.NoError(t, err)
+			assert.Equal(t, "failed", report.Status)
+			assert.Equal(t, mistakes+test.repair, report.ErrorMessage)
+			assert.Equal(t, 2, report.TestStats.Total)
+			assert.Equal(t, 2, report.TestStats.Failed)
 		})
 	}
 }
 
-// TestGolangciLintPackagePath tests that the v2 module path is used
-func TestGolangciLintPackagePath(t *testing.T) {
-	tests := []struct {
-		name        string
-		version     string
-		expected    string
-		description string
-	}{
-		{
-			name:        "Default version v2.6.0",
-			version:     "v2.6.0",
-			expected:    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.0",
-			description: "Should use v2 module path for v2.x versions",
-		},
-		{
-			name:        "Custom version v2.7.0",
-			version:     "v2.7.0",
-			expected:    "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.7.0",
-			description: "Should use v2 module path for any v2.x version",
-		},
-	}
+func TestAMistakeThatIsNoFormatNamesNoBuildStep(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "b.go:12:7: var b is unused (unused)\n", "1")
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Simulate package path construction from runLint
-			golangciPkg := "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@" + tt.version
-
-			if golangciPkg != tt.expected {
-				t.Errorf("%s: expected %s, got %s", tt.description, tt.expected, golangciPkg)
-			}
-
-			// Verify it contains /v2/ for major version 2
-			if !strings.Contains(golangciPkg, "/v2/") {
-				t.Errorf("Package path should contain /v2/ for major version 2, got: %s", golangciPkg)
-			}
-		})
-	}
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "linting failed with exit code 1\nb.go:12:7: var b is unused (unused)", report.ErrorMessage)
 }
 
-// TestRunInputStructure tests the RunInput structure
-func TestRunInputStructure(t *testing.T) {
-	input := mcptypes.RunInput{
-		Stage: "lint",
-		Name:  "lint-test",
-	}
+func TestALinterThatDoesNotRunFailsTheStage(t *testing.T) {
+	projectWhereTheLinterSays(t, projectWithAFormatStep, "", "0")
+	require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "golangci-lint"), []byte("#!/bin/sh\necho \"has version 1.0.0\"\n"), 0o755))
 
-	if input.Stage != "lint" {
-		t.Errorf("Expected Stage to be 'lint', got %s", input.Stage)
-	}
-	if input.Name != "lint-test" {
-		t.Errorf("Expected Name to be 'lint-test', got %s", input.Name)
-	}
-}
-
-// Tests for local TestReport type and versionInfo removed - now using forge.TestReport and cli.Bootstrap
-
-// TestGolangciLintCommandArgs tests that the correct command arguments are constructed
-func TestGolangciLintCommandArgs(t *testing.T) {
-	version := "v2.6.0"
-	golangciPkg := "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@" + version
-
-	// Simulate args construction from runLint
-	args := []string{"run", golangciPkg, "run", "--fix"}
-
-	expectedArgs := []string{"run", "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.0", "run", "--fix"}
-
-	if len(args) != len(expectedArgs) {
-		t.Fatalf("Expected %d args, got %d", len(expectedArgs), len(args))
-	}
-
-	for i, arg := range args {
-		if arg != expectedArgs[i] {
-			t.Errorf("Arg %d: expected %s, got %s", i, expectedArgs[i], arg)
-		}
-	}
-
-	// Verify --fix flag is included
-	hasFixFlag := false
-	for _, arg := range args {
-		if arg == "--fix" {
-			hasFixFlag = true
-			break
-		}
-	}
-	if !hasFixFlag {
-		t.Error("Expected --fix flag to be included in args")
-	}
+	report, err := Run(t.Context(), mcptypes.RunInput{Stage: "lint"}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "failed", report.Status)
+	assert.Contains(t, report.ErrorMessage, "failed to execute linter: golangci-lint v1.0.0 stands at ")
 }

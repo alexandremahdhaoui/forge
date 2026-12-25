@@ -131,25 +131,13 @@ build:
 **Example 2: Cross-Compilation**
 ```yaml
 build:
-  - name: myapp-linux-amd64
+  - name: myapp
     src: ./cmd/myapp
     dest: ./build/bin
     engine: forge://go-build
-    spec:
-      env:
-        GOOS: "linux"
-        GOARCH: "amd64"
-        CGO_ENABLED: "0"
-
-  - name: myapp-darwin-arm64
-    src: ./cmd/myapp
-    dest: ./build/bin
-    engine: forge://go-build
-    spec:
-      env:
-        GOOS: "darwin"
-        GOARCH: "arm64"
-        CGO_ENABLED: "0"
+    platforms:
+      - linux/amd64
+      - darwin/arm64
 ```
 
 **Example 3: Custom Linker Flags**
@@ -197,4 +185,4 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags=netgo -ldflags="-w -s" -o {
 ## See Also
 
 - [container-build MCP Server](../container-build/MCP.md)
-- [Forge Build Documentation](../../docs/forge-usage.md#building-artifacts)
+- [Forge Build Documentation](../../docs/user/forge-cli.md#building-artifacts)

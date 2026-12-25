@@ -72,4 +72,4 @@ Artifacts generated:
 ## What's next?
 
 - [schema.md](schema.md) - Configuration reference
-- [MCP.md](../../MCP.md) - MCP tool documentation
+- [MCP.md](../MCP.md) - MCP tool documentation

@@ -39,7 +39,7 @@ Forge solves this with an MCP-first architecture. Every component speaks JSON-RP
 - `forge test-all` validates the entire system end-to-end.
 - AI agent (Claude Code) builds, tests, and manages environments using only MCP protocol.
 - New engine can be scaffolded with `forge-dev` in under 30 minutes.
-- Lazy rebuild skips unchanged artifacts, verified by timestamp comparison.
+- Lazy rebuild skips an unchanged artifact of an engine that declares the capability `incremental`. forge compares the sha256 digest of each recorded file and never reads a modification time. forge runs every generator at every build.
 
 ## Proposed Design
 
@@ -591,6 +591,7 @@ build:
     dest: ./build/bin
     engine: forge://go-build
     spec:
-      ldflags: "-X main.Version={{.GitVersion}}"
+      args:
+        - -trimpath
   # ... 23 more build targets
 ```

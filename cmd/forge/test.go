@@ -16,6 +16,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -66,7 +67,7 @@ func runTest(args []string) error {
 	// Find TestSpec for stage
 	testSpec := findTestSpec(config.Test, stage)
 	if testSpec == nil {
-		return fmt.Errorf("test stage not found: %s", stage)
+		return errStageNotFound(config, stage)
 	}
 
 	// Route to appropriate handler based on subcommand
@@ -104,7 +105,21 @@ func stringSliceContains(slice []string, s string) bool {
 	return false
 }
 
-// findTestSpec finds a TestSpec by name.
+func errStageNotFound(config forge.Spec, stage string) error {
+	notFound := fmt.Errorf("test stage not found: %s", stage)
+
+	store, err := forge.ReadOrCreateArtifactStore(config.ArtifactStorePath)
+	if err != nil {
+		return errors.Join(notFound, fmt.Errorf("searching the environments of the stage: %w", err))
+	}
+
+	for _, env := range forge.ListTestEnvironments(&store, stage) {
+		notFound = errors.Join(notFound, fmt.Errorf("the environment %s of this stage still exists, put the stage back into forge.yaml and run \"forge test delete-env %s %s\"", env.ID, stage, env.ID))
+	}
+
+	return notFound
+}
+
 func findTestSpec(specs []forge.TestSpec, name string) *forge.TestSpec {
 	for i := range specs {
 		if specs[i].Name == name {
@@ -192,7 +207,7 @@ func testGetEnvironment(testSpec *forge.TestSpec, args []string) error {
 		syntheticEnv := map[string]interface{}{
 			"id":      "default",
 			"stage":   testSpec.Name,
-			"type":    "test-report",
+			"type":    "reports only",
 			"runtime": "none",
 			"description": fmt.Sprintf(
 				"This stage declares no testenv and stores test reports only.\n"+
@@ -316,7 +331,7 @@ func testListEnvironments(testSpec *forge.TestSpec, args []string) error {
 		// Return synthetic "default" entry
 		syntheticEnv := map[string]string{
 			"ENV_ID":      "default",
-			"TYPE":        "test-report",
+			"TYPE":        "reports only",
 			"RUNTIME":     "none",
 			"DESCRIPTION": "Test report storage only (no persistent environment)",
 		}
@@ -872,7 +887,6 @@ func printTestReportsTable(reports []*forge.TestReport) {
 	}
 }
 
-// printTestReportEnvTable prints a synthetic test-report environment table.
 func printTestReportEnvTable(env map[string]string) {
 	fmt.Println("\n=== Test Environments ===")
 	fmt.Printf("%-10s %-15s %-10s %-60s\n", "ENV_ID", "TYPE", "RUNTIME", "DESCRIPTION")
@@ -884,9 +898,8 @@ func printTestReportEnvTable(env map[string]string) {
 		env["DESCRIPTION"])
 }
 
-// printTestReportEnvDetails prints synthetic test-report environment details.
 func printTestReportEnvDetails(env map[string]interface{}) {
-	fmt.Println("\n=== Test Environment (test-report) ===")
+	fmt.Println("\n=== Test Environment (reports only) ===")
 	if id, ok := env["id"].(string); ok {
 		fmt.Printf("ID:          %s\n", id)
 	}

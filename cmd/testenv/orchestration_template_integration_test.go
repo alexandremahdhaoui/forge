@@ -158,7 +158,7 @@ func TestTemplateExpansionInOrchestration(t *testing.T) {
 			}
 			defer os.RemoveAll(env.TmpDir)
 
-			err = newTestenvCommands().orchestrateCreate(tt.config, tt.setupAlias, env)
+			err = newTestenvCommands().orchestrateCreate(t.Context(), tt.config, tt.setupAlias, env)
 
 			// Verify error expectations
 			if tt.wantError {
@@ -463,7 +463,7 @@ func TestDeferTemplatesInOrchestration(t *testing.T) {
 			}
 			defer os.RemoveAll(env.TmpDir)
 
-			err = newTestenvCommands().orchestrateCreate(tt.config, tt.setupAlias, env)
+			err = newTestenvCommands().orchestrateCreate(t.Context(), tt.config, tt.setupAlias, env)
 
 			// Verify error expectations
 			if tt.wantTemplateExpansionError {

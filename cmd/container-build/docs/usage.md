@@ -40,7 +40,7 @@ CONTAINER_BUILD_ENGINE=docker forge build
 | `name` | Yes | Image name |
 | `src` | Yes | Path to Containerfile/Dockerfile |
 | `dest` | No | Registry destination (for push) |
-| `spec.dependsOn` | No | Dependency detection configuration |
+| `spec.dependsOn` | No | Dependency detectors whose files stand in the artifact store |
 
 ## How do I pass build arguments?
 
@@ -50,7 +50,9 @@ Use the `BUILD_ARGS` environment variable:
 BUILD_ARGS="VERSION=1.0.0,COMMIT=abc123" CONTAINER_BUILD_ENGINE=docker forge build
 ```
 
-## How do I track dependencies for lazy rebuild?
+## How do I record the files of a program in an image?
+
+`dependsOn` names the detectors that run after the build. container-build records the files that they name in the artifact store. forge still builds the image every time, because container-build does not record the Containerfile and the copied files. The layer cache of docker, podman or kaniko keeps a repeated build short.
 
 ```yaml
 build:
@@ -70,6 +72,9 @@ build:
 - Tags images with `<name>:<git-sha>` and `<name>:latest`
 - Stores artifact metadata in artifact store
 - Kaniko exports to tar, then loads into container engine
+- The container of kaniko and the tar file go away after every build, also after a failed or cancelled one
+- The image `gcr.io/kaniko-project/executor` and the cache directory stay for the next build
+- A second build of the same commit takes both tags. The former image stays without a tag, exactly like with a plain `docker build`
 - Docker/Podman use native builds for faster execution
 
 ## What's next?

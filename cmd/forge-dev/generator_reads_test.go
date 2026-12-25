@@ -68,16 +68,35 @@ func TestAFileOutsideOfTheCellThatTheGeneratorReadIsRecorded(t *testing.T) {
 	repository, cell := repositoryWithCell(t, customKindYaml())
 	file := filepath.Join(repository, "shared", "one.yaml")
 
-	for name, listed := range map[string]string{"relative": "../shared/one.yaml", "absolute": file} {
-		t.Run(name, func(t *testing.T) {
-			artifact, err := generateReading(t, cell, listed)
-			require.NoError(t, err)
+	artifact, err := generateReading(t, cell, "../shared/one.yaml")
+	require.NoError(t, err)
 
-			want, err := forge.DigestFile(file)
-			require.NoError(t, err)
-			require.Equal(t, want, digestOf(artifact, file))
-		})
-	}
+	want, err := forge.DigestFile(file)
+	require.NoError(t, err)
+	require.Equal(t, want, digestOf(artifact, file))
+}
+
+func TestForgeSkipsACellOnlyWhenItsGeneratorSaidWhatItRead(t *testing.T) {
+	_, cell := repositoryWithCell(t, customKindYaml())
+
+	silent, err := generateReading(t, cell)
+	require.NoError(t, err)
+	require.Empty(t, silent.Dependencies)
+
+	readsNothing, err := generateReading(t, cell, []any{}...)
+	require.NoError(t, err)
+	require.NotEmpty(t, readsNothing.Dependencies)
+}
+
+func TestADirectoryIsRecordedAfterTheGeneratorWroteIntoIt(t *testing.T) {
+	_, cell := repositoryWithCell(t, customKindYaml())
+
+	artifact, err := generateReading(t, cell, ".")
+	require.NoError(t, err)
+
+	now, err := forge.DigestFileOrNamesInDirectory(cell)
+	require.NoError(t, err)
+	require.Equal(t, now, digestOf(artifact, cell))
 }
 
 func TestADirectoryThatTheGeneratorReadIsRecordedByTheNamesInside(t *testing.T) {
@@ -112,12 +131,13 @@ func TestAPathThatTheGeneratorReadAndThatDoesNotExistIsRefusedBeforeAnyFileIsWri
 	require.NoFileExists(t, filepath.Join(cell, "zz_generated_gui.rs"))
 }
 
-func TestAnEmptyPathInTheListOfReadFilesIsRefused(t *testing.T) {
-	_, cell := repositoryWithCell(t, customKindYaml())
+func TestAnEmptyOrAbsolutePathInTheListOfReadFilesIsRefused(t *testing.T) {
+	repository, cell := repositoryWithCell(t, customKindYaml())
 
-	_, err := generateReading(t, cell, "")
-
-	require.ErrorContains(t, err, "lists an empty path below reads")
+	for _, path := range []string{"", filepath.Join(repository, "shared", "one.yaml")} {
+		_, err := generateReading(t, cell, path)
+		require.ErrorContains(t, err, "below reads, write it relative to the engine directory")
+	}
 }
 
 func TestAFileThatOnlyTheConfigGeneratorReadIsRecorded(t *testing.T) {
@@ -150,5 +170,8 @@ func (readingConfigCaller) CallMCP(command string, _ []string, _ string, _ any) 
 		}, nil
 	}
 
-	return map[string]any{"files": []any{map[string]any{"path": "zz_generated_gui.rs", "content": "// x\n"}}}, nil
+	return map[string]any{
+		"files": []any{map[string]any{"path": "zz_generated_gui.rs", "content": "// x\n"}},
+		"reads": []any{},
+	}, nil
 }

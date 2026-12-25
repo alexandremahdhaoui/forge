@@ -111,7 +111,7 @@ test:
 func TestASettingThatWouldReachTheEngineWithAnotherMeaningIsRefused(t *testing.T) {
 	for setting, repair := range map[string]string{
 		"<<: *base":                      `forge.yaml:13:7: the key "<<" is unknown, no reader merges keys`,
-		"mode: 0755":                     `forge.yaml:13:13: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 or "0755"`,
+		"mode: 0755":                     `forge.yaml:13:13: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 to keep the old meaning or "0755" for a text`,
 		"cache: no":                      `forge.yaml:13:14: the value no is false in YAML 1.1`,
 		"x:\n        ? - a\n        : c": `forge.yaml:14:13: the value is no string`,
 	} {
@@ -176,6 +176,7 @@ func TestARemovedKeyIsNamedWithItsRepair(t *testing.T) {
 		"run:\n  - name: a\n    src: .\n    factory: f\n  - name: b\n    src: .\n    factory: f\n    engine: forge://generic-runner\n": `forge\.yaml:10:5: .*\. forge\.yaml lost this key, delete the key, forge starts spec\.command itself`,
 		"engines:\n  - alias: a\n    type: test-runner\n    testRunner:\n      - engine: forge://go-test\n":                            `forge\.yaml lost this key, delete the alias and write its engine and its spec into the test stage`,
 		"engines:\n  - alias: a\n    type: dependency-detector\n    dependencyDetector:\n      - engine: forge://x\n":                  `forge\.yaml lost this key, delete the alias, no program uses it`,
+		"build:\n  - name: a\n    src: .\n    engine: forge://go-build\n    depends:\n      - b\n":                                     `forge\.yaml:7:5:.*\. forge\.yaml lost this key, delete the key, forge builds the artifacts in the order of the list`,
 	} {
 		require.Regexp(t, repair, refusalOf(t, head+text))
 	}

@@ -31,8 +31,8 @@ func NewHandlers() Handlers {
 	commands := newTestenvCommands()
 
 	return Handlers{
-		Create: func(_ context.Context, input CreateInput) (*CreateOutput, error) {
-			testID, err := commands.cmdCreate(input.Stage)
+		Create: func(ctx context.Context, input CreateInput) (*CreateOutput, error) {
+			testID, err := commands.cmdCreate(ctx, input.Stage)
 			if err != nil {
 				return nil, fmt.Errorf("creating the test environment of the stage %q: %w", input.Stage, err)
 			}

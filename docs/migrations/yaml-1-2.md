@@ -15,7 +15,11 @@ forge also refuses these forms in every place of both files:
 
 - The merge key `<<`. Older versions copied the keys of the other object. Write the keys of the other object in their place. An alias such as `spec: *base` still works.
 - A map or a list as a key.
-- A tag that does not fit its value, such as `!!bool "yes"`.
+- A tag that does not fit its value, such as `!!bool "yes"`, and every unknown tag, such as `!foo`.
+- A key that stands twice in one object.
+- A key without any text, such as `: 1`.
+- The characters U+2028, U+2029 and U+0085. YAML 1.1 ended a line there. The written form `"\u2028"` in double quotes still works.
+- Aliases that copy more than 100000 values together.
 
 A boolean in quotes, such as `frozen: "true"`, is a text. Write `frozen: true` without quotes.
 

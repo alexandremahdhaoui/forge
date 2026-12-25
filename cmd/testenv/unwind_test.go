@@ -17,6 +17,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -37,7 +38,11 @@ type fakeEngineRegistry struct {
 	failures map[engineCall]error
 }
 
-func (f *fakeEngineRegistry) call(engineURI string, toolName string, params map[string]any) (interface{}, error) {
+func (f *fakeEngineRegistry) call(_ context.Context, engineURI string, toolName string, params map[string]any) (interface{}, error) {
+	if toolName == "config-validate" {
+		return map[string]any{"valid": true}, nil
+	}
+
 	call := engineCall{engine: engineURI, tool: toolName}
 	f.calls = append(f.calls, call)
 
@@ -87,7 +92,7 @@ func newTestEnvironment(tmpDir string) *forge.TestEnvironment {
 		ID:               "test-integration-20260916-abcdef01",
 		Name:             "integration",
 		Status:           forge.TestStatusCreated,
-		Subengines:       []string{},
+		Subengines:       []forge.SubengineRecord{},
 		TmpDir:           tmpDir,
 		Files:            make(map[string]string),
 		ManagedResources: []string{tmpDir},
@@ -144,7 +149,7 @@ func TestAFailingSubengineUnwindsEveryStartedSubengineInReverse(t *testing.T) {
 			})
 
 			config := testenvSpecWithSubengines(filepath.Join(t.TempDir(), "artifact-store.yaml"), tt.subengines...)
-			err := commands.orchestrateCreate(config, "setup", newTestEnvironment(t.TempDir()))
+			err := commands.orchestrateCreate(t.Context(), config, "setup", newTestEnvironment(t.TempDir()))
 			if err == nil {
 				t.Fatal("expected orchestrateCreate to return an error")
 			}
@@ -166,7 +171,7 @@ func TestAFailedUnwindReportsEverySubengineByNameAndKeepsTheRecord(t *testing.T)
 		{engine: "forge://one", tool: "delete"}: errors.New("one refused to delete"),
 	})
 
-	_, err := commands.cmdCreate("integration")
+	_, err := commands.cmdCreate(t.Context(), "integration")
 	if err == nil {
 		t.Fatal("expected cmdCreate to return an error")
 	}
@@ -222,7 +227,7 @@ func TestAFailedCreateLeavesTheEnvironmentAndItsTmpDirForALaterDelete(t *testing
 
 			_, commands := installFakeEngineRegistry(t, tt.failures)
 
-			if _, err := commands.cmdCreate("integration"); err == nil {
+			if _, err := commands.cmdCreate(t.Context(), "integration"); err == nil {
 				t.Fatal("expected cmdCreate to return an error")
 			}
 
@@ -254,7 +259,7 @@ func TestAnUnwindDeleteThatFailsLeavesExactlyThatSubengineOnTheRecordForTheNextD
 		{engine: "forge://one", tool: "delete"}:   errors.New("one refused to delete"),
 	})
 
-	if _, err := unwindCommands.cmdCreate("integration"); err == nil {
+	if _, err := unwindCommands.cmdCreate(t.Context(), "integration"); err == nil {
 		t.Fatal("expected cmdCreate to return an error")
 	}
 
@@ -293,7 +298,7 @@ func TestADeleteThatFailsTwiceKeepsItsSubengineOnTheRecord(t *testing.T) {
 		{engine: "forge://one", tool: "delete"}: errors.New("one refused to delete"),
 	})
 
-	if _, err := unwindCommands.cmdCreate("integration"); err == nil {
+	if _, err := unwindCommands.cmdCreate(t.Context(), "integration"); err == nil {
 		t.Fatal("expected cmdCreate to return an error")
 	}
 
@@ -393,7 +398,7 @@ testEnvironments:
 	}
 }
 
-func assertSubenginesEqual(t *testing.T, got []string, want []string) {
+func assertSubenginesEqual(t *testing.T, got []forge.SubengineRecord, want []string) {
 	t.Helper()
 
 	if len(got) != len(want) {
@@ -401,7 +406,7 @@ func assertSubenginesEqual(t *testing.T, got []string, want []string) {
 	}
 
 	for i := range want {
-		if got[i] != want[i] {
+		if got[i].Engine != want[i] {
 			t.Fatalf("expected the record to list %v, got %v", want, got)
 		}
 	}
@@ -416,7 +421,7 @@ func TestTheEnvironmentIsInTheArtifactStoreBeforeTheFirstSubengineRuns(t *testin
 
 	recordedBeforeFirstSubengine := false
 	commands := &testenvCommands{
-		callEngine: func(engineURI string, toolName string, params map[string]any) (interface{}, error) {
+		callEngine: func(_ context.Context, engineURI string, toolName string, params map[string]any) (interface{}, error) {
 			if engineURI == "forge://one" && toolName == "create" {
 				store, err := forge.ReadArtifactStore(artifactStorePath)
 				recordedBeforeFirstSubengine = err == nil && len(store.TestEnvironments) == 1
@@ -429,7 +434,7 @@ func TestTheEnvironmentIsInTheArtifactStoreBeforeTheFirstSubengineRuns(t *testin
 		},
 	}
 
-	if _, err := commands.cmdCreate("integration"); err == nil {
+	if _, err := commands.cmdCreate(t.Context(), "integration"); err == nil {
 		t.Fatal("expected cmdCreate to return an error")
 	}
 

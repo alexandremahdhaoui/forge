@@ -113,7 +113,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true  # Enable for this test environment
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
           imagePullSecretNamespaces:
             - default
             - my-app-namespace
@@ -193,7 +194,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 ```
 
 **TestenvEngineSpec Fields:**
@@ -213,7 +215,7 @@ engines:
       # Engine using forge template expansion (default)
       - engine: "forge://testenv-kind"
         spec:
-          clusterName: "{{.Env.CLUSTER_NAME}}"  # Expanded by forge
+          name: "{{.Env.CLUSTER_NAME}}"  # Expanded by forge
 
       # Engine handling its own templates
       - engine: "forge://testenv-vm"
@@ -422,7 +424,7 @@ Engine-specific configuration that is passed to the build engine. The supported 
 - `env` (map[string]string) - Environment variables to set during build
 
 **Common Fields for container-build:**
-- `dependsOn` (array) - List of dependency detectors for lazy rebuild (see [Lazy Rebuild](#lazy-rebuild))
+- `dependsOn` (array) - List of dependency detectors. container-build records the files that they name in the artifact store, and forge still builds the image every time
 
 **Example - Custom Build Flags:**
 ```yaml
@@ -436,26 +438,21 @@ build:
         - "-tags=netgo"
         - "-ldflags=-w -s"
       env:
-        GOOS: "linux"
-        GOARCH: "amd64"
         CGO_ENABLED: "0"
 ```
 
 **Example - Cross-Compilation:**
 ```yaml
 build:
-  - name: myapp-darwin-arm64
+  - name: myapp
     src: ./cmd/myapp
     dest: ./build/bin
     engine: forge://go-build
-    spec:
-      env:
-        GOOS: "darwin"
-        GOARCH: "arm64"
-        CGO_ENABLED: "0"
+    platforms:
+      - darwin/arm64
 ```
 
-**Example - Container with Dependency Tracking:**
+**Example - Container with Recorded Dependencies:**
 ```yaml
 build:
   - name: api-server-image
@@ -530,20 +527,10 @@ When you run `forge build`:
 - No configuration required
 
 **Container Images (container-build):**
-- Requires explicit `dependsOn` configuration in `spec`
-- Use `forge://go-dependency-detector` for Go-based containers
-- Example:
-  ```yaml
-  - name: api-image
-    src: ./containers/api/Containerfile
-    engine: forge://container-build
-    spec:
-      dependsOn:
-        - engine: forge://go-dependency-detector
-          spec:
-            filePath: ./cmd/api/main.go
-            funcName: main
-  ```
+- forge builds an image every time
+- container-build does not record the Containerfile and the copied files, so
+  forge cannot know that an image is unchanged
+- The layer cache of docker, podman or kaniko keeps a repeated build short
 
 ### Rebuilding by Hand
 
@@ -579,7 +566,7 @@ Lazy rebuild provides significant performance improvements:
 
 - What counts as an input is the detector's answer; an engine that records
   no dependencies rebuilds every time
-- Container images require explicit `dependsOn` configuration
+- forge builds a container image every time, also with `dependsOn`
 - A record written before digests carries none and rebuilds once, which
   rewrites it
 
@@ -668,9 +655,9 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 
 **URI:** `forge://go-dependency-detector`
 
-**Purpose:** Detect Go code dependencies for lazy rebuild optimization
+**Purpose:** Name the Go files that a program is built from
 
-**Usage:** Primarily used internally by `go-build` and `container-build` engines. Can also be used explicitly in `spec.dependsOn` for containers.
+**Usage:** `go-build` starts it by itself and skips an unchanged binary. `container-build` starts it when `spec.dependsOn` names it and records the files. forge still builds the image every time.
 
 **Example (explicit usage in container):**
 ```yaml
@@ -955,7 +942,7 @@ forge test lint run
 
 **What happens:**
 - No environment created
-- Runs golangci-lint with --fix flag
+- Runs golangci-lint and changes no file
 - Returns test report with pass/fail
 
 ## Complete Example
@@ -978,7 +965,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 
 # Build configuration
 build:

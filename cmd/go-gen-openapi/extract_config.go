@@ -19,39 +19,9 @@ import (
 	"path/filepath"
 
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
-	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// extractOpenAPIConfigFromInput extracts OpenAPI config from BuildInput.Spec.
-//
-// Expected Spec structure (see context.md Decision 7 for full details):
-//
-//	{
-//	  // Source (EITHER sourceFile OR sourceDir+name+version)
-//	  "sourceFile": string,              // Explicit path (recommended)
-//	  // OR
-//	  "sourceDir": string,                // Directory for templating
-//	  "name": string,                     // API name for templating
-//	  "version": string,                  // API version for templating
-//
-//	  // Destination
-//	  "destinationDir": string,           // Defaults to "./pkg/generated"
-//
-//	  // Client/Server
-//	  "client": {"enabled": bool, "packageName": string},
-//	  "server": {"enabled": bool, "packageName": string},
-//	}
-//
-// Validation rules:
-//  1. MUST provide EITHER sourceFile OR (sourceDir AND name AND version)
-//  2. IF client.enabled=true THEN client.packageName is required
-//  3. IF server.enabled=true THEN server.packageName is required
-//  4. At least one of client.enabled or server.enabled must be true
-//
-// Note: Paths in Spec are kept as-is (relative or absolute). Relative paths will be resolved
-// when executing commands, based on the working directory where the command is run.
-func extractOpenAPIConfigFromInput(input mcptypes.BuildInput) (*forge.GenerateOpenAPIConfig, error) {
-	spec := input.Spec
+func extractOpenAPIConfig(spec map[string]any) (*forge.GenerateOpenAPIConfig, error) {
 	if spec == nil {
 		return nil, fmt.Errorf("BuildInput.Spec is required")
 	}

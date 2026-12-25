@@ -18,13 +18,11 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
 	"path/filepath"
 	"sort"
 	"sync"
-	"syscall"
 
+	"github.com/alexandremahdhaoui/forge/internal/cmdutil"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
@@ -304,7 +302,7 @@ func runMCPServer() error {
 }
 
 func runUntilASignal(server *mcpserver.Server) error {
-	ctx, listenNoMore := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, listenNoMore := cmdutil.UntilASignal(context.Background())
 	defer listenNoMore()
 
 	context.AfterFunc(ctx, listenNoMore)
@@ -486,7 +484,7 @@ func handleTestCreateTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -609,7 +607,7 @@ func handleTestGetTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -682,7 +680,7 @@ func handleTestDeleteTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -740,7 +738,7 @@ func handleTestListTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -820,7 +818,7 @@ func handleTestRunTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil

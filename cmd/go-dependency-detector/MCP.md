@@ -65,18 +65,18 @@ Detect all dependencies for a specific Go function.
 
 ### Basic Usage
 
-In `forge.yaml`:
+go-build starts this engine by itself and needs no configuration. container-build starts the engine when `dependsOn` names it in `forge.yaml`:
 ```yaml
 build:
-  - name: myapp
-    src: ./cmd/myapp
-    dest: ./build/bin
-    engine: forge://go-build
+  - name: myapp-image
+    src: ./containers/myapp/Containerfile
+    engine: forge://container-build
     spec:
-      dependencyDetector: forge://go-dependency-detector
-      entrypoint:
-        file: ./cmd/myapp/main.go
-        function: main
+      dependsOn:
+        - engine: forge://go-dependency-detector
+          spec:
+            filePath: ./cmd/myapp/main.go
+            funcName: main
 ```
 
 ## Implementation Details
@@ -104,4 +104,4 @@ build:
 ## See Also
 
 - [go-build MCP Server](../go-build/MCP.md)
-- [Forge Build Documentation](../../docs/forge-usage.md#building-artifacts)
+- [Forge Build Documentation](../../docs/user/forge-cli.md#building-artifacts)

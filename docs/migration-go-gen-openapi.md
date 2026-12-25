@@ -113,13 +113,13 @@ build:
 
 **Why:** Each BuildSpec is independent and self-contained, making configurations clearer without hidden inheritance.
 
-**Optional:** You can use YAML anchors to reduce duplication:
+**Optional:** A YAML anchor repeats one whole value. forge refuses the merge key `<<`, because YAML 1.2 has none:
 ```yaml
 build:
   - name: api1-v1
     engine: forge://go-gen-openapi
-    spec: &common-config
-      destinationDir: ./pkg/generated
+    spec:
+      destinationDir: &generated ./pkg/generated
       sourceFile: ./api/api1.v1.yaml
       client:
         enabled: true
@@ -128,9 +128,10 @@ build:
   - name: api2-v1
     engine: forge://go-gen-openapi
     spec:
-      <<: *common-config
+      destinationDir: *generated
       sourceFile: ./api/api2.v1.yaml
       client:
+        enabled: true
         packageName: api2client
 ```
 
@@ -560,37 +561,28 @@ build:
 
 ### Scenario 4: Using Defaults for Multiple Similar Configs
 
-If you want to reduce duplication when you have many similar configurations, use YAML anchors:
+A YAML anchor names one value, and an alias repeats this value. The merge key `<<` does not work, so write every other key in each entry:
 
 **NEW (with YAML anchors):**
 ```yaml
 build:
-  # Define anchor with common configuration
   - name: api1-v1
     engine: forge://go-gen-openapi
-    spec: &api-defaults
-      destinationDir: ./pkg/generated
+    spec:
+      destinationDir: &generated ./pkg/generated
       sourceFile: ./api/api1.v1.yaml
       client:
         enabled: true
         packageName: api1client
 
-  # Reuse anchor and override specific fields
   - name: api2-v1
     engine: forge://go-gen-openapi
     spec:
-      <<: *api-defaults
+      destinationDir: *generated
       sourceFile: ./api/api2.v1.yaml
       client:
+        enabled: true
         packageName: api2client
-
-  - name: api3-v1
-    engine: forge://go-gen-openapi
-    spec:
-      <<: *api-defaults
-      sourceFile: ./api/api3.v1.yaml
-      client:
-        packageName: api3client
 ```
 
 ---

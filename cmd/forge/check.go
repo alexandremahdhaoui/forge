@@ -73,7 +73,7 @@ func checkText(path, text string) CheckOutput {
 	output := CheckOutput{Findings: []documenttypes.Finding{}}
 
 	var spec forge.Spec
-	if err := documentcontroller.Decode(text, &spec); err != nil {
+	if err := documentcontroller.Decode(path, text, &spec); err != nil {
 		return output.with(path, forge.RefuseText(path, text, nil))
 	}
 

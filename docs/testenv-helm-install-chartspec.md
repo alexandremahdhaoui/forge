@@ -475,5 +475,5 @@ charts:
 - [testenv-helm-install MCP Documentation](../cmd/testenv-helm-install/MCP.md) - MCP server details and examples
 - [Migration Guide](./testenv-helm-install-migration.md) - Upgrade from old format
 - [Testing Guide](./testenv-helm-install-testing.md) - Test infrastructure setup
-- [Built-in Tools Reference](./built-in-tools.md)
+- [Built-in Tools](../README.md#what-tools-are-included)
 - [FluxCD HelmRelease API](https://fluxcd.io/flux/components/helm/helmreleases/) - Design inspiration

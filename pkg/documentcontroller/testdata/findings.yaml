@@ -1,0 +1,578 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+- name: a wrong key in a list names its field and the nearest key
+  schemas: |
+    File:
+      type: object
+      properties:
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+  text: |
+    images:
+      - name: a
+      - nam: b
+  want:
+    - 'f.yaml:3:5-8 unknown-key images[1].nam: the key "nam" is unknown, the keys are name, write name'
+
+- name: a wrong key that is far from every key gets no repair
+  schemas: |
+    File:
+      type: object
+      properties:
+        ab:
+          type: string
+  text: |
+    cd: x
+  want:
+    - 'f.yaml:1:1-3 unknown-key cd: the key "cd" is unknown, the keys are ab'
+
+- name: an object that declares nothing refuses every key
+  schemas: |
+    File:
+      type: object
+  text: |
+    a: 1
+  want:
+    - 'f.yaml:1:1-2 unknown-key a: the key "a" is unknown, no key is allowed here, remove a'
+
+- name: free keys accept every value when the schema says true
+  schemas: |
+    File:
+      type: object
+      additionalProperties: true
+  text: |
+    a:
+      b:
+        - 1
+        - x
+
+- name: a missing key of a list entry marks the first word of the entry
+  schemas: |
+    File:
+      type: array
+      items:
+        type: object
+        required:
+          - b
+        properties:
+          a:
+            type: integer
+          b:
+            type: integer
+  text: |
+    - a: 1
+  want:
+    - 'f.yaml:1:3-4 missing-key [0].b: the key "b" is missing, add b'
+
+- name: the value of a duplicate key is checked too
+  schemas: |
+    File:
+      type: object
+      additionalProperties:
+        type: integer
+  text: |
+    a: 1
+    a: b
+  want:
+    - 'f.yaml:2:1-2 duplicate-key a: the key "a" stands twice, remove one of them'
+    - 'f.yaml:2:4-5 wrong-type a: the value b is no integer, write a number without quotes, such as 1'
+
+- name: one anchor with two aliases gives one finding
+  schemas: |
+    File:
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          a:
+            type: integer
+  text: |
+    x: &base
+      b: 1
+    y: *base
+    z: *base
+  want:
+    - 'f.yaml:2:3-4 unknown-key x.b: the key "b" is unknown, the keys are a'
+
+- name: a value with an anchor is marked without its anchor
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          type: string
+  text: |
+    a: &x 5
+  want:
+    - 'f.yaml:1:7-8 wrong-type a: the value 5 is no string, write a text, in quotes when it looks like a number'
+
+- name: a value in the line after its tag is marked
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          type: integer
+  text: |
+    a: !!str # b
+
+      5
+  want:
+    - 'f.yaml:3:3-4 wrong-type a: the value 5 is no integer, write a number without quotes, such as 1'
+
+- name: a decimal text is no integer and an octal text is one
+  schemas: |
+    File:
+      type: array
+      items:
+        type: integer
+        maximum: 9
+  text: |
+    - 1.0
+    - 0o7
+    - 0x10
+  want:
+    - 'f.yaml:1:3-6 wrong-type [0]: the value 1.0 is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:3:3-7 bounds [2]: the value 0x10 is too large, the largest value is 9, write 9 or less'
+
+- name: a choice beside keys takes the keys of both sides
+  schemas: |
+    File:
+      type: object
+      properties:
+        name:
+          type: string
+      oneOf:
+        - $ref: '#/components/schemas/A'
+        - $ref: '#/components/schemas/B'
+      discriminator:
+        propertyName: kind
+    A:
+      type: object
+      properties:
+        kind:
+          type: string
+        a:
+          type: string
+    B:
+      type: object
+      properties:
+        kind:
+          type: string
+        b:
+          type: string
+  text: |
+    name: x
+    kind: B
+    a: z
+  want:
+    - 'f.yaml:3:1-2 unknown-key a: the key "a" is unknown, the keys are b, kind, name'
+
+- name: a mapping chooses the schema without oneOf
+  schemas: |
+    File:
+      type: object
+      properties:
+        kind:
+          type: string
+      discriminator:
+        propertyName: kind
+        mapping:
+          one: One
+    One:
+      type: object
+      properties:
+        a:
+          type: string
+  text: |
+    kind: one
+    a: 5
+  want:
+    - 'f.yaml:2:4-5 wrong-type a: the value 5 is no string, write a text, in quotes when it looks like a number'
+
+- name: an empty value fits a nullable choice with a discriminator
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          nullable: true
+          oneOf:
+            - $ref: '#/components/schemas/A'
+          discriminator:
+            propertyName: kind
+    A:
+      type: object
+  text: |
+    a:
+
+- name: an empty value is no word of a list of words
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          enum:
+            - x
+  text: |
+    a:
+  want:
+    - 'f.yaml:1:1-2 unknown-value a: the value "" is unknown, the values are x'
+
+- name: a key in two parts of allOf fits both parts
+  schemas: |
+    File:
+      allOf:
+        - type: object
+          properties:
+            a:
+              type: string
+        - type: object
+          properties:
+            a:
+              enum:
+                - x
+                - y
+  text: |
+    a: z
+  want:
+    - 'f.yaml:1:4-5 unknown-value a: the value "z" is unknown, the values are x, y'
+
+- name: a text fits the words, the pattern and the length of every part of allOf
+  schemas: |
+    File:
+      allOf:
+        - type: string
+          pattern: "^a"
+          minLength: 3
+          enum:
+            - abb
+            - axb
+        - type: string
+          pattern: "b$"
+          maxLength: 4
+          enum:
+            - axb
+            - bxb
+  text: |
+    cc
+  want:
+    - 'f.yaml:1:1-3 bounds : the text has 2 characters, write at least 3 characters'
+    - 'f.yaml:1:1-3 pattern : the value "cc" does not match the pattern ^a, write a text that matches the pattern'
+    - 'f.yaml:1:1-3 pattern : the value "cc" does not match the pattern b$, write a text that matches the pattern'
+    - 'f.yaml:1:1-3 unknown-value : the value "cc" is unknown, the values are abb, axb'
+    - 'f.yaml:1:1-3 unknown-value : the value "cc" is unknown, the values are axb, bxb'
+
+- name: a number and a list fit the bounds of every part of allOf
+  schemas: |
+    File:
+      type: object
+      properties:
+        number:
+          allOf:
+            - type: integer
+              minimum: 5
+            - type: integer
+              minimum: 3
+        list:
+          allOf:
+            - type: array
+              minItems: 2
+            - type: array
+              maxItems: 3
+  text: |
+    number: 4
+    list:
+      - a
+  want:
+    - 'f.yaml:1:9-10 bounds number: the value 4 is too small, the smallest value is 5, write 5 or more'
+    - 'f.yaml:2:1-5 bounds list: the list has 1 entry, write at least 2 entries'
+
+- name: both choices inside allOf are checked
+  schemas: |
+    File:
+      type: object
+      additionalProperties:
+        allOf:
+          - oneOf:
+              - type: string
+                pattern: "^a"
+              - type: integer
+          - oneOf:
+              - type: string
+                pattern: "b$"
+              - type: boolean
+  text: |
+    right: ab
+    first: cb
+    second: ac
+  want:
+    - 'f.yaml:2:8-10 pattern first: the value "cb" does not match the pattern ^a, write a text that matches the pattern'
+    - 'f.yaml:3:9-11 pattern second: the value "ac" does not match the pattern b$, write a text that matches the pattern'
+
+- name: a word beside a reference counts
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          $ref: '#/components/schemas/Name'
+          maxLength: 1
+    Name:
+      type: string
+  text: |
+    a: xy
+  want:
+    - 'f.yaml:1:4-6 bounds a: the text has 2 characters, write at most 1 character'
+
+- name: an empty value fits a nullable schema only
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          type: string
+          nullable: true
+        b:
+          type: string
+  text: |
+    a:
+    b:
+  want:
+    - 'f.yaml:2:1-2 wrong-type b: the value is no string, write a text, in quotes when it looks like a number'
+
+- name: a type with null accepts an empty value and still checks its type
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          type:
+            - string
+            - 'null'
+        b:
+          type:
+            - 'null'
+            - string
+  text: |
+    a:
+    b: 5
+  want:
+    - 'f.yaml:2:4-5 wrong-type b: the value 5 is no string, write a text, in quotes when it looks like a number'
+
+- name: a choice without a kind keeps only the names of the chosen schema
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          oneOf:
+            - type: string
+              x-defines: port
+            - type: integer
+        b:
+          type: string
+          x-refers: port
+  text: |
+    a: 5
+    b: "5"
+  want:
+    - 'f.yaml:2:4-7 unknown-name b: the port "5" is unknown, no port is defined'
+
+- name: a choice without a kind prefers the schema whose type fits
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          oneOf:
+            - type: integer
+            - type: object
+              properties:
+                b:
+                  type: integer
+                c:
+                  type: integer
+  text: |
+    a:
+      b: x
+      c: y
+  want:
+    - 'f.yaml:2:6-7 wrong-type a.b: the value x is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:3:6-7 wrong-type a.c: the value y is no integer, write a number without quotes, such as 1'
+
+- name: a line break in a word is written as two characters
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          enum:
+            - x
+  text: |
+    a: "y\nz"
+  want:
+    - 'f.yaml:1:4-10 unknown-value a: the value "y\nz" is unknown, the values are x'
+
+- name: a message shows no value that stands in several lines
+  schemas: |
+    File:
+      type: object
+      additionalProperties:
+        type: integer
+  text: |
+    quoted: "a
+      b"
+    plain: a
+      b
+    block: |-
+      a
+    escaped: "a\rb"
+  want:
+    - 'f.yaml:1:1-7 wrong-type quoted: the value is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:3:1-6 wrong-type plain: the value is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:5:1-6 wrong-type block: the value is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:7:10-16 wrong-type escaped: the value is no integer, write a number without quotes, such as 1'
+
+- name: a bound is written in its shortest form
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          type: number
+          maximum: 1.50
+        b:
+          type: integer
+          minimum: 1e3
+  text: |
+    a: 2
+    b: 1
+  want:
+    - 'f.yaml:1:4-5 bounds a: the value 2 is too large, the largest value is 1.5, write 1.5 or less'
+    - 'f.yaml:2:4-5 bounds b: the value 1 is too small, the smallest value is 1000, write 1000 or more'
+
+- name: a bound is compared and written without rounding
+  schemas: |
+    File:
+      type: array
+      items:
+        type: number
+        minimum: -0.001
+        maximum: 9223372036854775807
+  text: |
+    - 9223372036854775807
+    - 9223372036854775808
+    - -1e-3
+    - -0.0010000000000000000000000001
+    - 1e99999999999999999999
+    - -.inf
+    - .nan
+  want:
+    - 'f.yaml:2:3-22 bounds [1]: the value 9223372036854775808 is too large, the largest value is 9223372036854775807, write 9223372036854775807 or less'
+    - 'f.yaml:4:3-34 bounds [3]: the value -0.0010000000000000000000000001 is too small, the smallest value is -0.001, write -0.001 or more'
+    - 'f.yaml:5:3-25 bounds [4]: the value 1e99999999999999999999 is too large, the largest value is 9223372036854775807, write 9223372036854775807 or less'
+    - 'f.yaml:6:3-8 bounds [5]: the value -.inf is too small, the smallest value is -0.001, write -0.001 or more'
+
+- name: a very long bound is written as in the document
+  schemas: |
+    File:
+      type: number
+      maximum: 1e50
+  text: |
+    1e51
+  want:
+    - 'f.yaml:1:1-5 bounds : the value 1e51 is too large, the largest value is 1e50, write 1e50 or less'
+
+- name: a key that is a list is no text
+  schemas: |
+    File:
+      type: object
+      additionalProperties:
+        type: integer
+  text: |
+    ? - a
+      - b
+    : x
+  want:
+    - 'f.yaml:1:5-6 wrong-type : the value is no string, write a text, in quotes when it looks like a number'
+
+- name: a lone carriage return ends a line and a byte order mark is no column
+  schemas: |
+    File:
+      type: object
+      properties:
+        a:
+          type: integer
+  text: "\uFEFFa: b\r\r\n\nc: 1\r"
+  want:
+    - 'f.yaml:1:4-5 wrong-type a: the value b is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:4:1-2 unknown-key c: the key "c" is unknown, the keys are a'
+
+- name: the character U+2028 is refused in a comment
+  schemas: |
+    File:
+      type: object
+  text: "# a\n# b\u2028\na: 1\n"
+  want:
+    - 'f.yaml:2:4-5 syntax : the character U+2028 ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u2028" in double quotes'
+
+- name: the character U+0085 is refused in a text
+  schemas: |
+    File:
+      type: string
+  text: "\"a\u0085\"\n"
+  want:
+    - 'f.yaml:1:3-4 syntax : the character U+0085 ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u0085" in double quotes'
+
+- name: a text after the end of a document needs three dashes
+  schemas: |
+    File:
+      type: object
+  text: |
+    {}
+    ...
+    a: 1
+  want:
+    - 'f.yaml:2:1-1 syntax : yaml: line 2: did not find expected <document start>'
+
+- name: a key without any text is refused
+  schemas: |
+    File:
+      type: object
+  text: |
+    ?
+    : 1
+  want:
+    - 'f.yaml:1:1-1 syntax : yaml: line 1: the key has no text, write a key before the colon'
+
+- name: a number with an unknown tag is a text
+  schemas: |
+    File:
+      type: object
+      additionalProperties:
+        type: integer
+  text: |
+    a: ! 5
+    b: !foo 5
+  want:
+    - 'f.yaml:1:6-7 wrong-type a: the value 5 is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:2:9-10 wrong-type b: the value 5 is no integer, write a number without quotes, such as 1'

@@ -131,7 +131,7 @@ Use `RegisterTestEnvSubengineTools()` when your engine:
 
 - Provisions test environment resources (clusters, registries, databases)
 - Takes `CreateInput` with TestID, Stage, TmpDir, Metadata, Spec
-- Takes `DeleteInput` with TestID, Metadata
+- Takes `DeleteInput` with everything that `create` received, and the metadata that `create` returned
 - Returns `TestEnvArtifact` with Files, Metadata, ManagedResources
 - Needs both `create` and `delete` MCP tools
 - Is called by the testenv orchestrator
@@ -631,5 +631,4 @@ artifact, err := engineframework.CreateVersionedArtifact(name, "binary", path)
 
 - [GoDoc](https://pkg.go.dev/github.com/alexandremahdhaoui/forge/pkg/engineframework)
 - [Source Code](https://github.com/alexandremahdhaoui/forge/tree/main/pkg/engineframework)
-- [Migration Plan](.ai/plan/common-framework/tasks.md)
 - [Builder Examples](examples_test.go)

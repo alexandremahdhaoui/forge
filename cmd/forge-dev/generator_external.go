@@ -215,17 +215,18 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 }
 
 func existingReads(generatorURI, srcDir string, listed []string) ([]string, error) {
+	if listed == nil {
+		return nil, nil
+	}
+
 	paths := make([]string, 0, len(listed))
 
 	for _, path := range listed {
-		if path == "" {
-			return nil, fmt.Errorf("generator %s lists an empty path below reads", generatorURI)
+		if path == "" || filepath.IsAbs(path) {
+			return nil, fmt.Errorf("generator %s lists the path %q below reads, write it relative to the engine directory", generatorURI, path)
 		}
 
-		full := path
-		if !filepath.IsAbs(path) {
-			full = filepath.Join(srcDir, path)
-		}
+		full := filepath.Join(srcDir, path)
 
 		if _, err := os.Stat(full); os.IsNotExist(err) {
 			return nil, fmt.Errorf("generator %s lists %s below reads, and %s does not exist", generatorURI, path, full)

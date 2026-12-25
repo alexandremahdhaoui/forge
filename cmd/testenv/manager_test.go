@@ -109,7 +109,7 @@ test:
 	defer os.Chdir(oldWd)
 	os.Chdir(tmpDir)
 
-	testID, err := newTestenvCommands().cmdCreate("integration")
+	testID, err := newTestenvCommands().cmdCreate(t.Context(), "integration")
 	if err != nil {
 		t.Fatalf("cmdCreate failed: %v", err)
 	}

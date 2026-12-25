@@ -134,7 +134,7 @@ CONTAINER_BUILD_ENGINE=kaniko \
      - Exports build to tar file
      - Loads tar into docker
      - Tags with `{name}:{version}` and `{name}:latest`
-     - Cleans up tar file
+     - Removes its container and the tar file, also after a failed or cancelled build
    - **podman mode**: Runs `podman build` with tags
 4. **Update Artifact Store** - Writes artifact metadata to store file
 
@@ -201,25 +201,24 @@ docker images | grep my-app
 cat .ignore.artifact-store.yaml
 ```
 
-## Integration with local-container-registry
+## Integration with testenv-lcr
 
-Built images can be pushed to the local container registry:
+The engine testenv-lcr pushes a built image into the registry of a test cluster. Name the image in the test environment:
 
-```bash
-# Build containers
-CONTAINER_BUILD_ENGINE=docker go run ./cmd/container-build
-
-# Setup registry (auto-pushes if autoPushImages: true)
-CONTAINER_ENGINE=docker PREPEND_CMD=sudo go run ./cmd/local-container-registry
-
-# Or manually push all
-CONTAINER_ENGINE=docker go run ./cmd/local-container-registry push-all
-
-# Or push single image
-CONTAINER_ENGINE=docker go run ./cmd/local-container-registry push my-app:latest
+```yaml
+engines:
+  - alias: setup-integration
+    type: testenv
+    testenv:
+      - engine: forge://testenv-kind
+      - engine: forge://testenv-lcr
+        spec:
+          enabled: true
+          images:
+            - name: local://my-app:latest
 ```
 
-**Note**: The local-container-registry tool uses `CONTAINER_ENGINE` (not `CONTAINER_BUILD_ENGINE`) to specify which container runtime to use for pushing images.
+**Note**: testenv-lcr reads `CONTAINER_ENGINE`, not `CONTAINER_BUILD_ENGINE`, to find the program that pushes the image.
 
 ## Troubleshooting
 
@@ -271,6 +270,5 @@ See [DESIGN.md](../../DESIGN.md#component-catalog) for detailed architecture doc
 
 ## Related Tools
 
-- **local-container-registry** - Push built images to local registry
-- **kindenv** - Local Kubernetes environment
-- **e2e** - End-to-end testing
+- [testenv-lcr](../testenv-lcr/MCP.md) - Push built images into the registry of a test cluster
+- [testenv-kind](../testenv-kind/MCP.md) - Local Kubernetes cluster
