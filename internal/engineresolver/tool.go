@@ -26,7 +26,6 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
-	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
 )
 
 var ErrNoVersion = errors.New("nothing pins a version")
@@ -78,8 +77,8 @@ func LocateForTool(engineURI string, tool Tool) (Engine, error) {
 	}
 
 	if !named && !semver.IsValid(version) {
-		return Engine{}, fmt.Errorf("resolving %s: %w. This program has the version %q, which belongs to no release, and PATH holds no %s of the same build. Name a version, for example %s@%s",
-			engineURI, ErrNoVersion, tool.Version, path.Base(bare), engineURI, engineregistry.FirstRelease)
+		return Engine{}, fmt.Errorf("resolving %s: %w. This program has the version %q, which belongs to no release, and PATH holds no %s of the same build. Name a release behind the address",
+			engineURI, ErrNoVersion, tool.Version, path.Base(bare))
 	}
 
 	engine, err := engineOfVersion(bare, version, tool.Version)

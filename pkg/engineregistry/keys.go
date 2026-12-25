@@ -60,31 +60,6 @@ func ParsePublicKeys(text []byte) ([]ed25519.PublicKey, error) {
 	return keys, nil
 }
 
-func Sign(index []byte, privateKey string, known []ed25519.PublicKey) ([]byte, error) {
-	block, _ := pem.Decode([]byte(privateKey))
-	if block == nil {
-		return nil, errors.New("signing the registry: the private key is no PEM text")
-	}
-
-	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-	if err != nil {
-		return nil, errors.New("signing the registry: the private key is no PKCS 8 key")
-	}
-
-	key, ok := parsed.(ed25519.PrivateKey)
-	if !ok {
-		return nil, fmt.Errorf("signing the registry: the private key is of the type %T, and only Ed25519 works", parsed)
-	}
-
-	signature := ed25519.Sign(key, index)
-	if verify(index, signature, known) != nil {
-		return nil, errors.New("signing the registry: this program does not know the public half of the private key, so no forge could read the registry. " +
-			"Add the public key to pkg/engineregistry/public-keys.pem of forge")
-	}
-
-	return signature, nil
-}
-
 func verify(index, signature []byte, known []ed25519.PublicKey) error {
 	if slices.ContainsFunc(known, func(key ed25519.PublicKey) bool { return ed25519.Verify(key, index, signature) }) {
 		return nil

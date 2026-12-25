@@ -186,7 +186,7 @@ func locateInRegistry(engineURI, name, version, forgeVersion string) (Engine, er
 	if version == "" {
 		release, ok := forgepath.ReleaseBefore(forgeVersion)
 		if !ok {
-			return Engine{}, fmt.Errorf("resolving %s: forge has the version %q, which belongs to no release, so no registry fits. Name a version, for example %s@%s", engineURI, forgeVersion, engineURI, engineregistry.FirstRelease)
+			return Engine{}, fmt.Errorf("resolving %s: forge has the version %q, which belongs to no release, so no registry fits. Name a release after %s behind the address", engineURI, forgeVersion, engineregistry.LastReleaseWithoutRegistry)
 		}
 
 		version = release
@@ -430,7 +430,7 @@ func refuseMovingVersion(version string) error {
 		return nil
 	}
 
-	return fmt.Errorf("the version %s can move to another commit. Name a complete version such as %s or a commit", version, engineregistry.FirstRelease)
+	return fmt.Errorf("the version %s can move to another commit. Name a complete version such as %s or a commit", version, engineregistry.LastReleaseWithoutRegistry)
 }
 
 func engineOfVersion(address, version, ownVersion string) (Engine, error) {

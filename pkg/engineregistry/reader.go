@@ -40,11 +40,11 @@ import (
 )
 
 const (
-	Toolchain     = "github.com/alexandremahdhaoui/forge-self-factory"
-	IndexFile     = "index.json"
-	SignatureFile = "index.json.sig"
-	MirrorEnv     = "FORGE_DIST_MIRROR"
-	FirstRelease  = "v0.60.0"
+	Toolchain                  = "github.com/alexandremahdhaoui/forge-self-factory"
+	IndexFile                  = "index.json"
+	SignatureFile              = "index.json.sig"
+	MirrorEnv                  = "FORGE_DIST_MIRROR"
+	LastReleaseWithoutRegistry = "v0.59.0"
 
 	largestIndex    = 16 << 20
 	largestProgram  = 1 << 30
@@ -102,7 +102,7 @@ func (r Reader) read(ctx context.Context, version string) (registrytypes.Index, 
 	}
 
 	if !HasRegistry(version) {
-		return registrytypes.Index{}, fmt.Errorf("%w. The first release with a registry is %s", ErrNoRegistry, FirstRelease)
+		return registrytypes.Index{}, fmt.Errorf("%w. Only a release after %s has one", ErrNoRegistry, LastReleaseWithoutRegistry)
 	}
 
 	directory := filepath.Join(r.Cache, filepath.FromSlash(r.Address), version)
@@ -115,7 +115,7 @@ func (r Reader) read(ctx context.Context, version string) (registrytypes.Index, 
 }
 
 func HasRegistry(version string) bool {
-	return semver.Canonical(version) == version && semver.Prerelease(version) == "" && semver.Compare(version, FirstRelease) >= 0
+	return semver.Canonical(version) == version && semver.Prerelease(version) == "" && semver.Compare(version, LastReleaseWithoutRegistry) > 0
 }
 
 func (r Reader) keptIn(directory, version string) (registrytypes.Index, error) {

@@ -38,7 +38,7 @@ test:
 
 Forge refuses a version for an engine that `engines` maps to a directory, because a directory has only one state. Forge also refuses a version that can move, for example `main`, `latest` or `v0.60`.
 
-The release v0.60.0 is the first release with a registry. A release before v0.60.0 has no short names. Write the complete address for such a release:
+Every release after v0.59.0 has a registry. The release v0.59.0 and every older release have no short names. Write the complete address for such a release:
 
 ```yaml
 engines:
@@ -52,7 +52,7 @@ engines:
 
 Inside the repository of an engine forge starts the engine from the checkout. With `FORGE_RUN_LOCAL_ENABLED=true` forge starts every engine of your workspace from its checkout.
 
-In all other cases forge downloads the released program for your platform once and keeps it in `~/.cache/forge/store`. Forge compiles an engine with `go run` in two cases. The signed registry lists no program for your platform, or the release is older than v0.60.0.
+In all other cases forge downloads the released program for your platform once and keeps it in `~/.cache/forge/store`. Forge compiles an engine with `go run` in two cases. The signed registry lists no program for your platform, or the release has no registry.
 
 The tools forge-ci, forge-factory and forge-register find engines in the same way. A program in a directory of `PATH` starts only when two conditions hold. The tool itself belongs to no release, and the program comes from the same commit. A released version of an engine always comes from the registry.
 

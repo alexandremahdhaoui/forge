@@ -17,11 +17,6 @@
 package engineregistry_test
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
-	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -30,6 +25,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/semver"
 
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
@@ -259,27 +255,14 @@ func TestAnUnknownNameIsRefusedWithSimilarNamesAndAProgramThatIsNoEngineToo(t *t
 	require.ErrorContains(t, err, "git-lfs is a program and no engine")
 }
 
-func TestSignRefusesAKeyThatForgeDoesNotKnowAndNeverPrintsIt(t *testing.T) {
-	key, stranger := registrytest.NewKey(t), registrytest.NewKey(t)
+func TestEveryReleaseAfterTheLastOneWithoutARegistryHasARegistry(t *testing.T) {
+	last := engineregistry.LastReleaseWithoutRegistry
+	next := semver.MajorMinor(last) + ".999"
 
-	signature, err := engineregistry.Sign([]byte("{}"), key.Private, key.PublicKeys)
-	require.NoError(t, err)
-	require.Len(t, signature, 64)
-
-	_, err = engineregistry.Sign([]byte("{}"), stranger.Private, key.PublicKeys)
-	require.ErrorContains(t, err, "Add the public key to pkg/engineregistry/public-keys.pem of forge")
-
-	curve, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	require.NoError(t, err)
-	der, err := x509.MarshalPKCS8PrivateKey(curve)
-	require.NoError(t, err)
-
-	for _, text := range []string{"", "SECRET", "-----BEGIN PRIVATE KEY-----\nU0VDUkVU\n-----END PRIVATE KEY-----\n", string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))} {
-		_, err := engineregistry.Sign([]byte("{}"), text, key.PublicKeys)
-		require.Error(t, err)
-		require.NotContains(t, err.Error(), "SECRET")
-		require.NotContains(t, err.Error(), "U0VDUkVU")
-	}
+	require.Equal(t, semver.Canonical(last), last)
+	require.False(t, engineregistry.HasRegistry(last))
+	require.True(t, engineregistry.HasRegistry(next))
+	require.False(t, engineregistry.HasRegistry(next+"-0.20261225111646-736271613b35"))
 }
 
 func TestSeveralPublicKeysAreReadAndNoKeyIsRefused(t *testing.T) {
