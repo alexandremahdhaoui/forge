@@ -15,12 +15,15 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/orchestrate"
@@ -115,6 +118,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 	matched := 0
 	owned := config.OwnedBuilds()
+	entryDigests := map[string]string{}
 
 	for _, spec := range config.Build {
 		if artifactName != "" && spec.Name != artifactName {
@@ -136,6 +140,13 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 		// What this entry builds: what it declares, or the host.
 		platforms := platformsFor(spec)
 
+		entryDigest, err := digestOfEntry(spec, &config)
+		if err != nil {
+			return nil, err
+		}
+
+		entryDigests[spec.Name] = entryDigest
+
 		// Whether anything may be reused is the engine's to declare, and
 		// nothing declares it by default: a generator's output depends on
 		// the generator, which no record holds, so it runs every time. For
@@ -152,6 +163,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 				fmt.Fprintf(os.Stderr, "Warning: failed to check rebuild status for %s: %v (will rebuild)\n", spec.Name, err)
 				needsRebuild = true
 				reason = "rebuild check failed"
+			}
+
+			if !needsRebuild && !builtFromEntry(entryDigest, spec.Name, platforms, store) {
+				needsRebuild, reason = true, "its entry in forge.yaml changed"
 			}
 		}
 
@@ -278,6 +293,7 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 		// Update artifact store
 		for _, artifact := range artifacts {
+			artifact.EntryDigest = entryDigests[artifact.Name]
 			forge.AddOrUpdateArtifact(&store, artifact)
 			result.Artifacts = append(result.Artifacts, artifact)
 			result.TotalBuilt++
@@ -301,9 +317,36 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 	return result, nil
 }
 
-// shouldRebuild answers whether an artifact needs building, for every
-// platform the entry builds. The first platform whose record is missing or
-// stale decides, because one engine call builds them all.
+func digestOfEntry(entry forge.BuildSpec, config *forge.Spec) (string, error) {
+	alias := getEngineConfig(strings.TrimPrefix(entry.Engine, "alias://"), config)
+
+	content, err := json.Marshal([]any{entry.Src, entry.Dest, entry.Engine, entry.Spec, alias})
+	if err != nil {
+		return "", fmt.Errorf("digesting the build entry %s: %w", entry.Name, err)
+	}
+
+	digest := sha256.Sum256(content)
+
+	return forge.DigestPrefix + hex.EncodeToString(digest[:]), nil
+}
+
+func builtFromEntry(digest, artifactName string, platforms []string, store forge.ArtifactStore) bool {
+	return !slices.ContainsFunc(platforms, func(platform string) bool {
+		artifact, err := latestRecord(store, artifactName, platform)
+
+		return err != nil || artifact.EntryDigest != digest
+	})
+}
+
+func latestRecord(store forge.ArtifactStore, artifactName, platform string) (forge.Artifact, error) {
+	artifact, err := forge.GetLatestArtifact(store, artifactName, platform)
+	if err != nil {
+		return forge.GetLatestArtifact(store, artifactName, "")
+	}
+
+	return artifact, nil
+}
+
 func shouldRebuild(artifactName string, platforms []string, store forge.ArtifactStore) (bool, string, error) {
 	for _, platform := range platforms {
 		rebuild, reason, err := platformNeedsRebuild(artifactName, platform, store)
@@ -315,20 +358,8 @@ func shouldRebuild(artifactName string, platforms []string, store forge.Artifact
 	return false, "", nil
 }
 
-// platformNeedsRebuild is the whole of the freshness rule, and it knows no
-// language, no filename and no clock: no record, or a record with no
-// dependencies, rebuilds; any recorded path that is missing or whose
-// content digest differs rebuilds; an output that carries a digest and is
-// missing or differs rebuilds. Nothing else does. What a dependency is was
-// decided by the detector or the engine that recorded it, and a generator
-// records what it wrote beside what it read, so a hand-edited generated
-// file is stale by the same rule as an edited source.
 func platformNeedsRebuild(artifactName, platform string, store forge.ArtifactStore) (bool, string, error) {
-	artifact, err := forge.GetLatestArtifact(store, artifactName, platform)
-	if err != nil {
-		artifact, err = forge.GetLatestArtifact(store, artifactName, "")
-	}
-
+	artifact, err := latestRecord(store, artifactName, platform)
 	if err != nil {
 		return true, "no previous build for " + platform, nil
 	}
@@ -338,16 +369,16 @@ func platformNeedsRebuild(artifactName, platform string, store forge.ArtifactSto
 	}
 
 	for _, dep := range artifact.Dependencies {
-		current, err := forge.DigestFileOrNamesInDirectory(dep.Path)
+		fresh, err := dep.IsFresh()
 		if err != nil {
-			if os.IsNotExist(err) || errors.Is(err, os.ErrNotExist) {
+			if errors.Is(err, os.ErrNotExist) {
 				return true, fmt.Sprintf("dependency %s missing", dep.Path), nil
 			}
 
 			return true, fmt.Sprintf("cannot read dependency %s: %v", dep.Path, err), nil
 		}
 
-		if current != dep.Digest {
+		if !fresh {
 			return true, fmt.Sprintf("dependency %s changed", dep.Path), nil
 		}
 	}

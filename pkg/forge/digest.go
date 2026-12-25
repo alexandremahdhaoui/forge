@@ -17,12 +17,19 @@ package forge
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
-const DigestPrefix = "sha256:"
+const (
+	DigestPrefix   = "sha256:"
+	DigestOfNoFile = DigestPrefix + "no file"
+)
 
 func DigestFile(path string) (string, error) {
 	f, err := os.Open(path)
@@ -39,8 +46,21 @@ func DigestFile(path string) (string, error) {
 	return DigestPrefix + hex.EncodeToString(h.Sum(nil)), nil
 }
 
+func (d ArtifactDependency) IsFresh() (bool, error) {
+	current, err := DigestFileOrNamesInDirectory(d.Path)
+	if errors.Is(err, fs.ErrNotExist) && d.Digest == DigestOfNoFile {
+		return true, nil
+	}
+
+	return current == d.Digest, err
+}
+
 func DigestFileOrNamesInDirectory(path string) (string, error) {
 	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) && HasPattern(filepath.Base(path)) {
+		return digestMatchingNames(path)
+	}
+
 	if err != nil {
 		return "", fmt.Errorf("digesting %s: %w", path, err)
 	}
@@ -57,6 +77,35 @@ func DigestFileOrNamesInDirectory(path string) (string, error) {
 	h := sha256.New()
 	for _, entry := range entries {
 		h.Write([]byte(entry.Name() + "\x00"))
+	}
+
+	return DigestPrefix + hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func HasPattern(name string) bool {
+	return strings.ContainsAny(name, `*?[\`)
+}
+
+func digestMatchingNames(path string) (string, error) {
+	directory, pattern := filepath.Split(path)
+
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return "", fmt.Errorf("digesting the names that match %s: %w", path, err)
+	}
+
+	h := sha256.New()
+	h.Write([]byte(pattern + "\x00"))
+
+	for _, entry := range entries {
+		matches, err := filepath.Match(pattern, entry.Name())
+		if err != nil {
+			return "", fmt.Errorf("digesting the names that match %s: %w", path, err)
+		}
+
+		if matches {
+			h.Write([]byte(entry.Name() + "\x00"))
+		}
 	}
 
 	return DigestPrefix + hex.EncodeToString(h.Sum(nil)), nil

@@ -122,7 +122,10 @@ func TestABuildRecordsTheFilesOfTheProgramWithoutStartingAnotherProgram(t *testi
 		files = append(files, file)
 	}
 
-	require.ElementsMatch(t, []string{"go.mod", "go.sum", "cmd/app/main.go", "greet/greet.go"}, files)
+	require.ElementsMatch(t, []string{
+		"go.mod", "go.sum", "cmd/app/main.go", "greet/greet.go",
+		"cmd/app/[^._]*.go", "greet/[^._]*.go",
+	}, files)
 	require.Equal(t, 1, project.callsWithPrefix(t, "build "))
 	require.Zero(t, project.callsWithPrefix(t, "run "))
 }

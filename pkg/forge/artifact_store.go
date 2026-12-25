@@ -46,50 +46,24 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// ArtifactDependency is one file an artifact was built from, with the
-// digest of its content at the time. Freshness is the comparison of these
-// digests and nothing else: no modification time, no filename rule, no
-// notion of what kind of file it is. An external module's version lives in
-// the lock file the detector records beside the manifest, so a bump shows
-// as a changed lock. A generator lists what it wrote as well as what it
-// read, so a hand-edited generated file is a changed digest and the
-// artifact regenerates with no flag asking it to.
 type ArtifactDependency struct {
-	// Path is the absolute path of the file.
-	Path string `json:"path" yaml:"path"`
-	// Digest is the content digest, "sha256:" and hex.
+	Path   string `json:"path" yaml:"path"`
 	Digest string `json:"digest" yaml:"digest"`
 }
 
 type Artifact struct {
-	// The name of the artifact, as the build entry names it. A cross-built
-	// binary keeps the entry's name; the platform is the two fields below,
-	// never a suffix somebody has to parse back out of the name.
-	Name string `json:"name" yaml:"name"`
-	// Type of artifact, one of ArtifactTypes.
-	Type ArtifactType `json:"type" yaml:"type"`
-	// OS and Arch are the platform this artifact was built for, both set or
-	// both empty. Empty means the artifact is not tied to one: generated
-	// code, a command's output, a multi-architecture image layout.
-	OS   string `json:"os,omitempty" yaml:"os,omitempty"`
-	Arch string `json:"arch,omitempty" yaml:"arch,omitempty"`
-	// Location of the artifact (can be a url or the path to a file, which must start as a url like file://)
-	Location string `json:"location" yaml:"location"`
-	// Timestamp when the artifact was built
-	Timestamp string `json:"timestamp" yaml:"timestamp"`
-	// Version is the hash/commit
-	Version string `json:"version" yaml:"version"`
-	// Digest is the content digest of the output at Location, when the
-	// engine has one to give: a binary carries it, so an edited or deleted
-	// binary rebuilds; an image layout or a directory of generated files
-	// carries none and is judged on its dependencies alone.
-	Digest string `json:"digest,omitempty" yaml:"digest,omitempty"`
-	// Dependencies is the list of dependencies tracked for this artifact
-	Dependencies []ArtifactDependency `json:"dependencies,omitempty" yaml:"dependencies,omitempty"`
-	// DependencyDetectorEngine is the URI of the dependency detector used (optional)
-	DependencyDetectorEngine string `json:"dependencyDetectorEngine,omitempty" yaml:"dependencyDetectorEngine,omitempty"`
-	// DependencyDetectorSpec contains configuration for the dependency detector (optional)
-	DependencyDetectorSpec map[string]interface{} `json:"dependencyDetectorSpec,omitempty" yaml:"dependencyDetectorSpec,omitempty"`
+	Name                     string                 `json:"name" yaml:"name"`
+	Type                     ArtifactType           `json:"type" yaml:"type"`
+	OS                       string                 `json:"os,omitempty" yaml:"os,omitempty"`
+	Arch                     string                 `json:"arch,omitempty" yaml:"arch,omitempty"`
+	Location                 string                 `json:"location" yaml:"location"`
+	Timestamp                string                 `json:"timestamp" yaml:"timestamp"`
+	Version                  string                 `json:"version" yaml:"version"`
+	Digest                   string                 `json:"digest,omitempty" yaml:"digest,omitempty"`
+	EntryDigest              string                 `json:"entryDigest,omitempty" yaml:"entryDigest,omitempty"`
+	Dependencies             []ArtifactDependency   `json:"dependencies,omitempty" yaml:"dependencies,omitempty"`
+	DependencyDetectorEngine string                 `json:"dependencyDetectorEngine,omitempty" yaml:"dependencyDetectorEngine,omitempty"`
+	DependencyDetectorSpec   map[string]interface{} `json:"dependencyDetectorSpec,omitempty" yaml:"dependencyDetectorSpec,omitempty"`
 }
 
 // ArtifactSummary is a lightweight view of an Artifact without dependencies or version details.

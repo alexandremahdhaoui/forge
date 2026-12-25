@@ -152,8 +152,8 @@ func main() {
 		t.Fatalf("DetectDependencies failed: %v", err)
 	}
 
-	if len(output.Dependencies) != 2 {
-		t.Errorf("Expected 2 dependencies (go.mod + main.go), got %d", len(output.Dependencies))
+	if files := filesOf(output.Dependencies); len(files) != 2 {
+		t.Errorf("Expected 2 files (go.mod + main.go), got %v", files)
 	}
 
 	if len(output.Dependencies) > 0 {
@@ -169,6 +169,17 @@ func main() {
 	if !hasFile(output.Dependencies, "main.go") {
 		t.Error("the entry file must be a dependency of the thing built from it")
 	}
+}
+
+func filesOf(deps []mcptypes.Dependency) []string {
+	var files []string
+	for _, dep := range deps {
+		if info, err := os.Stat(dep.Path); err == nil && info.Mode().IsRegular() {
+			files = append(files, filepath.Base(dep.Path))
+		}
+	}
+
+	return files
 }
 
 func hasFile(deps []mcptypes.Dependency, base string) bool {
@@ -221,9 +232,8 @@ func main() {
 		t.Fatalf("DetectDependencies failed: %v", err)
 	}
 
-	if len(output.Dependencies) != 2 {
-		t.Errorf("Expected 2 dependencies (go.mod + main.go, stdlib excluded), got %d",
-			len(output.Dependencies))
+	if files := filesOf(output.Dependencies); len(files) != 2 {
+		t.Errorf("Expected 2 files (go.mod + main.go, stdlib excluded), got %v", files)
 	}
 
 	if len(output.Dependencies) > 0 {
@@ -282,8 +292,8 @@ func main() {
 		t.Fatalf("DetectDependencies failed: %v", err)
 	}
 
-	if len(output.Dependencies) != 2 {
-		t.Errorf("Expected 2 dependencies (go.mod + main.go), got %d: %+v", len(output.Dependencies), output.Dependencies)
+	if files := filesOf(output.Dependencies); len(files) != 2 {
+		t.Errorf("Expected 2 files (go.mod + main.go), got %v", files)
 	}
 
 	if len(output.Dependencies) > 0 && filepath.Base(output.Dependencies[0].Path) != "go.mod" {
@@ -318,11 +328,7 @@ func TestDetectDependencies_TheLockIsRecordedBesideTheManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var names []string
-	for _, dep := range output.Dependencies {
-		names = append(names, filepath.Base(dep.Path))
-	}
-
+	names := filesOf(output.Dependencies)
 	if strings.Join(names, ",") != "go.mod,go.sum,main.go" {
 		t.Fatalf("expected go.mod,go.sum,main.go, got %v", names)
 	}
@@ -384,9 +390,8 @@ func main() {
 		t.Fatalf("DetectDependencies failed: %v", err)
 	}
 
-	if len(output.Dependencies) != 3 {
-		t.Errorf("Expected 3 dependencies (go.mod + main.go + helper.go), got %d",
-			len(output.Dependencies))
+	if files := filesOf(output.Dependencies); len(files) != 3 {
+		t.Errorf("Expected 3 files (go.mod + main.go + helper.go), got %v", files)
 	}
 
 	if len(output.Dependencies) > 0 {
@@ -488,9 +493,8 @@ func main() {
 		t.Fatalf("DetectDependencies failed: %v", err)
 	}
 
-	if len(output.Dependencies) != 4 {
-		t.Errorf("Expected 4 dependencies (go.mod + main.go + transitive), got %d",
-			len(output.Dependencies))
+	if files := filesOf(output.Dependencies); len(files) != 4 {
+		t.Errorf("Expected 4 files (go.mod + main.go + transitive), got %v", files)
 	}
 
 	if len(output.Dependencies) > 0 {
@@ -588,12 +592,8 @@ func B() string {
 		t.Fatalf("DetectDependencies failed: %v", err)
 	}
 
-	if len(output.Dependencies) != 3 {
-		t.Errorf("Expected 3 dependencies (go.mod + main.go + circular handled), got %d",
-			len(output.Dependencies))
-		for i, dep := range output.Dependencies {
-			t.Logf("Dependency %d: %s", i, filepath.Base(dep.Path))
-		}
+	if files := filesOf(output.Dependencies); len(files) != 3 {
+		t.Errorf("Expected 3 files (go.mod + main.go + circular handled), got %v", files)
 	}
 
 	if len(output.Dependencies) > 0 {
