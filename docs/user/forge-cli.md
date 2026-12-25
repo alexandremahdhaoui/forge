@@ -508,7 +508,7 @@ forge test <operation> <stage> [args...]
 
 **Test Environments:**
 - `list-env <stage>` - List test environments
-- `get-env <stage> <ENV_ID>` - Get environment details
+- `get-env <stage> <ENV_ID>` - Get environment details with its variables, the value of a secret is `hidden`
 - `create-env <stage>` - Create test environment
 - `delete-env <stage> <ENV_ID>` - Delete test environment
 
@@ -643,8 +643,8 @@ forge test-all
 
 **Behavior:**
 - **Fail-fast**: Execution stops at the first failing stage. Subsequent stages do not run.
-- **Auto-cleanup**: Test environments are automatically deleted after each stage, even on failure (best-effort).
-- **Exit code**: Returns non-zero exit code if any stage fails.
+- **Auto-cleanup**: Test environments are automatically deleted after each stage, even on failure.
+- **Exit code**: Returns non-zero exit code if any stage fails, or if the cleanup of a test environment fails.
 
 **Success output example:**
 ```

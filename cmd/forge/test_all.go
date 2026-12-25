@@ -15,6 +15,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -67,44 +68,38 @@ func runTestAll(_ []string) error {
 		}
 		fmt.Fprintf(os.Stderr, "\n--- Running test stage: %s ---\n", testSpec.Name)
 
-		// Execute the test stage - testRun returns the testID of the created environment
 		testID, err := testRun(&config, testSpec, []string{})
-
-		// Print stage result
-		if err == nil {
-			fmt.Fprintf(os.Stderr, "✅ Stage '%s' passed\n", testSpec.Name)
-		} else {
-			fmt.Fprintf(os.Stderr, "❌ Stage '%s' failed: %v\n", testSpec.Name, err)
-
-			// Auto-delete test environment before returning (best-effort)
-			// Use the specific testID returned by testRun to avoid mismatch
-			if testID != "" {
-				if cleanupErr := cleanupTestEnvironmentByID(testSpec, testID); cleanupErr != nil {
-					fmt.Fprintf(os.Stderr, "⚠️  Warning: Failed to cleanup test environment for stage '%s': %v\n", testSpec.Name, cleanupErr)
-				} else {
-					fmt.Fprintf(os.Stderr, "🧹 Cleaned up test environment for stage '%s'\n", testSpec.Name)
-				}
-			}
-
-			// Fail fast - return immediately
-			return fmt.Errorf("test stage '%s' failed: %w", testSpec.Name, err)
-		}
-
-		// Auto-delete test environment if one was created (success case)
-		// Use the specific testID returned by testRun to avoid mismatch
-		if testID != "" {
-			if cleanupErr := cleanupTestEnvironmentByID(testSpec, testID); cleanupErr != nil {
-				// Log but don't fail - cleanup is best effort
-				fmt.Fprintf(os.Stderr, "⚠️  Warning: Failed to cleanup test environment for stage '%s': %v\n", testSpec.Name, cleanupErr)
-			} else {
-				fmt.Fprintf(os.Stderr, "🧹 Cleaned up test environment for stage '%s'\n", testSpec.Name)
-			}
+		if err := endStage(testSpec, testID, err); err != nil {
+			return err
 		}
 	}
 
 	// All stages passed
 	fmt.Fprintln(os.Stderr, "\n✅ All test stages passed!")
 	return nil
+}
+
+func endStage(testSpec *forge.TestSpec, testID string, failure error) error {
+	if failure != nil {
+		fmt.Fprintf(os.Stderr, "❌ Stage '%s' failed: %v\n", testSpec.Name, failure)
+		failure = fmt.Errorf("test stage '%s' failed: %w", testSpec.Name, failure)
+	} else {
+		fmt.Fprintf(os.Stderr, "✅ Stage '%s' passed\n", testSpec.Name)
+	}
+
+	if testID == "" {
+		return failure
+	}
+
+	if err := cleanupTestEnvironmentByID(testSpec, testID); err != nil {
+		fmt.Fprintf(os.Stderr, "❌ The test environment of stage '%s' still exists: %v\n", testSpec.Name, err)
+
+		return errors.Join(failure, fmt.Errorf("cleaning up after test stage '%s': %w", testSpec.Name, err))
+	}
+
+	fmt.Fprintf(os.Stderr, "🧹 Cleaned up test environment for stage '%s'\n", testSpec.Name)
+
+	return failure
 }
 
 // cleanupTestEnvironmentByID deletes a specific test environment by its ID.

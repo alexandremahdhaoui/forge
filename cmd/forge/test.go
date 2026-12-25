@@ -18,7 +18,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -825,7 +827,29 @@ func testEnvironmentToMap(env *forge.TestEnvironment) map[string]any {
 		"files":            env.Files,
 		"managedResources": env.ManagedResources,
 		"metadata":         env.Metadata,
+		"env":              printableVariables(env),
 	}
+}
+
+func printableVariables(env *forge.TestEnvironment) map[string]string {
+	kinds := map[string]string{}
+	for _, provided := range env.Provides {
+		kinds[provided.Name] = provided.Kind
+	}
+
+	printable := map[string]string{}
+	for name, value := range env.Env {
+		switch kinds[name] {
+		case forge.ProvidedSecret:
+			printable[name] = "hidden"
+		case "":
+			printable[name] = "hidden, because the engine does not name the kind of this variable"
+		default:
+			printable[name] = value
+		}
+	}
+
+	return printable
 }
 
 // printTestEnvironmentTable prints a test environment in table format.
@@ -842,6 +866,13 @@ func printTestEnvironmentTable(env map[string]any) {
 		fmt.Println("\nFiles:")
 		for key, path := range files {
 			fmt.Printf("  %s: %s\n", key, path)
+		}
+	}
+
+	if variables, ok := env["env"].(map[string]string); ok && len(variables) > 0 {
+		fmt.Println("\nVariables:")
+		for _, name := range slices.Sorted(maps.Keys(variables)) {
+			fmt.Printf("  %s: %s\n", name, variables[name])
 		}
 	}
 

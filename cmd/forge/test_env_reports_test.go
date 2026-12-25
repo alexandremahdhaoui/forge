@@ -17,6 +17,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -108,6 +109,37 @@ func TestTestAllReachesTheTestenvEngineAlthoughAReportRanInTheEnvironment(t *tes
 
 	require.ErrorContains(t, testDeleteEnv(stage, []string{"env-1"}), "rerun with --force")
 	require.ErrorContains(t, cleanupTestEnvironmentByID(stage, "env-1"), "the repository forge has no engine test-report")
+}
+
+func TestTestAllFailsWhenTheCleanupOfAPassedStageFails(t *testing.T) {
+	storePath := storeWithThreeReports(t)
+	writeFixtureForgeYaml(t, t.TempDir(), storePath)
+
+	stage := &forge.TestSpec{Name: "integration", Testenv: "forge://github.com/alexandremahdhaoui/forge/cmd/test-report"}
+
+	require.ErrorContains(t, endStage(stage, "env-1", nil), "cleaning up after test stage 'integration': failed to delete environment env-1")
+
+	err := endStage(stage, "env-1", errors.New("one case is red"))
+	require.ErrorContains(t, err, "test stage 'integration' failed: one case is red")
+	require.ErrorContains(t, err, "cleaning up after test stage 'integration'")
+
+	require.NoError(t, endStage(stage, "", nil))
+}
+
+func TestGetEnvPrintsEachVariableAndHidesASecret(t *testing.T) {
+	printed := testEnvironmentToMap(&forge.TestEnvironment{
+		Env: map[string]string{"SHOP_ADDR": "http://127.0.0.1:4000", "TOKEN": "abc", "OLD": "def"},
+		Provides: []forge.ProvidedName{
+			{Name: "SHOP_ADDR", Kind: forge.ProvidedAddress},
+			{Name: "TOKEN", Kind: forge.ProvidedSecret},
+		},
+	})
+
+	require.Equal(t, map[string]string{
+		"SHOP_ADDR": "http://127.0.0.1:4000",
+		"TOKEN":     "hidden",
+		"OLD":       "hidden, because the engine does not name the kind of this variable",
+	}, printed["env"])
 }
 
 func writeFixtureForgeYaml(t *testing.T, dir, storePath string) {
