@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -31,7 +32,7 @@ import (
 )
 
 type CheckInput struct {
-	Path string  `json:"path,omitempty" jsonschema:"Path of the file. Defaults to forge.yaml in the project directory."`
+	Path string  `json:"path,omitempty" jsonschema:"Path of the file, for example forge.yaml, forge-dev.yaml, forge-factory.yaml, forge-ci.yaml or a spec file of a cell. Defaults to forge.yaml in the project directory."`
 	Text *string `json:"text,omitempty" jsonschema:"Unsaved text of the file. forge reads the file when the text is absent."`
 	CWD  string  `json:"cwd,omitempty" jsonschema:"Absolute or relative path to the project directory containing forge.yaml. Overrides the server working directory."`
 }
@@ -49,24 +50,52 @@ func handleCheckTool(ctx context.Context, _ *mcp.CallToolRequest, input CheckInp
 	defer cleanup()
 
 	path := cmp.Or(input.Path, forge.ConfigPath)
-	if filepath.Base(path) == "forge-dev.yaml" {
-		return mcputil.ErrorResult(fmt.Sprintf("forge checks forge.yaml, and forge-dev checks %s", path)), nil, nil
+
+	output, err := checkFile(path, input.Text)
+	if err != nil {
+		return mcputil.ErrorResult(err.Error()), nil, nil
 	}
 
-	if input.Text == nil {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return mcputil.ErrorResult(fmt.Sprintf("reading %s: %v", path, err)), nil, nil
-		}
-
-		text := string(content)
-		input.Text = &text
-	}
-
-	output := checkText(path, *input.Text)
 	result, artifact := mcputil.SuccessResultWithArtifact(fmt.Sprintf("Found %d mistake(s) in %s", len(output.Findings), path), output)
 
 	return result, artifact, nil
+}
+
+func checkFile(path string, unsaved *string) (CheckOutput, error) {
+	name := filepath.Base(path)
+
+	text, err := textOf(path, unsaved)
+	if err != nil {
+		return CheckOutput{}, err
+	}
+
+	switch verb, hasCompanion := verbsByFile[name]; {
+	case isForgeYAML(path):
+		return checkText(path, text), nil
+	case hasCompanion:
+		return checkWithCompanion(verb, path, text)
+	case strings.HasPrefix(name, "zz_generated"):
+		return CheckOutput{}, fmt.Errorf("forge does not check the generated file %s yet, check its spec", path)
+	default:
+		return checkCells(path, unsaved)
+	}
+}
+
+func textOf(path string, unsaved *string) (string, error) {
+	if unsaved != nil {
+		return *unsaved, nil
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	return string(content), nil
+}
+
+func isForgeYAML(path string) bool {
+	return filepath.Base(path) == forge.ConfigPath || configPath != "" && resolvedPath(path) == resolvedPath(configPath)
 }
 
 func checkText(path, text string) CheckOutput {

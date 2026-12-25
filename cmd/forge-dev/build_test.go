@@ -317,7 +317,7 @@ generate:
 		if err == nil {
 			t.Fatal("expected error for missing spec.openapi.yaml")
 		}
-		if !strings.Contains(err.Error(), "checksum") || !strings.Contains(err.Error(), "spec") {
+		if !strings.Contains(err.Error(), "forge-dev.yaml:6:3: openapi.specPath: the spec file") {
 			t.Errorf("unexpected error: %v", err)
 		}
 	})

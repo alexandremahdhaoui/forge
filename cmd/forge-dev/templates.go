@@ -151,7 +151,7 @@ func isSimpleType(goType string) bool {
 }
 
 func parseTemplate(name string) (*template.Template, error) {
-	return template.New(name).Funcs(templateFuncs).ParseFS(templatesFS, "templates/"+name, "templates/document.go.tmpl")
+	return template.New(name).Funcs(templateFuncs).ParseFS(templatesFS, "templates/"+name, "templates/document.go.tmpl", "templates/tools.go.tmpl")
 }
 
 // isRef returns true if the property is a $ref to another schema.

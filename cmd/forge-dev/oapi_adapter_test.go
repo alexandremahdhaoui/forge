@@ -41,7 +41,7 @@ func writeSpec(t *testing.T, content string) string {
 func loadSchemas(t *testing.T, schemas string) *documenttypes.Document {
 	t.Helper()
 
-	document, err := LoadOpenAPISpec(writeSpec(t, "openapi: 3.0.3\ncomponents:\n  schemas:\n"+schemas))
+	document, err := LoadOpenAPISpec(newCellFiles(nil), writeSpec(t, "openapi: 3.0.3\ncomponents:\n  schemas:\n"+schemas))
 	require.NoError(t, err)
 
 	return document
@@ -57,7 +57,7 @@ func TestLoadOpenAPISpec(t *testing.T) {
 `)
 	assert.Contains(t, document.Schemas, "Spec")
 
-	_, err := LoadOpenAPISpec("/nonexistent/path/spec.yaml")
+	_, err := LoadOpenAPISpec(newCellFiles(nil), "/nonexistent/path/spec.yaml")
 	assert.ErrorContains(t, err, "/nonexistent/path/spec.yaml")
 
 	for name, test := range map[string]struct{ content, want string }{
@@ -67,7 +67,7 @@ func TestLoadOpenAPISpec(t *testing.T) {
 		"a reference without target": {"openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      $ref: '#/components/schemas/Spce'\n", `the schema "Spce" is unknown, the schemas are Spec, write Spec`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := LoadOpenAPISpec(writeSpec(t, test.content))
+			_, err := LoadOpenAPISpec(newCellFiles(nil), writeSpec(t, test.content))
 			assert.ErrorContains(t, err, test.want)
 		})
 	}
@@ -287,7 +287,7 @@ func TestGenerateForgeTypesRefusesADocumentWithoutSpec(t *testing.T) {
 	_, err := GenerateForgeTypes(loadSchemas(t, "    Config:\n      type: object\n"), "main")
 	assert.ErrorContains(t, err, "'Spec'")
 
-	empty, err := LoadOpenAPISpec(writeSpec(t, "openapi: 3.0.3\n"))
+	empty, err := LoadOpenAPISpec(newCellFiles(nil), writeSpec(t, "openapi: 3.0.3\n"))
 	require.NoError(t, err)
 
 	_, err = GenerateForgeTypes(empty, "main")

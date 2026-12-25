@@ -16,7 +16,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"sync"
 
@@ -186,10 +185,10 @@ var documentOfConfig = sync.OnceValue(func() *documenttypes.Document {
 	return documentcontroller.ReadDocument("forge-dev.v1.yaml", api.ForgeDev)
 })
 
-func ReadConfig(dir string) (*Config, error) {
+func ReadConfig(files *cellFiles, dir string) (*Config, error) {
 	configPath := filepath.Join(dir, ConfigFileName)
 
-	data, err := os.ReadFile(configPath)
+	data, err := files.read(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("reading config file %s: %w", configPath, err)
 	}

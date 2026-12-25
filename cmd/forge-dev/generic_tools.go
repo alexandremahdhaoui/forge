@@ -73,11 +73,8 @@ func BuildGenericTools(config *Config, specTypesCtx *SpecTypesContext) []Generic
 	return out
 }
 
-// ValidateGenericTools cross references each declared tool against the schemas
-// the OpenAPI spec actually produced. ValidateConfig cannot do this, because it
-// runs before the spec is parsed.
 func ValidateGenericTools(config *Config, types []ForgeTypeDefinition) []ValidationError {
-	if config.engineType() != EngineTypeGeneric {
+	if len(config.tools()) == 0 {
 		return nil
 	}
 

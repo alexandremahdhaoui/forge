@@ -1,0 +1,74 @@
+{{define "handlers"}}
+{{- range .Tools}}
+// {{.FuncType}} is the handler signature for the {{.Name}} tool.
+// {{.Description}}
+type {{.FuncType}} func(
+	ctx context.Context,
+	input {{.InputType}},
+{{- if .UseSpec}}
+	spec *{{if $.SpecTypesContext}}{{$.SpecTypesContext.Prefix}}{{end}}Spec,
+{{- end}}
+) ({{if .OutputType}}*{{.OutputType}}, {{end}}error)
+{{end}}
+// Handlers holds one implementation per tool declared in forge-dev.yaml.
+// Every field is required. A nil field makes SetupMCPServer return an error
+// rather than registering a tool that panics when called.
+type Handlers struct {
+{{- range .Tools}}
+	// {{.GoName}} implements the {{.Name}} tool.
+	{{.GoName}} {{.FuncType}}
+{{- end}}
+}
+{{end}}
+{{define "registerTools"}}
+{{- range .Tools}}
+	if handlers.{{.GoName}} == nil {
+		return nil, fmt.Errorf("Handlers.{{.GoName}} is required for the %q tool", "{{.Name}}")
+	}
+
+	mcpserver.RegisterTool(server, &mcp.Tool{
+		Name:        "{{.Name}}",
+		Description: "{{.Description}}",
+	}, wrap{{.GoName}}(handlers.{{.GoName}}))
+{{end}}
+{{- end}}
+{{define "wrapTools"}}
+{{- range .Tools}}
+// wrap{{.GoName}} adapts {{.FuncType}} to the MCP tool handler shape.
+func wrap{{.GoName}}(fn {{.FuncType}}) func(
+	context.Context, *mcp.CallToolRequest, {{.InputType}},
+) (*mcp.CallToolResult, any, error) {
+	return func(
+		ctx context.Context,
+		_ *mcp.CallToolRequest,
+		input {{.InputType}},
+	) (*mcp.CallToolResult, any, error) {
+{{- if .UseSpec}}
+		if err := engineframework.RefuseSpec(openAPIDocument, input.Spec); err != nil {
+			return nil, nil, fmt.Errorf("invalid spec for {{.Name}}: %w", err)
+		}
+
+		spec, err := {{if $.SpecTypesContext}}{{$.SpecTypesContext.Prefix}}{{end}}FromMap(input.Spec)
+		if err != nil {
+			return nil, nil, fmt.Errorf("parsing spec for {{.Name}}: %w", err)
+		}
+{{end}}
+{{- if .OutputType}}
+		output, err := fn(ctx, input{{if .UseSpec}}, spec{{end}})
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return nil, output, nil
+{{- else}}
+		{{if .UseSpec}}err = {{else}}err := {{end}}fn(ctx, input{{if .UseSpec}}, spec{{end}})
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return nil, nil, nil
+{{- end}}
+	}
+}
+{{end}}
+{{- end}}

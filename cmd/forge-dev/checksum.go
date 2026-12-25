@@ -19,7 +19,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -28,8 +27,8 @@ const (
 	ChecksumHeaderPrefix = "// SourceChecksum: "
 )
 
-func ComputeSourceChecksum(configPath string, specPaths ...string) (string, error) {
-	configData, err := os.ReadFile(configPath)
+func ComputeSourceChecksum(files *cellFiles, configPath string, specPaths ...string) (string, error) {
+	configData, err := files.read(configPath)
 	if err != nil {
 		return "", fmt.Errorf("reading config file %s: %w", configPath, err)
 	}
@@ -38,7 +37,7 @@ func ComputeSourceChecksum(configPath string, specPaths ...string) (string, erro
 	h.Write(configData)
 
 	for _, specPath := range specPaths {
-		specData, err := os.ReadFile(specPath)
+		specData, err := files.read(specPath)
 		if err != nil {
 			return "", fmt.Errorf("reading spec file %s: %w", specPath, err)
 		}

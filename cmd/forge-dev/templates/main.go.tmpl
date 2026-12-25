@@ -56,7 +56,7 @@ func main() {
 // runMCPServer creates and runs the MCP server.
 func runMCPServer() error {
 {{- if eq .EngineType "builder"}}
-	server, err := SetupMCPServer(Name, Version, {{.BuildFunc}})
+	server, err := SetupMCPServer(Name, Version, {{.BuildFunc}}{{if .Tools}}, {{.HandlersFunc}}(){{end}})
 {{- else if eq .EngineType "test-runner"}}
 	server, err := SetupMCPServer(Name, Version, {{.RunFunc}})
 {{- else if eq .EngineType "testenv-subengine"}}

@@ -36,12 +36,13 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 
 	configPath := input.DirectoryParams.RootDir
 
-	config, err := ReadConfig(configPath)
+	files := newCellFiles(nil)
+
+	config, err := ReadConfig(files, configPath)
 	if err != nil {
 		return &mcptypes.ConfigValidateOutput{Valid: false, Errors: mcputil.MistakesOf(err, "forge-dev.yaml")}
 	}
 
-	// Step 2: Validate forge-dev.yaml schema
 	configErrors := ValidateConfig(config)
 	for _, configErr := range configErrors {
 		errors = append(errors, mcptypes.ValidationError{
@@ -50,7 +51,6 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		})
 	}
 
-	// If forge-dev.yaml has errors, don't proceed with spec validation
 	if len(errors) > 0 {
 		return &mcptypes.ConfigValidateOutput{
 			Valid:  false,
@@ -76,7 +76,7 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		return &mcptypes.ConfigValidateOutput{Valid: true, Errors: errors, Warnings: warnings}
 	}
 
-	spec, err := LoadOpenAPISpec(specPath)
+	spec, err := LoadOpenAPISpec(files, specPath)
 	if err != nil {
 		errors = append(errors, mcptypes.ValidationError{
 			Field:   "spec.openapi.yaml",
@@ -103,8 +103,6 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		}
 	}
 
-	// A generic engine names its inputs and outputs by schema. Those names can
-	// only be checked once the spec has produced its types.
 	for _, e := range ValidateGenericTools(config, types) {
 		errors = append(errors, mcptypes.ValidationError{
 			Field:   e.Field,
@@ -112,7 +110,6 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		})
 	}
 
-	// Find the Spec type
 	var specType *ForgeTypeDefinition
 	for i := range types {
 		if types[i].Name == "Spec" {
@@ -121,7 +118,6 @@ func validateForgeDevConfig(input mcptypes.ConfigValidateInput) *mcptypes.Config
 		}
 	}
 
-	// Step 4: Validate Spec schema
 	if specType == nil {
 		errors = append(errors, mcptypes.ValidationError{
 			Field:   "Spec",

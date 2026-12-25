@@ -54,15 +54,25 @@ func TestGenericRequiresAtLeastOneTool(t *testing.T) {
 	}
 }
 
-// A contract kind's tools are its contract's, so declaring them here is a
-// second authority over the same list and is refused.
-func TestToolsAreRejectedOnEveryContractKind(t *testing.T) {
+func TestToolsAreRejectedOnEveryContractKindExceptBuilder(t *testing.T) {
 	for _, kind := range ContractKinds {
 		c := genericConfigWith(validTool())
 		c.Kind = kind
 
-		if !hasError(ValidateConfig(c), "layout.tools", "only kind: mcp-server declares tools; a contract kind's tools are the contract's") {
-			t.Errorf("%s accepted a tools block", kind)
+		refused := hasError(ValidateConfig(c), "layout.tools", "only kind: mcp-server and kind: builder declare tools, the tools of another contract kind belong to its contract")
+		if refused != (kind != string(EngineTypeBuilder)) {
+			t.Errorf("%s with a tools block: refused is %v", kind, refused)
+		}
+	}
+}
+
+func TestABuilderMayNotDeclareAToolOfItsContract(t *testing.T) {
+	for _, name := range []string{"build", "buildBatch"} {
+		c := genericConfigWith(ToolConfig{Name: name, Description: "x", Input: "In"})
+		c.Kind = string(EngineTypeBuilder)
+
+		if !hasError(ValidateConfig(c), "layout.tools[0].name", `"`+name+`" is reserved and registered automatically`) {
+			t.Errorf("a builder declared %s a second time", name)
 		}
 	}
 }
@@ -234,12 +244,16 @@ func TestCrossReferenceRejectsASchemaNamedHandlers(t *testing.T) {
 	}
 }
 
-func TestCrossReferenceIgnoresEveryProfile(t *testing.T) {
+func TestCrossReferenceAlsoRunsForTheToolsOfABuilder(t *testing.T) {
 	c := genericConfigWith(validTool())
-	c.Profile = string(EngineTypeBuilder)
+	c.Kind = string(EngineTypeBuilder)
 
-	if errs := ValidateGenericTools(c, nil); errs != nil {
-		t.Errorf("cross reference ran on a builder: %v", errs)
+	if errs := ValidateGenericTools(c, nil); !hasError(errs, "layout.tools[0].input", `schema "StateGetInput" not found in components.schemas`) {
+		t.Errorf("a builder declared a tool without its schema: %v", errs)
+	}
+
+	if errs := ValidateGenericTools(&Config{Kind: string(EngineTypeBuilder)}, knownTypes("Handlers")); errs != nil {
+		t.Errorf("a builder without tools was refused: %v", errs)
 	}
 }
 
@@ -310,7 +324,7 @@ components:
 		t.Fatal(err)
 	}
 
-	spec, err := LoadOpenAPISpec(specPath)
+	spec, err := LoadOpenAPISpec(newCellFiles(nil), specPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +386,7 @@ components:
 		t.Fatal(err)
 	}
 
-	spec, err := LoadOpenAPISpec(specPath)
+	spec, err := LoadOpenAPISpec(newCellFiles(nil), specPath)
 	if err != nil {
 		t.Fatal(err)
 	}

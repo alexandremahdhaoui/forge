@@ -34,12 +34,12 @@ func (c *Config) wiringSpecPath(srcDir string) string {
 	return filepath.Join(srcDir, c.Wiring.SpecPath)
 }
 
-func (c *Config) wiringSpecText(srcDir string) (string, error) {
+func (c *Config) wiringSpecText(files *cellFiles, srcDir string) (string, error) {
 	if !c.declaresWiring() {
 		return "", nil
 	}
 
-	return readSpecText(c.wiringSpecPath(srcDir))
+	return readSpecText(files, c.wiringSpecPath(srcDir))
 }
 
 func warnMissingWiring(config *Config, configPath string, warnings []mcptypes.ValidationWarning) []mcptypes.ValidationWarning {

@@ -23,3 +23,56 @@ components:
     Spec:
       type: object
       description: forge-dev has no setting in forge.yaml. The file forge-dev.yaml in the directory of src holds every setting.
+    CheckInput:
+      type: object
+      required:
+        - src
+      properties:
+        src:
+          type: string
+          minLength: 1
+          description: Directory of forge-dev.yaml
+        path:
+          type: string
+          description: Path of the file whose unsaved text stands in text. forge-dev reads every file from the disk when the path is absent
+        text:
+          type: string
+          description: Unsaved text of the file in path
+    CheckOutput:
+      type: object
+      required:
+        - findings
+      properties:
+        findings:
+          type: array
+          description: Every refusal. The list is empty when a build accepts the cell
+          items:
+            $ref: "#/components/schemas/Finding"
+    Finding:
+      type: object
+      required:
+        - path
+        - line
+        - column
+        - endColumn
+        - rule
+        - message
+      properties:
+        path:
+          type: string
+          description: Path of the file with the mistake
+        line:
+          type: integer
+          description: First line is 1
+        column:
+          type: integer
+          description: First column is 1
+        endColumn:
+          type: integer
+          description: Column after the marked text
+        rule:
+          type: string
+          description: Name of the broken rule
+        message:
+          type: string
+          description: The mistake and its repair

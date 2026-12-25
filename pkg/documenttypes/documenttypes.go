@@ -110,6 +110,7 @@ const (
 	RuleUnknownName   Rule = "unknown-name"
 	RuleUnknownEngine Rule = "unknown-engine"
 	RuleDocument      Rule = "document"
+	RuleRefused       Rule = "refused"
 )
 
 type Finding struct {

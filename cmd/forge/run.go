@@ -298,41 +298,26 @@ func execAttached(command string, args []string, env []string) error {
 	return fmt.Errorf("running %s: %w", command, err)
 }
 
-// delegateToForgeFactory hands the verb to the companion forge-factory
-// through the shared resolution rule: the workspace checkout in local mode,
-// then PATH, then go run at the pinned companion - never latest, so a cold
-// machine gets the forge-factory this forge was proved with.
 func delegateToForgeFactory(args []string) error {
-	tool, err := workspaceTool("forge-factory")
+	return delegateTo(companion{name: "forge-factory", module: toolresolver.ForgeFactoryModule}, args)
+}
+
+func delegateTo(tool companion, args []string) error {
+	program, err := programOf(tool)
 	if err != nil {
 		return err
 	}
 
-	if tool != "" {
-		return execAttached(tool, args, nil)
-	}
-
-	inv, err := toolresolver.ForgeFactory()
-	if err != nil {
-		return fmt.Errorf("delegating to forge-factory: %w", err)
-	}
-
-	return execAttached(inv.Path, append(append([]string{}, inv.Args...), args...), nil)
+	return execAttached(program.Path, append(append([]string{}, program.Args...), args...), nil)
 }
 
-// delegate answers whether verb names a companion binary and, when it
-// does, hands it the rest of the argv untouched.
 func delegate(verb string, rest []string) (error, bool) {
 	tool, args, ok := delegation(verb, rest)
 	if !ok {
 		return nil, false
 	}
 
-	if tool.name == "forge-factory" {
-		return delegateToForgeFactory(args), true
-	}
-
-	return delegateToTool(tool.name, tool.module, args), true
+	return delegateTo(tool, args), true
 }
 
 // companion names the binary a verb belongs to.
@@ -364,32 +349,4 @@ func delegation(verb string, rest []string) (companion, []string, bool) {
 	}
 
 	return companion{}, nil, false
-}
-
-// delegateToTool hands the invocation to a companion binary through the
-// shared resolution rule: workspace checkout, then the pinned store, then
-// PATH (including the enclosing workspace's .forge/bin). These tools carry
-// no baked version pin on purpose - the register is the pin - so a machine
-// with nothing provisioned gets told what provisions it, not a go run at
-// some guessed version.
-func delegateToTool(name, module string, args []string) error {
-	tool, err := workspaceTool(name)
-	if err != nil {
-		return err
-	}
-
-	if tool != "" {
-		return execAttached(tool, args, nil)
-	}
-
-	r := toolresolver.Resolver{StoreLookup: toolresolver.DefaultStoreLookup}
-
-	inv, err := r.Resolve(toolresolver.Ref{Name: name, Module: module})
-	if err != nil {
-		return fmt.Errorf(
-			"%s is not provisioned: run `forge factory sync` (or `forge-factory sync`) in your workspace, or install it",
-			name)
-	}
-
-	return execAttached(inv.Path, append(append([]string{}, inv.Args...), args...), nil)
 }

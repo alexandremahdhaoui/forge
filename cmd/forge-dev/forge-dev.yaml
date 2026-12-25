@@ -20,6 +20,13 @@ description: Generates the code of a program from forge-dev.yaml and spec.openap
 openapi:
   specPath: ./spec.openapi.yaml
 
+layout:
+  tools:
+    - name: check
+      description: Check one cell. Does everything that a build does and writes nothing. Returns every refusal with file, line and column.
+      input: CheckInput
+      output: CheckOutput
+
 generate:
   packageName: main
   checkFunc: validateForgeDevConfig

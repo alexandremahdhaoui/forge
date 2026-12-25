@@ -47,6 +47,14 @@ func toArguments(params interface{}) (map[string]any, error) {
 	return out, nil
 }
 
+type RefusedCall struct {
+	Message string
+}
+
+func (e *RefusedCall) Error() string {
+	return "tool call failed: " + e.Message
+}
+
 type Caller struct {
 	forgeVersion string
 }
@@ -97,7 +105,7 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 				errMsg = textContent.Text
 			}
 		}
-		return nil, fmt.Errorf("tool call failed: %s", errMsg)
+		return nil, &RefusedCall{Message: errMsg}
 	}
 
 	if result.StructuredContent != nil {
