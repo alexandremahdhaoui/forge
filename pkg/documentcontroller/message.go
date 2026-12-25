@@ -45,7 +45,7 @@ func (t text) shownText(value *yaml.Node) string {
 		return ""
 	}
 
-	return allowlist.WithoutLogin(value.Value)
+	return allowlist.TextWithoutLogin(value.Value, "")
 }
 
 func withSpace(word string) string {
