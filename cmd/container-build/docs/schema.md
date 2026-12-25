@@ -22,7 +22,7 @@ Build container images using Docker, Podman, or Kaniko
 
 - **Type:** `array of `
 - **Required:** No
-- **Description:** Dependency detectors that name the files of the image. forge skips the build when none of these files changed (optional)
+- **Description:** Dependency detectors that run after the build. container-build records the files that they name in the artifact store. forge still builds the image every time (optional)
 
 ### `dockerfile`
 
