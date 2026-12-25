@@ -113,7 +113,12 @@ func documentOfFile(path string, denied error) FileDocument {
 		return FileDocument{File: path, Document: api.ForgeDev, Schema: "Config"}
 	}
 
-	cells, _ := cellsThatRead(path)
+	var cells []cellOfFile
+
+	config, errOfConfig := loadConfig()
+	if errOfConfig == nil {
+		cells, _ = cellsThatRead(resolvedPath(path), &config)
+	}
 
 	at := slices.IndexFunc(cells, func(cell cellOfFile) bool { return cell.isWiring && cell.generator != "" })
 	if at < 0 {

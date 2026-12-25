@@ -28,6 +28,7 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
 const cellFileName = "forge-dev.yaml"
@@ -61,19 +62,7 @@ var askForgeDev = func(cell cellOfFile) (any, error) {
 	return callMCPEngine(command, args, "lint", cell)
 }
 
-func cellsThatRead(path string) ([]cellOfFile, []string) {
-	file := resolvedPath(path)
-	dir := filepath.Dir(file)
-
-	if filepath.Base(file) == cellFileName {
-		return []cellOfFile{{Src: dir, Path: file}}, nil
-	}
-
-	config, err := loadConfig()
-	if err != nil {
-		return nil, []string{fmt.Sprintf("forge finds the cell of %s through the build entries, and reading them failed: %v", path, err)}
-	}
-
+func cellsThatRead(file string, config *forge.Spec) ([]cellOfFile, []string) {
 	var (
 		cells    []cellOfFile
 		warnings []string
@@ -100,15 +89,12 @@ func cellsThatRead(path string) ([]cellOfFile, []string) {
 		}
 	}
 
-	if len(cells) > 0 {
-		return cells, warnings
+	dir := filepath.Dir(file)
+	if beside, err := readCell(dir); len(cells) == 0 && err == nil && beside != nil {
+		cells = append(cells, cellOfFile{Src: dir, generator: beside.Generator})
 	}
 
-	if beside, err := readCell(dir); err == nil && beside != nil {
-		return []cellOfFile{{Src: dir, generator: beside.Generator}}, warnings
-	}
-
-	return nil, append(warnings, fmt.Sprintf("no build entry has a cell that reads %s, so forge lints nothing", path))
+	return cells, warnings
 }
 
 func readCell(src string) (*cellDeclaration, error) {
@@ -166,19 +152,47 @@ func resolvedPath(path string) string {
 
 func lintCells(path string, unsaved *string) (LintOutput, error) {
 	output := LintOutput{Findings: []documenttypes.Finding{}}
+	nobodyLints := fmt.Sprintf("no build entry and no test stage can lint %s", path)
+	file := resolvedPath(path)
+	cells, stages := []cellOfFile{{Src: filepath.Dir(file), Path: file}}, []forge.TestSpec{}
 
-	cells, warnings := cellsThatRead(path)
-	output.Warnings = warnings
+	var config *forge.Spec
 
-	if len(cells) == 0 {
+	if filepath.Base(file) != cellFileName {
+		read, err := loadConfig()
+		if err != nil {
+			output.Warnings = []string{fmt.Sprintf("forge finds the cell of %s through the build entries, and reading them failed: %v", path, err)}
+
+			return output, nil
+		}
+
+		config = &read
+		cells, output.Warnings = cellsThatRead(file, config)
+		stages = stagesThatRead(file, config)
+	}
+
+	if len(cells)+len(stages) == 0 {
+		output.Warnings = append(output.Warnings, nobodyLints)
+
 		return output, nil
 	}
 
 	if err := errors.Join(checkEnginesMayStart(path), installEngineRegistry()); err != nil {
-		output.Warnings = append(output.Warnings, fmt.Sprintf("forge starts no engine here, so forge-dev lints nothing: %v", err))
+		output.Warnings = append(output.Warnings, fmt.Sprintf("forge starts no engine here, so it lints nothing: %v", err))
 
 		return output, nil
 	}
+
+	ofStages, isLintedByAStage, err := findingsOfStages(stages, config, file, unsaved)
+	if err != nil {
+		return output, fmt.Errorf("linting %s with %w", path, err)
+	}
+
+	if len(cells) == 0 && !isLintedByAStage {
+		output.Warnings = append(output.Warnings, nobodyLints)
+	}
+
+	output.Findings = append(output.Findings, ofStages...)
 
 	for _, cell := range cells {
 		question := cellOfFile{Src: cell.Src}
@@ -196,12 +210,12 @@ func lintCells(path string, unsaved *string) (LintOutput, error) {
 			return output, fmt.Errorf("linting the cell %s with forge-dev: %w", cell.Src, err)
 		}
 
-		for _, finding := range findings {
-			if resolvedPath(finding.Path) == resolvedPath(path) {
-				finding.Path = path
-			}
+		output.Findings = append(output.Findings, findings...)
+	}
 
-			output.Findings = append(output.Findings, finding)
+	for i := range output.Findings {
+		if resolvedPath(output.Findings[i].Path) == file {
+			output.Findings[i].Path = path
 		}
 	}
 
@@ -222,6 +236,10 @@ func findingsOfCell(cell cellOfFile) ([]documenttypes.Finding, error) {
 		return nil, err
 	}
 
+	return findingsIn(answer)
+}
+
+func findingsIn(answer any) ([]documenttypes.Finding, error) {
 	content, err := json.Marshal(answer)
 	if err != nil {
 		return nil, fmt.Errorf("reading the answer: %w", err)

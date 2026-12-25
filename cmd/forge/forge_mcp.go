@@ -281,7 +281,7 @@ func runMCPServer() error {
 
 	mcpserver.RegisterTool(server, &mcp.Tool{
 		Name:        "lint",
-		Description: "Lint one file of forge. Compares forge.yaml with its OpenAPI document and the documents of its engines. Passes forge-dev.yaml and the spec files of a cell to forge-dev, forge-factory.yaml to forge-factory and forge-ci.yaml to forge-ci. Returns every mistake with line, column and repair. Takes the unsaved text of an editor, writes nothing and runs no config-validate.",
+		Description: "Lint one file of forge. Compares forge.yaml with its OpenAPI document and the documents of its engines. Passes forge-dev.yaml and the spec files of a cell to forge-dev, a file named in the spec of a test stage to the runner of the stage, forge-factory.yaml to forge-factory and forge-ci.yaml to forge-ci. Returns every mistake with line, column and repair. Takes the unsaved text of an editor, writes nothing and runs no config-validate.",
 	}, handleLintTool)
 
 	// Register docs-list tool

@@ -32,14 +32,15 @@ shape, so forge-factory checks inputs without knowing kinds.
 
 A contract kind names the contract the engine implements. Its tools,
 their inputs and their outputs belong to that contract, so the file
-declares none of them. A builder may declare more tools in
-`layout.tools`, and forge-dev refuses the names `build` and `buildBatch`
-there. Every other contract kind refuses `layout.tools`.
+declares none of them. A builder and a test-runner may declare more tools
+in `layout.tools`. forge-dev refuses the names `build` and `buildBatch`
+for a builder and the name `run` for a test-runner. Every other contract
+kind refuses `layout.tools`.
 
 | Kind | Handler the author writes |
 |---|---|
 | builder | `Build(ctx, BuildInput, *Spec) ([]Artifact, error)`, and one handler per `layout.tools` entry |
-| test-runner | `Run(ctx, RunInput, *Spec) (*TestReport, error)` |
+| test-runner | `Run(ctx, RunInput, *Spec) (*TestReport, error)`, and one handler per `layout.tools` entry |
 | testenv-subengine | `Create`, `Delete` and `Provides` |
 | dependency-detector | the detect tool registration |
 | mcp-server | one handler per `layout.tools` entry |

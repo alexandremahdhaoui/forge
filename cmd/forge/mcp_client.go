@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -27,6 +28,8 @@ import (
 )
 
 const asLongAsTheCleanupTakes = math.MaxInt64
+
+var errNoTool = errors.New("the engine has no such tool")
 
 func callMCPEngine(command string, args []string, toolName string, params interface{}) (interface{}, error) {
 	ctx, endOfTheProgram := callInProgress, callInProgress
@@ -78,6 +81,10 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 		Arguments: params,
 	})
 	if err != nil {
+		if lacksTheTool(ctx, session, toolName) {
+			err = fmt.Errorf("%w: %w", errNoTool, err)
+		}
+
 		return nil, fmt.Errorf("MCP tool call failed: %w", err)
 	}
 
@@ -94,4 +101,10 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 	}
 
 	return result.StructuredContent, nil
+}
+
+func lacksTheTool(ctx context.Context, session *mcp.ClientSession, toolName string) bool {
+	offered, err := session.ListTools(ctx, nil)
+
+	return err == nil && !slices.ContainsFunc(offered.Tools, func(tool *mcp.Tool) bool { return tool.Name == toolName })
 }

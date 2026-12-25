@@ -139,7 +139,7 @@ func TestTheToolLintSaysWhenNoCellGetsTheTextOfAFile(t *testing.T) {
 	withForgeDev(t, func(cellOfFile) (any, error) { return findingIn(dir + "/tool/wiring.yaml"), nil })
 
 	output := lint(t, LintInput{CWD: dir, Path: "orphan/cli.yaml"})
-	require.Equal(t, []string{"no build entry has a cell that reads orphan/cli.yaml, so forge lints nothing"}, output.Warnings)
+	require.Equal(t, []string{"no build entry and no test stage can lint orphan/cli.yaml"}, output.Warnings)
 
 	unsaved := "unsaved: true\n"
 	output = lint(t, LintInput{CWD: dir, Path: "tool/controllers.yaml", Text: &unsaved})
@@ -169,7 +169,7 @@ func TestTheToolLintFindsTheProjectOfAnAbsolutePath(t *testing.T) {
 
 	inBoth := dir + "/api/memo.v1.yaml"
 	output = lint(t, LintInput{Path: inBoth})
-	require.Equal(t, []string{"no build entry has a cell that reads " + inBoth + ", so forge lints nothing"}, output.Warnings, "the project nearest to the file counts")
+	require.Equal(t, []string{"no build entry and no test stage can lint " + inBoth}, output.Warnings, "the project nearest to the file counts")
 
 	output = lint(t, LintInput{CWD: dir, Path: inBoth})
 	require.Empty(t, output.Warnings, "the given project counts before the nearest one")
@@ -201,7 +201,7 @@ func TestTheToolLintStartsNoForgeDevInADeniedRepository(t *testing.T) {
 
 	require.Empty(t, *asked)
 	require.Empty(t, output.Findings)
-	require.Contains(t, output.Warnings[0], "forge starts no engine here, so forge-dev lints nothing")
+	require.Contains(t, output.Warnings[0], "forge starts no engine here, so it lints nothing")
 }
 
 func TestTheToolLintRefusesAGeneratedFileByName(t *testing.T) {
