@@ -168,7 +168,7 @@ func validateEngineSpec(engine startOfEngine, ref engineReference, forgeSpec *fo
 }
 
 func envFileDidNotRun(spec *forge.Spec) string {
-	return fmt.Sprintf("a check does not run %s. Set a variable that a check needs in your shell", cmp.Or(spec.EnvFile, ".envrc"))
+	return fmt.Sprintf("forge did not run %s here. Set a variable that the engine needs in your shell", cmp.Or(spec.EnvFile, ".envrc"))
 }
 
 func parseConfigValidateOutput(result interface{}) (*mcptypes.ConfigValidateOutput, error) {

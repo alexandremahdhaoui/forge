@@ -23,7 +23,7 @@ components:
     Spec:
       type: object
       description: forge-dev has no setting in forge.yaml. The file forge-dev.yaml in the directory of src holds every setting.
-    CheckInput:
+    LintInput:
       type: object
       required:
         - src
@@ -38,7 +38,7 @@ components:
         text:
           type: string
           description: Unsaved text of the file in path
-    CheckOutput:
+    LintOutput:
       type: object
       required:
         - findings

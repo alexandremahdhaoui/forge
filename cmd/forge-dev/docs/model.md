@@ -125,11 +125,11 @@ refusals:
   of the first document of the cell in the order wiring, proto, openapi.
 - A generator that does not start is marked at the key `generator`.
 
-## The tool check
+## The tool lint
 
-The tool `check` of forge-dev does everything that a build does and writes
+The tool `lint` of forge-dev does everything that a build does and writes
 nothing. A build collects all files in memory and writes them after the last
-generator answered. A check stops before the writing, so both give the same
+generator answered. The tool stops before the writing, so both give the same
 refusals.
 
 - `src` names the directory of `forge-dev.yaml`.

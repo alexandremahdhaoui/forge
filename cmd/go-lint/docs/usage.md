@@ -35,22 +35,22 @@ forge test run lint
 
 | Environment Variable | Description | Default |
 |---------------------|-------------|---------|
-| `GOLANGCI_LINT_VERSION` | Version of golangci-lint to use | `v2.13.1` |
+| `GOLANGCI_LINT_VERSION` | Version of golangci-lint to use | The version in the next section |
 
 ## Which version of golangci-lint runs?
 
-go-lint runs golangci-lint v2.13.1. Two machines with the same go-lint therefore find the same problems.
+go-lint runs golangci-lint v2.16.0. Two machines with the same go-lint therefore find the same problems.
 
 | Your machine | What go-lint does |
 |---|---|
-| `PATH` has golangci-lint v2.13.1 | It runs this program. |
-| `PATH` has no golangci-lint | It downloads v2.13.1 with `go run`. |
+| `PATH` has golangci-lint with this version | It runs this program. |
+| `PATH` has no golangci-lint | It downloads this version with `go run`. |
 | `PATH` has another version | It refuses the program and names both versions. |
 
-The former default was v2.6.0, and go-lint ran every version that it found in `PATH`. Pick one of two ways after the update:
+An update of forge can bring a new version of golangci-lint. Pick one of two ways when go-lint refuses your program:
 
-- Take the new version with `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1`. The new version can find problems that the former one did not know.
-- Keep your version with `GOLANGCI_LINT_VERSION=v2.6.0` in the environment of forge, for example in `.envrc`.
+- Take the new version with the command `go install` in the message of go-lint. The new version can find problems that the former one did not know.
+- Keep your version with the variable `GOLANGCI_LINT_VERSION` in the environment of forge, for example in `.envrc`. The message of go-lint names the value.
 
 ## How do I configure linters?
 

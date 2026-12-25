@@ -22,10 +22,10 @@ openapi:
 
 layout:
   tools:
-    - name: check
-      description: Check one cell. Does everything that a build does and writes nothing. Returns every refusal with file, line and column.
-      input: CheckInput
-      output: CheckOutput
+    - name: lint
+      description: Lint one cell. Does everything that a build does and writes nothing. Returns every refusal with file, line and column.
+      input: LintInput
+      output: LintOutput
 
 generate:
   packageName: main

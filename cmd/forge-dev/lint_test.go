@@ -79,10 +79,10 @@ func writeCellWithEveryDocument(t *testing.T) string {
 	return writeCell(t, map[string]string{"hello.proto": "syntax = \"proto3\";\n", "wiring.yaml": wiringWithAMistake})
 }
 
-func checkCell(t *testing.T, input CheckInput) []string {
+func lintCell(t *testing.T, input LintInput) []string {
 	t.Helper()
 
-	output, err := Check(context.Background(), input)
+	output, err := Lint(context.Background(), input)
 	require.NoError(t, err)
 
 	lines := make([]string, len(output.Findings))
@@ -100,7 +100,7 @@ func requireTheSameRefusals(t *testing.T, dir string, want ...string) {
 		want[i] = dir + "/" + want[i]
 	}
 
-	require.Equal(t, want, checkCell(t, CheckInput{Src: dir}))
+	require.Equal(t, want, lintCell(t, LintInput{Src: dir}))
 
 	_, err := generate(context.Background(), mcptypes.BuildInput{Name: "fixture", Src: dir, Engine: "forge://forge-dev"})
 	require.ErrorContains(t, err, strings.Join(want, "\n"))
@@ -133,7 +133,7 @@ func answerRefusals(refusals ...any) map[string]any {
 	return map[string]any{"refusals": refusals}
 }
 
-func TestABuildAndACheckPlaceEveryRefusalOfAGeneratorOnTheSameLine(t *testing.T) {
+func TestABuildAndTheToolLintPlaceEveryRefusalOfAGeneratorOnTheSameLine(t *testing.T) {
 	dir := writeCellWithEveryDocument(t)
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerRefusals(
 		refusal("wiring", "the key knd is unknown, write kind", "ports", "store", "knd"),
@@ -185,7 +185,7 @@ func TestAGeneratorThatDoesNotStartIsMarkedAtItsKey(t *testing.T) {
 		"forge-dev.yaml:3:1: generator: calling generator forge://example.com/org/gui-gen/engines/gui-gen: connection closed")
 }
 
-func TestABuildAndACheckPlaceEveryMistakeOfTheCellOnTheSameLine(t *testing.T) {
+func TestABuildAndTheToolLintPlaceEveryMistakeOfTheCellOnTheSameLine(t *testing.T) {
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))})
 
 	engine := "name: fixture-engine\nkind: %s\nversion: 0.1.0\nopenapi:\n  specPath: ./spec.openapi.yaml\n%sgenerate:\n  packageName: main\n"
@@ -252,25 +252,25 @@ func TestACellWithoutItsUsageTextIsRefusedAtTheStartOfForgeDevYaml(t *testing.T)
 	requireTheSameRefusals(t, dir, "forge-dev.yaml:1:1: docs/usage.md is required but not found at "+dir+"/docs/usage.md")
 }
 
-func TestACheckHandsTheUnsavedTextOfEachFileToTheGenerator(t *testing.T) {
+func TestTheToolLintHandsTheUnsavedTextOfEachFileToTheGenerator(t *testing.T) {
 	dir := writeCellWithEveryDocument(t)
 	stub := &stubGeneratorCaller{answer: answerRefusals(refusal("wiring", "the key knd is unknown", "ports", "store", "knd"))}
 	withStubGenerator(t, stub)
 
 	unsaved := "ports:\n  store:\n    knd: x\n"
 	require.Equal(t, []string{dir + "/wiring.yaml:3:5: the key knd is unknown"},
-		checkCell(t, CheckInput{Src: dir, Path: filepath.Join(dir, "wiring.yaml"), Text: unsaved}))
+		lintCell(t, LintInput{Src: dir, Path: filepath.Join(dir, "wiring.yaml"), Text: unsaved}))
 	require.Equal(t, unsaved, stub.model.WiringSpec)
 
 	require.Equal(t, []string{dir + `/forge-dev.yaml:1:1: the key "generate" is missing, add generate`},
-		checkCell(t, CheckInput{Src: dir, Path: filepath.Join(dir, "forge-dev.yaml"), Text: "name: a\nkind: b\nversion: 0.1.0\n"})[:1])
+		lintCell(t, LintInput{Src: dir, Path: filepath.Join(dir, "forge-dev.yaml"), Text: "name: a\nkind: b\nversion: 0.1.0\n"})[:1])
 
 	stub.answer = answerFiles(headeredFile("zz_generated_a.rs"))
-	checkCell(t, CheckInput{Src: dir, Path: filepath.Join(dir, "spec.openapi.yaml"), Text: minimalSpec + "# unsaved\n"})
+	lintCell(t, LintInput{Src: dir, Path: filepath.Join(dir, "spec.openapi.yaml"), Text: minimalSpec + "# unsaved\n"})
 	require.Contains(t, stub.model.OpenAPISpec, "# unsaved")
 }
 
-func TestACheckWritesAndRemovesNothing(t *testing.T) {
+func TestTheToolLintWritesAndRemovesNothing(t *testing.T) {
 	dir := writeCellWithEveryDocument(t)
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_old.rs"))})
 
@@ -280,11 +280,11 @@ func TestACheckWritesAndRemovesNothing(t *testing.T) {
 	before := contentOf(t, dir)
 
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("deep/zz_generated_new.rs"))})
-	require.Empty(t, checkCell(t, CheckInput{Src: dir}))
+	require.Empty(t, lintCell(t, LintInput{Src: dir}))
 	require.Equal(t, before, contentOf(t, dir))
 
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerRefusals(refusal("wiring", "no"))})
-	require.Len(t, checkCell(t, CheckInput{Src: dir}), 1)
+	require.Len(t, lintCell(t, LintInput{Src: dir}), 1)
 	require.Equal(t, before, contentOf(t, dir))
 }
 
@@ -309,7 +309,7 @@ func TestAWrongAnswerOfAGeneratorIsNamedAtTheStartOfForgeDevYaml(t *testing.T) {
 	} {
 		withStubGenerator(t, &stubGeneratorCaller{answer: answer})
 
-		found := checkCell(t, CheckInput{Src: dir})
+		found := lintCell(t, LintInput{Src: dir})
 		require.Len(t, found, 1)
 		require.Contains(t, found[0], "forge-dev.yaml:1:1: ")
 		require.Contains(t, found[0], want)
@@ -320,7 +320,7 @@ func TestAGeneratorOutsideOfTheAllowListIsMarkedAtItsKeyAndNeverStarts(t *testin
 	dir := writeCellWithEveryDocument(t)
 	allowlisttest.Allow(t, dir)
 
-	found := checkCell(t, CheckInput{Src: dir})
+	found := lintCell(t, LintInput{Src: dir})
 
 	require.Len(t, found, 1)
 	require.Contains(t, found[0], dir+"/forge-dev.yaml:3:1: generator: resolving generator forge://example.com/org/gui-gen/engines/gui-gen: forge does not start")
@@ -333,7 +333,7 @@ func TestNoRefusalShowsTheLoginInTheAddressOfAGenerator(t *testing.T) {
 		text := strings.Replace(cellWithEveryDocument, "forge://example.com", scheme+"user:SECRET@example.com", 1)
 		require.NoError(t, os.WriteFile(path, []byte(text), 0o600))
 
-		found := checkCell(t, CheckInput{Src: dir})
+		found := lintCell(t, LintInput{Src: dir})
 
 		require.Len(t, found, 1)
 		require.Contains(t, found[0], scheme+"example.com/org/gui-gen/engines/gui-gen")
@@ -341,19 +341,19 @@ func TestNoRefusalShowsTheLoginInTheAddressOfAGenerator(t *testing.T) {
 	}
 }
 
-func TestACheckStartsNoGeneratorInADirectoryOutsideOfTheAllowList(t *testing.T) {
+func TestTheToolLintStartsNoGeneratorInADirectoryOutsideOfTheAllowList(t *testing.T) {
 	dir := writeCellWithEveryDocument(t)
 	allowlisttest.Allow(t, "example.com")
 
 	stub := &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))}
 	withStubGenerator(t, stub)
 
-	_, err := Check(context.Background(), CheckInput{Src: dir})
+	_, err := Lint(context.Background(), LintInput{Src: dir})
 	require.ErrorContains(t, err, "forge-dev starts no generator for "+dir)
 	require.Empty(t, stub.model)
 }
 
-func TestAWrongByteInASavedFileIsRefusedByTheBuildAndTheCheck(t *testing.T) {
+func TestAWrongByteInASavedFileIsRefusedByTheBuildAndTheToolLint(t *testing.T) {
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))})
 
 	for name, text := range map[string]string{"spec.openapi.yaml": minimalSpec, "forge-dev.yaml": cellWithEveryDocument} {
@@ -364,11 +364,11 @@ func TestAWrongByteInASavedFileIsRefusedByTheBuildAndTheCheck(t *testing.T) {
 	}
 }
 
-func TestACheckRefusesTheTextOfAFileThatTheCellDoesNotRead(t *testing.T) {
+func TestTheToolLintRefusesTheTextOfAFileThatTheCellDoesNotRead(t *testing.T) {
 	dir := writeCellWithEveryDocument(t)
 	withStubGenerator(t, &stubGeneratorCaller{answer: answerFiles(headeredFile("zz_generated_a.rs"))})
 
-	_, err := Check(context.Background(), CheckInput{Src: dir, Path: filepath.Join(dir, "other.yaml"), Text: "a: 1\n"})
+	_, err := Lint(context.Background(), LintInput{Src: dir, Path: filepath.Join(dir, "other.yaml"), Text: "a: 1\n"})
 	require.ErrorContains(t, err, "the cell "+dir+" reads no file "+dir+"/other.yaml")
 }
 

@@ -28,7 +28,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTheToolCheckAndForgeFactoryGiveTheSameRefusalForForgeFactoryYaml(t *testing.T) {
+func TestTheToolLintAndForgeFactoryGiveTheSameRefusalForForgeFactoryYaml(t *testing.T) {
 	u := newUniverse(t)
 	valid := factoryYaml(map[string]string{"tool-a": "git@example.com:x/tool-a.git"}, "", false)
 
@@ -52,7 +52,7 @@ func TestTheToolCheckAndForgeFactoryGiveTheSameRefusalForForgeFactoryYaml(t *tes
 		require.NoError(t, err)
 
 		answer, err := session.CallTool(context.Background(), &mcp.CallToolParams{
-			Name: "check", Arguments: map[string]any{"path": "forge-factory.yaml"},
+			Name: "lint", Arguments: map[string]any{"path": "forge-factory.yaml"},
 		})
 		require.NoError(t, err)
 		require.NoError(t, session.Close())
