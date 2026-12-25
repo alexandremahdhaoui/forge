@@ -76,6 +76,7 @@ go-lint runs golangci-lint v2.16.0. Two machines with the same go-lint therefore
 | Your machine | What go-lint does |
 |---|---|
 | `PATH` has golangci-lint with this version | It runs this program. |
+| `PATH` has this version, and an older Go than the Go of your repository built it | It downloads this version with `go run`, because golangci-lint refuses code of a newer Go. |
 | `PATH` has no golangci-lint | It downloads this version with `go run`. |
 | `PATH` has another version | It refuses the program and names both versions. |
 

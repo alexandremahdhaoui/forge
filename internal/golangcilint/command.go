@@ -17,9 +17,11 @@ package golangcilint
 import (
 	"cmp"
 	"fmt"
+	"go/version"
 	"os"
 	"os/exec"
 	"regexp"
+	"strings"
 
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 )
@@ -31,45 +33,80 @@ const (
 	module          = "github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
 )
 
-var writtenVersion = regexp.MustCompile(`has version v?(\S+)`)
+var writtenVersion = regexp.MustCompile(`has version v?(\S+)(?: built with (go\S+))?`)
 
 func Command(args ...string) (*exec.Cmd, error) {
-	wanted := os.Getenv(versionVariable)
-	download := exec.Command("go", append([]string{"run", module + "@" + cmp.Or(wanted, Version)}, args...)...)
+	chosen := os.Getenv(versionVariable)
+	wanted := cmp.Or(chosen, Version)
 
 	path, err := exec.LookPath("golangci-lint")
 	if err != nil {
-		return download, nil
+		return download(wanted, args)
 	}
 
-	found, err := versionOf(path)
+	found, builtWith, err := versionOf(path)
 	if err != nil {
 		return nil, err
 	}
 
-	switch {
-	case found == cmp.Or(wanted, Version):
-		return exec.Command(path, args...), nil
-	case wanted != "":
-		return download, nil
-	default:
+	if found != wanted && chosen == "" {
 		return nil, fmt.Errorf("golangci-lint %s stands at %s and forge runs %s, install %s with \"go install %s@%s\", or set %s=%s to keep your version",
 			found, path, Version, Version, module, Version, versionVariable, found)
 	}
+
+	if found != wanted {
+		return download(wanted, args)
+	}
+
+	if builtWith == "" {
+		return exec.Command(path, args...), nil
+	}
+
+	needed, err := goOfTheRepository()
+	if err != nil {
+		return nil, err
+	}
+
+	if version.Compare(version.Lang(builtWith), version.Lang(needed)) < 0 {
+		return download(wanted, args)
+	}
+
+	return exec.Command(path, args...), nil
 }
 
-func versionOf(path string) (string, error) {
+func download(wanted string, args []string) (*exec.Cmd, error) {
+	needed, err := goOfTheRepository()
+	if err != nil {
+		return nil, err
+	}
+
+	command := exec.Command("go", append([]string{"run", module + "@" + wanted}, args...)...)
+	command.Env = append(os.Environ(), "GOTOOLCHAIN="+needed+"+auto")
+
+	return command, nil
+}
+
+func goOfTheRepository() (string, error) {
+	answer, err := exec.Command("go", "env", "GOVERSION").Output()
+	if err != nil {
+		return "", fmt.Errorf("asking go for the version that this repository needs: %w", err)
+	}
+
+	return strings.TrimSpace(string(answer)), nil
+}
+
+func versionOf(path string) (found, builtWith string, err error) {
 	answer, err := exec.Command(path, "--version").Output()
 	if err != nil {
-		return "", fmt.Errorf("asking %s for its version: %w", path, err)
+		return "", "", fmt.Errorf("asking %s for its version: %w", path, err)
 	}
 
-	version := writtenVersion.FindSubmatch(answer)
-	if version == nil {
-		return "", fmt.Errorf("asking %s for its version: the answer %q names no version", path, answer)
+	written := writtenVersion.FindSubmatch(answer)
+	if written == nil {
+		return "", "", fmt.Errorf("asking %s for its version: the answer %q names no version", path, answer)
 	}
 
-	return "v" + string(version[1]), nil
+	return "v" + string(written[1]), string(written[2]), nil
 }
 
 func HasSettings() (bool, error) {

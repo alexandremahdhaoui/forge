@@ -65,6 +65,8 @@ func TestCommandRunsOneVersion(t *testing.T) {
 				programInPath(t, "echo 'golangci-lint has version "+test.inPath+" built with go1.26.5 from (unknown)'")
 			}
 
+			repositoryNeedsGo(t, "go1.26.7")
+
 			command, err := Command("fmt")
 			require.NoError(t, err)
 
@@ -72,6 +74,24 @@ func TestCommandRunsOneVersion(t *testing.T) {
 			assert.Equal(t, test.want, command.Args)
 		})
 	}
+}
+
+func repositoryNeedsGo(t *testing.T, version string) {
+	t.Helper()
+
+	script := "#!/bin/sh\n[ \"$*\" = 'env GOVERSION' ] && echo " + version + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(os.Getenv("PATH"), "go"), []byte(script), 0o755))
+}
+
+func TestAProgramThatAnOlderGoBuiltGetsReplacedByADownloadThatTheGoOfTheRepositoryBuilds(t *testing.T) {
+	t.Setenv(versionVariable, "")
+	programInPath(t, "echo 'golangci-lint has version "+Version+" built with go1.26.5 from abc'")
+	repositoryNeedsGo(t, "go1.27.5")
+
+	command, err := Command("run")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"go", "run", module + "@" + Version, "run"}, command.Args)
+	assert.Contains(t, command.Env, "GOTOOLCHAIN=go1.27.5+auto")
 }
 
 func TestAnotherVersionInPathIsRefusedWithBothNumbers(t *testing.T) {
