@@ -27,16 +27,27 @@ func TestForgeAcceptsEveryKeyThatAGuideShows(t *testing.T) {
 	assert.Greater(t, TestEveryGuide(t, "../.."), 50)
 }
 
+var enginesOfForge = []engineHome{{module: "github.com/alexandremahdhaoui/forge", directory: "../.."}}
+
+func TestTheGuidesOfOneRepositoryKeepTheEnginesOfAnotherOneUnchecked(t *testing.T) {
+	block := "- name: a\n  src: .\n  engine: forge://github.com/a/b/cmd/go-build\n  spec:\n    planted: x\n"
+
+	forgeYAML, isForgeYAML := completed(block)
+	require.True(t, isForgeYAML)
+	assert.Empty(t, mistakesOfAnExample(block, forgeYAML, enginesOfForge))
+}
+
 func TestTheCheckOfTheGuidesFindsEachMistake(t *testing.T) {
 	for block, want := range map[string]string{
-		"- name: a\n  src: .\n  engine: forge://go-build\n  spec:\n    planted: x\n":                      `the key "planted" is unknown`,
-		"- name: a\n  src: .\n  engine: forge://github.com/a/b/cmd/go-build\n  planted: x\n":              `the key "planted" is unknown`,
-		"engines:\n  - alias: a\n    type: testenv\n    testenv:\n      - engine: forge://testenv-kind\n": "forge://testenv-kind: forge no longer has the engine testenv-kind",
+		"- name: a\n  src: .\n  engine: forge://go-build\n  spec:\n    planted: x\n":                                                 `the key "planted" is unknown`,
+		"- name: a\n  src: .\n  engine: forge://github.com/alexandremahdhaoui/forge/cmd/go-build@v0.60.0\n  spec:\n    planted: x\n": `the key "planted" is unknown`,
+		"- name: a\n  src: .\n  engine: forge://github.com/a/b/cmd/go-build\n  planted: x\n":                                         `the key "planted" is unknown`,
+		"engines:\n  - alias: a\n    type: testenv\n    testenv:\n      - engine: forge://testenv-kind\n":                            "forge://testenv-kind: forge no longer has the engine testenv-kind",
 	} {
 		forgeYAML, isForgeYAML := completed(block)
 		require.True(t, isForgeYAML)
 
-		mistakes := mistakesOfAnExample(block, forgeYAML, []string{"../../cmd"})
+		mistakes := mistakesOfAnExample(block, forgeYAML, enginesOfForge)
 		require.Len(t, mistakes, 1, block)
 		assert.Contains(t, mistakes[0], want)
 	}

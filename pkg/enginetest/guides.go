@@ -28,6 +28,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/modfile"
 	"gopkg.in/yaml.v3"
 
 	"github.com/alexandremahdhaoui/forge/api"
@@ -49,7 +50,7 @@ var (
 func TestEveryGuide(t *testing.T, repoRoot string) (examples int) {
 	t.Helper()
 
-	engines := schemaDirectories(t, repoRoot)
+	homes := homesOfEngines(t, repoRoot)
 
 	require.NoError(t, filepath.WalkDir(repoRoot, func(guide string, entry fs.DirEntry, err error) error {
 		switch {
@@ -75,7 +76,7 @@ func TestEveryGuide(t *testing.T, repoRoot string) (examples int) {
 				examples++
 			}
 
-			for _, mistake := range mistakesOfAnExample(block, forgeYAML, engines) {
+			for _, mistake := range mistakesOfAnExample(block, forgeYAML, homes) {
 				assert.Fail(t, "a guide shows what forge refuses", "%s:%d: %s", guide, line, mistake)
 			}
 		}
@@ -88,19 +89,31 @@ func TestEveryGuide(t *testing.T, repoRoot string) (examples int) {
 	return examples
 }
 
-func schemaDirectories(t *testing.T, repoRoot string) []string {
+type engineHome struct {
+	module, directory string
+}
+
+func homesOfEngines(t *testing.T, repoRoot string) []engineHome {
 	t.Helper()
 
-	question := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}", "github.com/alexandremahdhaoui/forge")
+	const forgeModule = "github.com/alexandremahdhaoui/forge"
+
+	goMod, err := os.ReadFile(filepath.Join(repoRoot, "go.mod"))
+	require.NoError(t, err)
+
+	question := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}", forgeModule)
 	question.Dir = repoRoot
 
 	forge, err := question.Output()
 	require.NoError(t, err, "asking go for the directory of the module forge")
 
-	return []string{filepath.Join(repoRoot, "cmd"), filepath.Join(strings.TrimSpace(string(forge)), "cmd")}
+	return []engineHome{
+		{module: modfile.ModulePath(goMod), directory: repoRoot},
+		{module: forgeModule, directory: strings.TrimSpace(string(forge))},
+	}
 }
 
-func mistakesOfAnExample(block, forgeYAML string, engines []string) []string {
+func mistakesOfAnExample(block, forgeYAML string, homes []engineHome) []string {
 	var mistakes []string
 
 	for _, address := range addressOfAnEngine.FindAllString(block, -1) {
@@ -114,7 +127,7 @@ func mistakesOfAnExample(block, forgeYAML string, engines []string) []string {
 	}
 
 	source := documenttypes.Source{Text: forgeYAML, Document: documentcontroller.ReadDocument("forge.v1.yaml", api.Forge), Schema: "Spec"}
-	documentOfTheEngine := func(address string) (*documenttypes.Document, error) { return documentIn(engines, address) }
+	documentOfTheEngine := func(address string) (*documenttypes.Document, error) { return documentIn(homes, address) }
 
 	for _, finding := range documentcontroller.Check([]documenttypes.Source{source}, documentOfTheEngine) {
 		if slices.Contains(rulesOfAnExample, finding.Rule) && !keyOfTheTestenv.MatchString(finding.Field) {
@@ -125,11 +138,16 @@ func mistakesOfAnExample(block, forgeYAML string, engines []string) []string {
 	return mistakes
 }
 
-func documentIn(engines []string, address string) (*documenttypes.Document, error) {
-	name, _, _ := strings.Cut(path.Base(address), "@")
+func documentIn(homes []engineHome, address string) (*documenttypes.Document, error) {
+	engine, _, _ := strings.Cut(strings.TrimPrefix(address, "forge://"), "@")
+	name := path.Base(engine)
 
-	for _, directory := range engines {
-		schema := filepath.Join(directory, name, "spec.openapi.yaml")
+	for _, home := range homes {
+		if engine != name && engine != home.module+"/cmd/"+name {
+			continue
+		}
+
+		schema := filepath.Join(home.directory, "cmd", name, "spec.openapi.yaml")
 
 		text, err := os.ReadFile(schema)
 		if errors.Is(err, fs.ErrNotExist) {
