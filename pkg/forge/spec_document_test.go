@@ -111,7 +111,7 @@ test:
 func TestASettingThatWouldReachTheEngineWithAnotherMeaningIsRefused(t *testing.T) {
 	for setting, repair := range map[string]string{
 		"<<: *base":                      `forge.yaml:13:7: the key "<<" is unknown, no reader merges keys`,
-		"mode: 0755":                     `forge.yaml:13:13: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 or "0755"`,
+		"mode: 0755":                     `forge.yaml:13:13: the value 0755 is 493 in YAML 1.1 and 755 in YAML 1.2, write 493 to keep the old meaning or "0755" for a text`,
 		"cache: no":                      `forge.yaml:13:14: the value no is false in YAML 1.1`,
 		"x:\n        ? - a\n        : c": `forge.yaml:14:13: the value is no string`,
 	} {

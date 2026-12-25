@@ -129,4 +129,4 @@ Run as pre-commit check or in CI to ensure:
 ## See Also
 
 - [go-test MCP Server](../go-test/MCP.md)
-- [Test Documentation](../../docs/test-runner-guide.md)
+- [Test Documentation](../../docs/user/testing.md)

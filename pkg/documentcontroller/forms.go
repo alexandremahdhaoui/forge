@@ -15,6 +15,7 @@
 package documentcontroller
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -27,33 +28,45 @@ import (
 )
 
 func (c *checker) checkForms(node *yaml.Node, at position) {
+	if message := cmp.Or(c.wrongTagMessage(node), oldMeaningMessage(node)); message != "" {
+		c.reportForm(node, at, documenttypes.RuleWrongType, message)
+	}
+
 	switch node.Kind {
-	case yaml.ScalarNode:
-		if message := formMessage(node); message != "" {
-			c.reportForm(node, at, documenttypes.RuleWrongType, message)
-		}
 	case yaml.SequenceNode:
 		for i, entry := range node.Content {
 			c.checkForms(entry, position{keyAbove: at.keyAbove, field: fmt.Sprintf("%s[%d]", at.field, i)})
 		}
 	case yaml.MappingNode:
+		present := map[string]bool{}
 		for i := 0; i+1 < len(node.Content); i += 2 {
-			c.checkEntryForms(node.Content[i], node.Content[i+1], at)
+			c.checkEntryForms(node.Content[i], node.Content[i+1], present, at)
 		}
 	}
 }
 
-func (c *checker) checkEntryForms(key, value *yaml.Node, at position) {
-	key = followed(key)
+func (c *checker) checkEntryForms(key, value *yaml.Node, present map[string]bool, at position) {
+	above := position{keyAbove: at.keyAbove, field: at.field}
 
+	if message := c.wrongTagMessage(key); message != "" {
+		c.reportForm(key, above, documenttypes.RuleWrongType, message)
+	}
+
+	key = followed(key)
 	if key.Kind != yaml.ScalarNode {
-		c.reportForm(key, position{keyAbove: at.keyAbove, field: at.field}, documenttypes.RuleWrongType, wrongTypeMessage(key, "string"))
+		c.reportForm(key, above, documenttypes.RuleWrongType, c.wrongTypeMessage(key, "string"))
 		return
 	}
 
 	inner := position{keyAbove: c.markOf(key, at), hasKey: true, field: joined(at.field, key.Value)}
 
-	if key.ShortTag() == "!!merge" {
+	if present[key.Value] {
+		c.reportForm(key, inner, documenttypes.RuleDuplicateKey, duplicateKeyMessage(key.Value))
+	}
+
+	present[key.Value] = true
+
+	if key.Style == 0 && key.Value == "<<" {
 		c.reportForm(key, inner, documenttypes.RuleUnknownKey, mergeKeyMessage)
 		return
 	}
@@ -71,12 +84,8 @@ func (c *checker) reportForm(node *yaml.Node, at position, rule documenttypes.Ru
 	}
 }
 
-func formMessage(scalar *yaml.Node) string {
-	if scalar.Style&yaml.TaggedStyle != 0 {
-		return wrongTagMessage(scalar)
-	}
-
-	if scalar.Style != 0 {
+func oldMeaningMessage(scalar *yaml.Node) string {
+	if scalar.Kind != yaml.ScalarNode || scalar.Style != 0 {
 		return ""
 	}
 
@@ -90,25 +99,26 @@ func formMessage(scalar *yaml.Node) string {
 		now = decimal(scalar.Value)
 	}
 
-	return fmt.Sprintf(`the value %s is %s in YAML 1.1 and %s in YAML 1.2, write %s or "%s"`, scalar.Value, old, now, old, scalar.Value)
+	return fmt.Sprintf(`the value %s is %s in YAML 1.1 and %s in YAML 1.2, write %s to keep the old meaning or "%s" for a text`, scalar.Value, old, now, old, scalar.Value)
 }
 
-func wrongTagMessage(scalar *yaml.Node) string {
-	kind := taggedKind(scalar.ShortTag())
+func (t text) wrongTagMessage(node *yaml.Node) string {
+	if node.Style&yaml.TaggedStyle == 0 {
+		return ""
+	}
+
+	kind, known := kindsOfTags[node.Tag]
 
 	switch {
-	case tagFits(kind, scalar.Value):
+	case !known:
+		return fmt.Sprintf("the tag %s is unknown, remove %s", node.Tag, node.Tag)
+	case tagFits(kind, node):
 		return ""
-	case kind == documenttypes.Null:
-		return fmt.Sprintf("the value %s is not empty, remove !!null", scalar.Value)
+	case kind == "null":
+		return fmt.Sprintf("the value %sis not empty, remove !!null", withSpace(t.shownText(node)))
 	default:
-		return wrongTypeMessage(scalar, string(kind))
+		return t.wrongTypeMessage(node, kind)
 	}
-}
-
-func tagFits(kind documenttypes.ScalarKind, value string) bool {
-	plain := plainKind(value)
-	return kind == documenttypes.String || kind == plain || kind == documenttypes.Number && plain == documenttypes.Integer
 }
 
 var (
@@ -136,15 +146,4 @@ func readByYAML11(value string) (string, bool) {
 	}
 
 	return digits, digits != value && plainKind(digits) == documenttypes.Number
-}
-
-func decimal(integer string) string {
-	number, ok := numberOf(integer)
-	if !ok {
-		return integer
-	}
-
-	whole, _ := number.Int(nil)
-
-	return whole.String()
 }

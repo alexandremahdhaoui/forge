@@ -128,14 +128,14 @@ func TestAnEngineThatDiedDuringItsCreateIsDeletedAgainUntilItsDeleteSucceeds(t *
 	require.ErrorContains(t, err, "the rollback failed")
 
 	recorded := singleRecordedEnvironment(t, storePath)
-	assert.Equal(t, []string{"forge://two"}, recorded.Subengines)
+	assertSubenginesEqual(t, recorded.Subengines, []string{"forge://two"})
 
 	registry, commands := installFakeEngineRegistry(t, map[engineCall]error{
 		{engine: "forge://two", tool: "delete"}: errors.New("still fails"),
 	})
 	require.ErrorContains(t, commands.cmdDelete(recorded.ID), "still fails")
 	assert.Equal(t, []engineCall{{engine: "forge://two", tool: "delete"}}, registry.calls)
-	assert.Equal(t, []string{"forge://two"}, singleRecordedEnvironment(t, storePath).Subengines)
+	assertSubenginesEqual(t, singleRecordedEnvironment(t, storePath).Subengines, []string{"forge://two"})
 
 	registry, commands = installFakeEngineRegistry(t, nil)
 	require.NoError(t, commands.cmdDelete(recorded.ID))

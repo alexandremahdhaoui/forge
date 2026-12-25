@@ -21,16 +21,42 @@ documents:
         Menu:
           type: object
           properties:
-            dishes: { type: object, x-defines: dish, additionalProperties: { type: object, properties: { minutes: { type: integer } } } }
-            guests: { type: array, items: { type: object, properties: { name: { type: string, x-defines: guest } } } }
+            dishes:
+              type: object
+              x-defines: dish
+              additionalProperties:
+                type: object
+                properties:
+                  minutes:
+                    type: integer
+            guests:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    x-defines: guest
         Week:
           type: object
           properties:
-            monday: { type: string, x-refers: dish }
-            portions: { type: object, x-refers: dish, additionalProperties: { type: integer } }
-            cook: { type: string, x-refers: guest }
-            box: { type: string, x-refers: box }
-            city: { type: string, x-refers: city }
+            monday:
+              type: string
+              x-refers: dish
+            portions:
+              type: object
+              x-refers: dish
+              additionalProperties:
+                type: integer
+            cook:
+              type: string
+              x-refers: guest
+            box:
+              type: string
+              x-refers: box
+            city:
+              type: string
+              x-refers: city
         Controllers:
           type: object
           properties:
@@ -40,27 +66,96 @@ documents:
               additionalProperties:
                 type: object
                 properties:
-                  methods: { type: object, x-defines: controller.method, additionalProperties: { type: object, properties: {} } }
+                  methods:
+                    type: object
+                    x-defines: controller.method
+                    additionalProperties:
+                      type: object
+                      properties: {}
         Commands:
           type: object
           properties:
-            calls: { type: string, x-refers: controller.method }
+            calls:
+              type: string
+              x-refers: controller.method
 cases:
   - name: a_name_of_another_file_is_known
     files:
-      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: { soup: {}, stew: {} }\nguests: [{ name: Ada }]\n" }
-      - { path: week.yaml, document: menu, schema: Week, text: "monday: soup\nportions: { stew: 2 }\ncook: Ada\n" }
+      - path: menu.yaml
+        document: menu
+        schema: Menu
+        text: |
+          dishes:
+            soup: {}
+            stew: {}
+          guests:
+            - name: Ada
+      - path: week.yaml
+        document: menu
+        schema: Week
+        text: |
+          monday: soup
+          portions:
+            stew: 2
+          cook: Ada
   - name: a_wrong_name_names_all_names_in_order
     files:
-      - { path: menu.yaml, document: menu, schema: Menu, text: "dishes: { stew: {}, soup: {} }\n" }
-      - { path: more.yaml, document: menu, schema: Menu, text: "dishes: { bread: {}, soup: {} }\n" }
-      - { path: week.yaml, document: menu, schema: Week, text: "monday: sup\nportions: { stw: 2 }\n" }
+      - path: menu.yaml
+        document: menu
+        schema: Menu
+        text: |
+          dishes:
+            stew: {}
+            soup: {}
+      - path: more.yaml
+        document: menu
+        schema: Menu
+        text: |
+          dishes:
+            bread: {}
+            soup: {}
+      - path: week.yaml
+        document: menu
+        schema: Week
+        text: |
+          monday: sup
+          portions:
+            stw: 2
   - name: a_name_that_nobody_defines
     files:
-      - { path: week.yaml, document: menu, schema: Week, text: "box: a\ncity: b\ncook: c\n" }
+      - path: week.yaml
+        document: menu
+        schema: Week
+        text: |
+          box: a
+          city: b
+          cook: c
   - name: a_name_with_an_owner_is_written_with_its_owner
     files:
-      - { path: controllers.yaml, document: menu, schema: Controllers, text: "controllers:\n  Menu:\n    methods: { checkDocument: {}, guests: {} }\n  Week:\n    methods: { guests: {} }\n" }
-      - { path: right.yaml, document: menu, schema: Commands, text: "calls: Week.guests\n" }
-      - { path: wrong.yaml, document: menu, schema: Commands, text: "calls: Menu.checkDocumnt\n" }
-      - { path: short.yaml, document: menu, schema: Commands, text: "calls: guests\n" }
+      - path: controllers.yaml
+        document: menu
+        schema: Controllers
+        text: |
+          controllers:
+            Menu:
+              methods:
+                checkDocument: {}
+                guests: {}
+            Week:
+              methods:
+                guests: {}
+      - path: right.yaml
+        document: menu
+        schema: Commands
+        text: |
+          calls: Week.guests
+      - path: wrong.yaml
+        document: menu
+        schema: Commands
+        text: |
+          calls: Menu.checkDocumnt
+      - path: short.yaml
+        document: menu
+        schema: Commands
+        text: |
+          calls: guests

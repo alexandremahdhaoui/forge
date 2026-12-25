@@ -16,7 +16,6 @@ package documentcontroller
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -36,12 +35,12 @@ var endOfWrongType = map[string]string{
 
 const mergeKeyMessage = `the key "<<" is unknown, no reader merges keys, write the keys of the other object here`
 
-func wrongTypeMessage(value *yaml.Node, kind string) string {
-	return fmt.Sprintf("the value %sis no %s, %s", withSpace(shownText(value)), kind, endOfWrongType[kind])
+func (t text) wrongTypeMessage(value *yaml.Node, kind string) string {
+	return fmt.Sprintf("the value %sis no %s, %s", withSpace(t.shownText(value)), kind, endOfWrongType[kind])
 }
 
-func shownText(value *yaml.Node) string {
-	if value.Kind != yaml.ScalarNode || strings.Contains(value.Value, "\n") {
+func (t text) shownText(value *yaml.Node) string {
+	if _, inOneLine := t.placeOf(value); !inOneLine || strings.ContainsAny(value.Value, "\r\n") {
 		return ""
 	}
 
@@ -94,8 +93,8 @@ func duplicateKeyMessage(key string) string {
 	return fmt.Sprintf("the key %s stands twice, remove one of them", quoted(key))
 }
 
-func patternMessage(value *yaml.Node, pattern string) string {
-	shown := shownText(value)
+func (t text) patternMessage(value *yaml.Node, pattern string) string {
+	shown := t.shownText(value)
 	if shown != "" {
 		shown = quoted(shown)
 	}
@@ -104,24 +103,14 @@ func patternMessage(value *yaml.Node, pattern string) string {
 }
 
 func boundMessage(value string, bound documenttypes.Bound, size, extreme, more, than string) string {
-	limit := shortest(bound.Text)
+	number, _ := numberOf(bound.Text)
+	limit := number.shown()
 
 	if bound.Exclusive {
 		return fmt.Sprintf("the value %s is too %s, write %s than %s", value, size, than, limit)
 	}
 
 	return fmt.Sprintf("the value %s is too %s, the %s value is %s, write %s or %s", value, size, extreme, limit, limit, more)
-}
-
-func shortest(number string) string {
-	parsed, ok := numberOf(number)
-	if !ok {
-		return number
-	}
-
-	float, _ := parsed.Float64()
-
-	return strconv.FormatFloat(float, 'f', -1, 64)
 }
 
 func lengthMessage(holder, one, many string, count int, side string, bound int) string {

@@ -38,6 +38,10 @@ type fakeEngineRegistry struct {
 }
 
 func (f *fakeEngineRegistry) call(engineURI string, toolName string, params map[string]any) (interface{}, error) {
+	if toolName == "config-validate" {
+		return map[string]any{"valid": true}, nil
+	}
+
 	call := engineCall{engine: engineURI, tool: toolName}
 	f.calls = append(f.calls, call)
 
@@ -87,7 +91,7 @@ func newTestEnvironment(tmpDir string) *forge.TestEnvironment {
 		ID:               "test-integration-20260916-abcdef01",
 		Name:             "integration",
 		Status:           forge.TestStatusCreated,
-		Subengines:       []string{},
+		Subengines:       []forge.SubengineRecord{},
 		TmpDir:           tmpDir,
 		Files:            make(map[string]string),
 		ManagedResources: []string{tmpDir},
@@ -393,7 +397,7 @@ testEnvironments:
 	}
 }
 
-func assertSubenginesEqual(t *testing.T, got []string, want []string) {
+func assertSubenginesEqual(t *testing.T, got []forge.SubengineRecord, want []string) {
 	t.Helper()
 
 	if len(got) != len(want) {
@@ -401,7 +405,7 @@ func assertSubenginesEqual(t *testing.T, got []string, want []string) {
 	}
 
 	for i := range want {
-		if got[i] != want[i] {
+		if got[i].Engine != want[i] {
 			t.Fatalf("expected the record to list %v, got %v", want, got)
 		}
 	}

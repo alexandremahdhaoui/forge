@@ -878,7 +878,7 @@ forge test create-env integration   # Create test environment
 forge test delete-env integration <ENV_ID> # Delete test environment
 ```
 
-See [forge-usage.md](../../docs/forge-usage.md) for complete CLI documentation.
+See [forge-cli.md](../../docs/user/forge-cli.md) for complete CLI documentation.
 
 ## Architecture
 
@@ -908,5 +908,5 @@ The forge MCP server acts as an orchestrator, coordinating multiple specialized 
 - [go-build MCP Server](../go-build/MCP.md)
 - [container-build MCP Server](../container-build/MCP.md)
 - [testenv MCP Server](../testenv/MCP.md)
-- [Forge CLI Documentation](../../docs/forge-usage.md)
+- [Forge CLI Documentation](../../docs/user/forge-cli.md)
 - [Forge Design Document](../../DESIGN.md)

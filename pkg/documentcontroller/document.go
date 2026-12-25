@@ -36,6 +36,8 @@ var wordsWithoutCheck = map[string]bool{
 	"deprecated": true, "readOnly": true, "writeOnly": true, "externalDocs": true,
 }
 
+var discriminatorWords = []string{"mapping", "propertyName"}
+
 var operationMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 type reference struct {
@@ -129,7 +131,7 @@ func (r *documentReader) hasType(node *yaml.Node, field, kind string) bool {
 		return true
 	}
 
-	r.refuse(node, field, wrongTypeMessage(node, kind))
+	r.refuse(node, field, r.wrongTypeMessage(node, kind))
 
 	return false
 }
@@ -187,7 +189,7 @@ func (r *documentReader) count(node *yaml.Node, field string) *int {
 
 	number, err := strconv.Atoi(node.Value)
 	if err != nil {
-		r.refuse(node, field, wrongTypeMessage(node, "integer"))
+		r.refuse(node, field, r.wrongTypeMessage(node, "integer"))
 	}
 
 	return &number
@@ -373,6 +375,12 @@ func (r *documentReader) discriminator(schema *documenttypes.Schema, node, oneOf
 		r.refuse(node, field+".propertyName", missingKeyMessage("propertyName"))
 	}
 
+	for word := range parts {
+		if !slices.Contains(discriminatorWords, word) {
+			r.refuse(keyOf(node, word), joined(field, word), unknownMessage("key", word, discriminatorWords))
+		}
+	}
+
 	if mapping, ok := parts["mapping"]; ok {
 		targets := r.object(mapping, field+".mapping")
 		discriminator.Kinds = make([]documenttypes.Kind, 0, len(targets))
@@ -441,11 +449,7 @@ func (r *documentReader) connect() {
 
 func (r *documentReader) refuseCircles() {
 	for _, ref := range r.references {
-		if ref.from.Target == nil || ref.target != &ref.from.Target {
-			continue
-		}
-
-		if reaches(ref.from.Target, ref.from, map[*documenttypes.Schema]bool{}) {
+		if *ref.target != nil && reaches(*ref.target, ref.from, map[*documenttypes.Schema]bool{}) {
 			r.refuse(ref.node, ref.field, fmt.Sprintf("the schema %s refers only to itself, write its type", quoted(ref.owner)))
 		}
 	}
@@ -462,6 +466,12 @@ func reaches(from, wanted *documenttypes.Schema, seen map[*documenttypes.Schema]
 
 	seen[from] = true
 	next := slices.Concat([]*documenttypes.Schema{from.Target}, from.AllOf, from.OneOf)
+
+	if from.Discriminator != nil {
+		for _, kind := range from.Discriminator.Kinds {
+			next = append(next, kind.Schema)
+		}
+	}
 
 	return slices.ContainsFunc(next, func(schema *documenttypes.Schema) bool { return reaches(schema, wanted, seen) })
 }

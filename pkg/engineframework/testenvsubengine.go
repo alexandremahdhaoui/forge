@@ -62,24 +62,14 @@ type CreateInput struct {
 	EnvPropagation *forge.EnvPropagation `json:"envPropagation,omitempty" jsonschema:"Configuration for filtering environment variable propagation"`
 }
 
-// DeleteInput represents the input for testenv subengine delete operations.
-//
-// This is the standard input format for all testenv subengines.
-// The testenv orchestrator calls each subengine's "delete" tool with this input.
-//
-// Fields:
-//   - TestID: Unique identifier for the test environment instance to delete (required)
-//   - Metadata: Metadata from the test environment (optional, useful for cleanup)
-//
-// Example:
-//
-//	input := DeleteInput{
-//	    TestID:   "test-abc123",
-//	    Metadata: map[string]string{"testenv-kind.clusterName": "myapp-test-abc123"},
-//	}
 type DeleteInput struct {
 	TestID   string            `json:"testID" jsonschema:"Unique identifier of the test environment instance to delete"`
-	Metadata map[string]string `json:"metadata" jsonschema:"Metadata from the test environment used for resource cleanup"`
+	Metadata map[string]string `json:"metadata" jsonschema:"Metadata that the create of this engine received, and the metadata that it returned when it succeeded"`
+	Stage    string            `json:"stage,omitempty" jsonschema:"Test stage name that the create of this engine received"`
+	TmpDir   string            `json:"tmpDir,omitempty" jsonschema:"Temporary directory that the create of this engine received"`
+	RootDir  string            `json:"rootDir,omitempty" jsonschema:"Project root directory that the create of this engine received"`
+	Spec     map[string]any    `json:"spec,omitempty" jsonschema:"Engine-specific configuration that the create of this engine received"`
+	Env      map[string]string `json:"env,omitempty" jsonschema:"Environment variables that the create of this engine received"`
 }
 
 // TestEnvArtifact represents the artifact returned by testenv subengine create operations.

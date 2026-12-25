@@ -13,7 +13,7 @@
 | Run tests | [Testing](./user/testing.md) |
 | Use forge in a Go workspace | [Workspace Development](./user/workspace-development.md) |
 | Create a custom engine | [Dev: Getting Started](./dev/getting-started.md) |
-| Understand the architecture | [Architecture Overview](./architecture/overview.md) |
+| Understand the architecture | [Design Document](../DESIGN.md) |
 | Configure forge.yaml | [forge.yaml Schema](./user/forge-yaml-schema.md) |
 
 ## Using Forge
@@ -46,7 +46,6 @@ Documentation for building custom engines and extending forge capabilities.
 
 Deep dives into forge architecture and design.
 
-- **[Architecture Overview](./architecture/overview.md)** - High-level system design
 - **[Design Document](../DESIGN.md)** - Complete design documentation
 - **[Testenv Architecture](./architecture/testenv-architecture.md)** - Test environment system design
-- **[Built-in Tools](./user/built-in-tools.md)** - Detailed tool documentation
+- **[Built-in Tools](../README.md#what-tools-are-included)** - List of the tools of forge

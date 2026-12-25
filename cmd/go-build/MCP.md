@@ -197,4 +197,4 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags=netgo -ldflags="-w -s" -o {
 ## See Also
 
 - [container-build MCP Server](../container-build/MCP.md)
-- [Forge Build Documentation](../../docs/forge-usage.md#building-artifacts)
+- [Forge Build Documentation](../../docs/user/forge-cli.md#building-artifacts)

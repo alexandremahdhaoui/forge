@@ -113,7 +113,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true  # Enable for this test environment
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
           imagePullSecretNamespaces:
             - default
             - my-app-namespace
@@ -193,7 +194,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 ```
 
 **TestenvEngineSpec Fields:**
@@ -955,7 +957,7 @@ forge test lint run
 
 **What happens:**
 - No environment created
-- Runs golangci-lint with --fix flag
+- Runs golangci-lint and changes no file
 - Returns test report with pass/fail
 
 ## Complete Example
@@ -978,7 +980,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true
+          images:
+            - name: local://my-app:latest
 
 # Build configuration
 build:

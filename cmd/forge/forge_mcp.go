@@ -486,7 +486,7 @@ func handleTestCreateTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -609,7 +609,7 @@ func handleTestGetTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -682,7 +682,7 @@ func handleTestDeleteTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -740,7 +740,7 @@ func handleTestListTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil
@@ -820,7 +820,7 @@ func handleTestRunTool(
 	if testSpec == nil {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Test stage not found: %s", input.Stage)},
+				&mcp.TextContent{Text: errStageNotFound(config, input.Stage).Error()},
 			},
 			IsError: true,
 		}, nil, nil

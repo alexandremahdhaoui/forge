@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -52,8 +53,9 @@ func createCredentials(ctx context.Context, cl client.Client, containerEngine, n
 		return Credentials{}, fmt.Errorf("writing the credentials of the registry: %w", err)
 	}
 
-	htpasswd := exec.CommandContext(ctx, containerEngine, "run", "--rm", "--entrypoint", "htpasswd",
-		htpasswdImage, "-Bbn", credentials.Username, credentials.Password)
+	htpasswd := exec.CommandContext(ctx, containerEngine, "run", "--rm", "--interactive", "--entrypoint", "htpasswd",
+		htpasswdImage, "-Bin", credentials.Username)
+	htpasswd.Stdin = strings.NewReader(credentials.Password)
 	htpasswd.Stderr = os.Stderr
 
 	hash, err := htpasswd.Output()

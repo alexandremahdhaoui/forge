@@ -412,10 +412,9 @@ Execute the linter using the test command:
 forge test lint run
 
 # The linter will:
-# - Install golangci-lint v2.6.0 if needed
+# - Download golangci-lint v2.13.1 if needed
 # - Run all configured linters
-# - Apply automatic fixes with --fix flag
-# - Report issues
+# - Report issues and change no file
 ```
 
 **Example output:**
@@ -434,34 +433,34 @@ Failed: 0
 #### Golangci-lint Configuration
 
 Golangci-lint uses:
-- **Version:** v2.6.0 (from `github.com/golangci/golangci-lint/v2`)
-- **Flags:** `--fix` (automatically fixes issues when possible)
+- **Version:** v2.13.1 from `github.com/golangci/golangci-lint/v2`. A golangci-lint in `PATH` with another version is refused, see [Which version of golangci-lint runs?](../../cmd/go-lint/docs/usage.md#which-version-of-golangci-lint-runs)
+- **Repairs:** none. The report names the build step that repairs a wrong format, for example `forge build format-code`
 - **Config:** Reads `.golangci.yml` or `.golangci.yaml` in your project root
 
 **Create .golangci.yml:**
 ```yaml
 # .golangci.yml
+version: "2"
+
 linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+formatters:
   enable:
     - gofmt
     - goimports
-    - govet
-    - errcheck
-    - staticcheck
-    - unused
-    - gosimple
-    - ineffassign
-
-linters-settings:
-  gofmt:
-    simplify: true
 ```
 
 #### Environment Variables
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `GOLANGCI_LINT_VERSION` | golangci-lint version | `v2.6.0` |
+| `GOLANGCI_LINT_VERSION` | golangci-lint version | `v2.13.1` |
 
 **Custom version:**
 ```bash
@@ -472,7 +471,7 @@ GOLANGCI_LINT_VERSION=v2.7.0 forge test lint run
 
 ```makefile
 # Makefile
-GOLANGCI_LINT_VERSION := v2.6.0
+GOLANGCI_LINT_VERSION := v2.13.1
 GOFUMPT_VERSION := v0.6.0
 
 export GOLANGCI_LINT_VERSION
@@ -1085,7 +1084,7 @@ Forge respects several environment variables:
 | Variable | Description | Default | Example |
 |----------|-------------|---------|---------|
 | `GOFUMPT_VERSION` | gofumpt version for formatting | `v0.6.0` | `v0.7.0` |
-| `GOLANGCI_LINT_VERSION` | golangci-lint version for linting | `v2.6.0` | `v2.7.0` |
+| `GOLANGCI_LINT_VERSION` | golangci-lint version for linting | `v2.13.1` | `v2.7.0` |
 
 ### Test-Related
 
@@ -1150,7 +1149,8 @@ engines:
       - engine: "forge://testenv-lcr"
         spec:
           enabled: true
-          autoPushImages: true  # Automatically push images after build
+          images:
+            - name: local://my-app:latest  # An image that forge build produced
 ```
 
 **Workflow:**

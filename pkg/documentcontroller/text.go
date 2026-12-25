@@ -19,9 +19,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
-	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,8 +38,10 @@ type text struct {
 	lines [][]rune
 }
 
+var lineBreak = regexp.MustCompile(`\r\n|\r|\n`)
+
 func newText(path, content string) text {
-	lines := strings.Split(content, "\n")
+	lines := lineBreak.Split(strings.TrimPrefix(content, "\uFEFF"), -1)
 	split := text{path: path, lines: make([][]rune, len(lines))}
 
 	for i, line := range lines {
@@ -58,19 +59,34 @@ func (t text) finding(at place, rule documenttypes.Rule, field, message string) 
 }
 
 func (t text) placeOf(node *yaml.Node) (place, bool) {
-	if node.Kind != yaml.ScalarNode || node.Line < 1 || node.Line > len(t.lines) {
+	isEmpty := node.Style&^yaml.TaggedStyle == 0 && node.Value == ""
+	if node.Kind != yaml.ScalarNode || isEmpty || node.Line < 1 || node.Line > len(t.lines) {
 		return place{}, false
 	}
 
-	line := t.lines[node.Line-1]
-	start := afterProperties(line, node.Column-1)
+	number, start := t.startOfValue(node)
 
-	length := writtenLength(line[start:], node)
+	length := writtenLength(t.lines[number-1][start:], node)
 	if length == 0 {
 		return place{}, false
 	}
 
-	return place{line: node.Line, column: start + 1, end: start + 1 + length}, true
+	return place{line: number, column: start + 1, end: start + 1 + length}, true
+}
+
+func (t text) startOfValue(node *yaml.Node) (number, start int) {
+	number, start = node.Line, afterProperties(t.lines[node.Line-1], node.Column-1)
+
+	for number < len(t.lines) && isBlankOrComment(t.lines[number-1][start:]) {
+		start = afterProperties(t.lines[number], 0)
+		number++
+	}
+
+	return number, start
+}
+
+func isBlankOrComment(rest []rune) bool {
+	return len(rest) == 0 || rest[0] == '#'
 }
 
 func (t text) firstPlaceIn(node *yaml.Node) (place, bool) {
@@ -88,19 +104,29 @@ func (t text) firstPlaceIn(node *yaml.Node) (place, bool) {
 }
 
 func afterProperties(line []rune, start int) int {
-	start = min(max(start, 0), len(line))
+	start = afterBlanks(line, min(max(start, 0), len(line)))
 
 	for start < len(line) && (line[start] == '&' || line[start] == '!') {
-		for start < len(line) && line[start] != ' ' && line[start] != '\t' {
+		for start < len(line) && !isBlank(line[start]) {
 			start++
 		}
 
-		for start < len(line) && (line[start] == ' ' || line[start] == '\t') {
-			start++
-		}
+		start = afterBlanks(line, start)
 	}
 
 	return start
+}
+
+func afterBlanks(line []rune, start int) int {
+	for start < len(line) && isBlank(line[start]) {
+		start++
+	}
+
+	return start
+}
+
+func isBlank(letter rune) bool {
+	return letter == ' ' || letter == '\t'
 }
 
 func writtenLength(rest []rune, node *yaml.Node) int {
@@ -145,7 +171,12 @@ var lineOfError = regexp.MustCompile(`line (\d+)`)
 
 func readYAML(path, content string) (text, []*yaml.Node, []documenttypes.Finding) {
 	written := newText(path, content)
+	if broken := written.oldLineBreaks(); broken != nil {
+		return written, nil, broken
+	}
+
 	decoder := yaml.NewDecoder(bytes.NewBufferString(content))
+	tree := &treeReader{text: written, sizes: map[*yaml.Node]int{}}
 
 	var roots []*yaml.Node
 
@@ -158,7 +189,7 @@ func readYAML(path, content string) (text, []*yaml.Node, []documenttypes.Finding
 		}
 
 		if err == nil {
-			err = refuseAnchorInsideItself(&document, map[*yaml.Node]bool{})
+			_, err = tree.read(&document)
 		}
 
 		if err != nil {
@@ -189,31 +220,103 @@ func (t text) syntaxFinding(err error) documenttypes.Finding {
 	return t.finding(place{line: line, column: 1, end: 1}, documenttypes.RuleSyntax, "", err.Error())
 }
 
-func refuseAnchorInsideItself(node *yaml.Node, finished map[*yaml.Node]bool) error {
-	if done, started := finished[node]; started {
-		if done {
-			return nil
-		}
-
-		return fmt.Errorf("yaml: line %d: anchor %q contains itself", node.Line, node.Anchor)
-	}
-
-	finished[node] = false
-
-	inner := node.Content
-	if node.Alias != nil {
-		inner = []*yaml.Node{node.Alias}
-	}
-
-	for _, next := range inner {
-		if err := refuseAnchorInsideItself(next, finished); err != nil {
-			return err
+func (t text) oldLineBreaks() []documenttypes.Finding {
+	for i, line := range t.lines {
+		for j, letter := range line {
+			if letter == '\u0085' || letter == '\u2028' || letter == '\u2029' {
+				message := fmt.Sprintf(`the character U+%04X ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u%04X" in double quotes`, letter, letter)
+				return []documenttypes.Finding{t.finding(place{line: i + 1, column: j + 1, end: j + 2}, documenttypes.RuleSyntax, "", message)}
+			}
 		}
 	}
-
-	finished[node] = true
 
 	return nil
+}
+
+const (
+	mostCopiedValues = 100_000
+	sizeWhileReading = 0
+)
+
+type treeReader struct {
+	text
+	sizes  map[*yaml.Node]int
+	copied int
+}
+
+func (r *treeReader) read(node *yaml.Node) (int, error) {
+	if size, started := r.sizes[node]; started {
+		if size == sizeWhileReading {
+			return 0, fmt.Errorf("yaml: line %d: anchor %q contains itself", node.Line, node.Anchor)
+		}
+
+		return size, nil
+	}
+
+	r.sizes[node] = sizeWhileReading
+
+	size, err := r.readInside(node)
+	r.sizes[node] = size
+
+	return size, err
+}
+
+func (r *treeReader) readInside(node *yaml.Node) (int, error) {
+	if node.Kind == yaml.AliasNode {
+		return r.copy(node)
+	}
+
+	r.keepTagWithoutName(node)
+
+	size := 1
+
+	for i, inner := range node.Content {
+		if node.Kind == yaml.MappingNode && i%2 == 0 && hasNoText(inner) {
+			return 0, fmt.Errorf("yaml: line %d: the key has no text, write a key before the colon", inner.Line)
+		}
+
+		below, err := r.read(inner)
+		if err != nil {
+			return 0, err
+		}
+
+		size += below
+	}
+
+	return size, nil
+}
+
+func (r *treeReader) copy(alias *yaml.Node) (int, error) {
+	size, err := r.read(alias.Alias)
+	if err != nil {
+		return 0, err
+	}
+
+	r.copied += size
+	if r.copied > mostCopiedValues {
+		return 0, fmt.Errorf("yaml: line %d: the aliases of the file copy more than %d values", alias.Line, mostCopiedValues)
+	}
+
+	return size, nil
+}
+
+func (r *treeReader) keepTagWithoutName(node *yaml.Node) {
+	if node.Line < 1 || node.Line > len(r.lines) || node.Style&yaml.TaggedStyle != 0 {
+		return
+	}
+
+	line := r.lines[node.Line-1]
+	start := min(max(node.Column-1, 0), len(line))
+	properties := strings.Fields(string(line[start:afterProperties(line, start)]))
+
+	if slices.Contains(properties, "!") {
+		node.Tag = "!"
+		node.Style |= yaml.TaggedStyle
+	}
+}
+
+func hasNoText(node *yaml.Node) bool {
+	return node.Kind == yaml.ScalarNode && node.Style == 0 && node.Value == ""
 }
 
 func followed(node *yaml.Node) *yaml.Node {
@@ -236,29 +339,29 @@ func scalarOf(node *yaml.Node) documenttypes.Scalar {
 	case node.Kind != yaml.ScalarNode:
 		scalar.Kind = ""
 	case node.Style&yaml.TaggedStyle != 0:
-		if kind := taggedKind(node.ShortTag()); tagFits(kind, node.Value) {
-			scalar.Kind = kind
+		if kind, known := kindsOfTags[node.Tag]; known && tagFits(kind, node) {
+			scalar.Kind = documenttypes.ScalarKind(kind)
 		}
-	case node.Style == 0 || node.Style == yaml.FlowStyle:
+	case node.Style == 0:
 		scalar.Kind = plainKind(node.Value)
 	}
 
 	return scalar
 }
 
-func taggedKind(tag string) documenttypes.ScalarKind {
-	switch tag {
-	case "!!null":
-		return documenttypes.Null
-	case "!!bool":
-		return documenttypes.Boolean
-	case "!!int":
-		return documenttypes.Integer
-	case "!!float":
-		return documenttypes.Number
-	default:
-		return documenttypes.String
+var kindsOfTags = map[string]string{
+	"!!null": "null", "!!bool": "boolean", "!!int": "integer", "!!float": "number", "!!str": "string",
+	"!!map": "object", "!!seq": "array",
+}
+
+func tagFits(kind string, node *yaml.Node) bool {
+	if node.Kind != yaml.ScalarNode || kind == "object" || kind == "array" {
+		return node.Kind == yaml.MappingNode && kind == "object" || node.Kind == yaml.SequenceNode && kind == "array"
 	}
+
+	plain := string(plainKind(node.Value))
+
+	return kind == "string" || kind == plain || kind == "number" && plain == "integer"
 }
 
 func plainKind(value string) documenttypes.ScalarKind {
@@ -277,26 +380,4 @@ func plainKind(value string) documenttypes.ScalarKind {
 	default:
 		return documenttypes.String
 	}
-}
-
-func compareNumbers(left, right string) (int, bool) {
-	a, aok := numberOf(left)
-	b, bok := numberOf(right)
-
-	if !aok || !bok {
-		return 0, false
-	}
-
-	return a.Cmp(b), true
-}
-
-func numberOf(written string) (*big.Float, bool) {
-	lower := strings.ToLower(written)
-	if strings.HasSuffix(lower, ".inf") {
-		return big.NewFloat(math.Inf(1 - 2*strings.Count(lower, "-"))), true
-	}
-
-	number, _, err := big.ParseFloat(lower, 0, 256, big.ToNearestEven)
-
-	return number, err == nil
 }
