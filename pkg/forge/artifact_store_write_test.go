@@ -19,6 +19,7 @@ package forge
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,6 +41,7 @@ func TestEveryWriteReplacesTheArtifactStoreInOneStep(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.NoError(t, WriteArtifactStore(path, store))
+			require.NoError(t, os.WriteFile(path+".new", []byte("left by a killed write"+strings.Repeat(".", 4096)), 0o600))
 
 			before, err := os.ReadFile(path)
 			require.NoError(t, err)
@@ -58,6 +60,10 @@ func TestEveryWriteReplacesTheArtifactStoreInOneStep(t *testing.T) {
 			info, err := os.Stat(path)
 			require.NoError(t, err)
 			assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+
+			after, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.NotContains(t, string(after), "....")
 
 			left, err := filepath.Glob(filepath.Join(filepath.Dir(path), "*.new*"))
 			require.NoError(t, err)

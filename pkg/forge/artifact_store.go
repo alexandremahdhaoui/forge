@@ -550,19 +550,14 @@ func WriteArtifactStore(path string, store ArtifactStore) error {
 }
 
 func replaceFile(path string, content []byte) error {
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".new-*")
-	if err != nil {
-		return fmt.Errorf("creating the new content of %s: %w", path, err)
-	}
+	next := path + ".new"
+	defer func() { _ = os.Remove(next) }()
 
-	defer func() { _ = os.Remove(file.Name()) }()
-
-	_, err = file.Write(content)
-	if err := errors.Join(err, file.Close()); err != nil {
+	if err := os.WriteFile(next, content, 0o600); err != nil {
 		return fmt.Errorf("writing the new content of %s: %w", path, err)
 	}
 
-	if err := os.Rename(file.Name(), path); err != nil {
+	if err := os.Rename(next, path); err != nil {
 		return fmt.Errorf("replacing %s: %w", path, err)
 	}
 
