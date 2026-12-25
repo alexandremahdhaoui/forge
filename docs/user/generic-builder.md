@@ -48,7 +48,7 @@ Run with: `forge build generate-proto`
 
 Use built-in engines when available:
 - **Go binaries**: `forge://go-build`
-- **Containers**: `forge://container-build`
+- **Containers**: `forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build`
 - **Go formatting**: `forge://go-format`
 
 Use generic-builder when no built-in exists for your tool.

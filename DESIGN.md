@@ -394,7 +394,6 @@ The tools in `cmd/`, built with Go 1.25.0:
 | forge | `cmd/forge` | Orchestration | `build`, `test-all`, `test-create`, `test-run`, `test-get`, `test-list`, `test-delete`, `config-validate`, `documents`, `check` |
 | forge-dev | `cmd/forge-dev` | Orchestration | `build` |
 | go-build | `cmd/go-build` | Build Engine | `build` |
-| container-build | `cmd/container-build` | Build Engine | `build` |
 | generic-builder | `cmd/generic-builder` | Build Engine | `build` |
 | go-dependency-detector | `cmd/go-dependency-detector` | Dependency Detection | `detectDependencies` |
 | testenv | `cmd/testenv` | Test Environment | `create`, `get`, `list`, `delete` |
@@ -412,7 +411,7 @@ The tools in `cmd/`, built with Go 1.25.0:
 | go-gen-protobuf | `cmd/go-gen-protobuf` | Code Generation | `build` |
 | go-gen-bpf | `cmd/go-gen-bpf` | Code Generation | `build` |
 
-The repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) holds `testenv-kind`, `testenv-lcr`, `testenv-helm-install` and `testenv-stack`. forge refuses the old short names and prints the new addresses.
+The repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv) holds `testenv-kind`, `testenv-lcr`, `testenv-helm-install` and `testenv-stack`. The repository [forge-container](https://github.com/alexandremahdhaoui/forge-container) holds `container-build` and `container-build-simple`. forge refuses the old short names and prints the new addresses.
 
 ### Public Package Catalog
 
@@ -544,10 +543,6 @@ build:
     engine: forge://go-build
   - name: go-build
     src: ./cmd/go-build
-    dest: ./build/bin
-    engine: forge://go-build
-  - name: container-build
-    src: ./cmd/container-build
     dest: ./build/bin
     engine: forge://go-build
   - name: testenv

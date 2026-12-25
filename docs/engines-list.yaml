@@ -15,8 +15,6 @@
 version: "1.0"
 baseURL: "https://raw.githubusercontent.com/alexandremahdhaoui/forge/refs/heads/main"
 engines:
-  - name: container-build
-    path: cmd/container-build
   - name: generic-builder
     path: cmd/generic-builder
   - name: generic-test-runner

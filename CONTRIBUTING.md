@@ -89,7 +89,6 @@ forge/
 │   ├── forge/            # Main orchestrator
 │   ├── forge-dev/        # Engine scaffolding generator
 │   ├── go-build/         # Go binary builder
-│   ├── container-build/  # Container image builder (Kaniko)
 │   ├── ...               # See tool catalog below
 │   └── */MCP.md          # Per-tool MCP documentation
 ├── pkg/                  # Public packages (importable)
@@ -110,12 +109,11 @@ All tools are MCP servers speaking JSON-RPC 2.0 over stdio.
 | `forge` | Main CLI orchestrator. Reads `forge.yaml`, resolves engines, runs builds and tests. |
 | `forge-dev` | Engine scaffolding code generator. Creates new engines from OpenAPI specs. |
 
-**Build Engines (3):**
+**Build Engines (2):**
 
 | Tool | Purpose |
 |---|---|
 | `go-build` | Builds Go binaries with git version injection via ldflags. |
-| `container-build` | Builds container images using Kaniko. |
 | `generic-builder` | Wraps any shell command as a build step. |
 
 **Test Environment (2):**

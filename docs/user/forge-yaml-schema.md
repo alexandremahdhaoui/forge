@@ -277,7 +277,7 @@ build:
 
   - name: my-container
     src: ./containers/my-app/Containerfile
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 ```
 
 The artifact store file is automatically created and managed by forge. The file holds the name, the type, the version, the build time and the place of each artifact. The artifact store retains only the 3 most recent build artifacts for each unique `type:name` combination.
@@ -373,7 +373,7 @@ Engine URI specifying which build engine to use.
 
 **Supported Engines:**
 - `forge://go-build` - Build Go binaries with automatic dependency tracking
-- `forge://container-build` - Build container images
+- `forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build` - Build container images
 - `forge://go-dependency-detector` - Detect Go dependencies (used internally)
 - `forge://generic-builder` - Execute any command as a build step
 - `alias://<alias-name>` - Custom engine alias defined in `engines` section
@@ -386,7 +386,7 @@ See [Engine Protocol](#engine-protocol) for details.
 engine: forge://go-build
 
 # Build container image
-engine: forge://container-build
+engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 
 # Use custom engine alias
 engine: alias://my-custom-builder
@@ -457,7 +457,7 @@ build:
 build:
   - name: api-server-image
     src: ./containers/api-server/Containerfile
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
     spec:
       dependsOn:
         - engine: forge://go-dependency-detector
@@ -468,7 +468,7 @@ build:
 
 **See also:**
 - [cmd/go-build/MCP.md](../../cmd/go-build/MCP.md) for go-build specific configuration
-- [cmd/container-build/MCP.md](../../cmd/container-build/MCP.md) for container-build specific configuration
+- [container-build](https://github.com/alexandremahdhaoui/forge-container/blob/main/cmd/container-build/MCP.md) for container-build specific configuration
 - [cmd/generic-builder/MCP.md](../../cmd/generic-builder/MCP.md) for generic-builder configuration
 
 ### Complete BuildSpec Examples
@@ -492,7 +492,7 @@ build:
 ```yaml
 - name: my-api
   src: ./containers/my-api/Containerfile
-  engine: forge://container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 ```
 
 **Results in:**
@@ -663,7 +663,7 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 ```yaml
 - name: api-image
   src: ./containers/api/Containerfile
-  engine: forge://container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
   spec:
     dependsOn:
       - engine: forge://go-dependency-detector
@@ -676,32 +676,20 @@ GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" forge build
 
 #### container-build
 
-**URI:** `forge://container-build`
+**URI:** `forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build`
 
-**Purpose:** Build container images using Kaniko (rootless, secure)
-
-**Required BuildSpec Fields:**
-- `name` - Image name
-- `src` - Path to Containerfile
-- `engine: forge://container-build`
-
-**Optional BuildSpec Fields:**
-- `dest` - Registry prefix (default: uses local tagging)
-
-**Environment Variables:**
-- `CONTAINER_ENGINE` - Container engine (docker/podman)
+**Purpose:** Build container images with docker, podman or kaniko. The engine lives in the repository [forge-container](https://github.com/alexandremahdhaoui/forge-container) together with `container-build-simple`, which packs finished programs into an image without a Containerfile.
 
 **Example:**
 ```yaml
 - name: my-api
   src: ./containers/my-api/Containerfile
-  dest: localhost:5000
-  engine: forge://container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 ```
 
 **Build Command:**
 ```bash
-CONTAINER_ENGINE=docker forge build
+CONTAINER_BUILD_ENGINE=docker forge build
 ```
 
 ### Custom Engines
@@ -987,20 +975,15 @@ build:
     dest: ./build/bin
     engine: forge://go-build
 
-  - name: container-build
-    src: ./cmd/container-build
-    dest: ./build/bin
-    engine: forge://go-build
-
   # Container images
   - name: api-server-image
     src: ./containers/api-server/Containerfile
     dest: localhost:5000
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 
   - name: worker
     src: ./containers/worker/Containerfile
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 
 # Test stages configuration
 test:
@@ -1164,7 +1147,7 @@ dest: localhost:5000
 
 # Container images: use container-build
 - name: my-image
-  engine: forge://container-build
+  engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 ```
 
 ### 5. Self-Hosting

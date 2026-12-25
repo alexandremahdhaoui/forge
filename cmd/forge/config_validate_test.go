@@ -39,7 +39,7 @@ func TestExtractEngineURIs_BuildOnly(t *testing.T) {
 			},
 			{
 				Name:   "app2",
-				Engine: "forge://container-build",
+				Engine: "forge://generic-builder",
 				Spec:   nil,
 			},
 		},
@@ -76,19 +76,19 @@ func TestExtractEngineURIs_BuildOnly(t *testing.T) {
 	// Verify second build engine
 	found = false
 	for _, ref := range refs {
-		if ref.URI == "forge://container-build" {
+		if ref.URI == "forge://generic-builder" {
 			found = true
 			if ref.SpecType != "build" {
-				t.Errorf("container-build ref.SpecType = %q, want %q", ref.SpecType, "build")
+				t.Errorf("generic-builder ref.SpecType = %q, want %q", ref.SpecType, "build")
 			}
 			if ref.SpecName != "app2" {
-				t.Errorf("container-build ref.SpecName = %q, want %q", ref.SpecName, "app2")
+				t.Errorf("generic-builder ref.SpecName = %q, want %q", ref.SpecName, "app2")
 			}
 			break
 		}
 	}
 	if !found {
-		t.Error("extractEngineURIs() did not return forge://container-build")
+		t.Error("extractEngineURIs() did not return forge://generic-builder")
 	}
 }
 

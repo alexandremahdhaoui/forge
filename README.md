@@ -87,7 +87,7 @@ build:
 
   - name: my-app-image
     src: ./containers/my-app/Containerfile
-    engine: forge://container-build
+    engine: forge://github.com/alexandremahdhaoui/forge-container/cmd/container-build
 
 test:
   - name: unit
@@ -152,14 +152,14 @@ Every tool of Forge is an MCP server.
 | Category | Count | Tools | Description |
 |---|---|---|---|
 | Orchestration | 2 | forge, forge-dev | CLI orchestrator, engine scaffolding |
-| Build Engines | 4 | go-build, container-build, container-build-simple, generic-builder | Go binaries, container images, arbitrary commands |
+| Build Engines | 2 | go-build, generic-builder | Go binaries, arbitrary commands |
 | Dependency Detection | 1 | go-dependency-detector | Track file and package dependencies for lazy rebuild |
 | Test Environment | 2 | testenv, testenv-stub | Start and stop all engines of one test environment |
 | Test Runners | 3 | go-test, go-lint-tags, generic-test-runner | Go tests, build tag verification, arbitrary commands |
 | Code Quality | 6 | go-format, go-lint, go-lint-licenses, license-header, license-lint, rust-license-header | Format code, lint, add and verify license headers and the LICENSE file |
 | Code Generation | 4 | go-gen-mocks, go-gen-openapi, go-gen-protobuf, go-gen-bpf | Generate mocks, OpenAPI clients, protobuf, BPF code |
 
-The engines that create clusters, registries, charts and services for a test live in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv).
+The engines that create clusters, registries, charts and services for a test live in the repository [forge-testenv](https://github.com/alexandremahdhaoui/forge-testenv). The engines that build container images live in the repository [forge-container](https://github.com/alexandremahdhaoui/forge-container).
 
 ## How do I extend Forge?
 
