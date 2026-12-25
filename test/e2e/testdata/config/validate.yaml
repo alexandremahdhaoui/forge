@@ -135,8 +135,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "two"
-              - "command"
+              - "forge.yaml:8:5: the key \"spec\" is missing, forge://generic-test-runner needs it: the key \"command\" is missing, add command"
 
   - name: "a correct file with an alias passes"
     setup:

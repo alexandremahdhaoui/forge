@@ -263,6 +263,18 @@ func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.
 	require.Contains(t, spec.Engines[3].Testenv[0].Spec, "envPropagation")
 }
 
+func TestEachAnswerOfAnEngineBelongsToItsOwnEntry(t *testing.T) {
+	refs := []engineReference{{URI: "alias://first", SpecName: "a"}, {URI: "alias://second", SpecName: "b"}}
+	results := askEveryEngine(refs, &forge.Spec{}, "forge.yaml", func(engineReference) {})
+
+	require.Len(t, results, 2)
+
+	for i, result := range results {
+		require.Equal(t, refs[i], result.Ref)
+		require.Contains(t, result.Output.InfraError, refs[i].URI)
+	}
+}
+
 func check(t *testing.T, input CheckInput) CheckOutput {
 	t.Helper()
 
