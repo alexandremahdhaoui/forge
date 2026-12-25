@@ -196,7 +196,7 @@ func askEngine(caller context.Context, engine engineresolver.Engine) (string, er
 	answers, errOfAnswers := cmd.StdoutPipe()
 	questions, errOfQuestions := cmd.StdinPipe()
 
-	if err := cmp.Or(errOfAnswers, errOfQuestions, cmd.Start()); err != nil {
+	if err := errors.Join(errOfAnswers, errOfQuestions, cmd.Start()); err != nil {
 		stop(err)
 		return "", fmt.Errorf("starting the engine: %w", err)
 	}

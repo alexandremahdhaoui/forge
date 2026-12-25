@@ -52,6 +52,8 @@ func TestMain(m *testing.M) {
 		serve(tool)
 	case tool != "" && os.Args[1] == "forge":
 		_, _ = Read(context.Background(), "forge://go-build", "v1.2.3")
+
+		time.Sleep(time.Minute)
 	default:
 		os.Exit(m.Run())
 	}
