@@ -24,6 +24,7 @@ import (
 	"log"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -38,9 +39,11 @@ type CreateFunc func(ctx context.Context, input engineframework.CreateInput, s *
 // Spec is nil when the recorded environment holds no spec.
 type DeleteFunc func(ctx context.Context, input engineframework.DeleteInput, s *Spec) error
 
+type ProvidesFunc func(input mcptypes.ConfigValidateInput, s *Spec) ([]forge.ProvidedName, error)
+
 // SetupMCPServer creates and configures the MCP server with all required tools.
 // It registers create, delete, and config-validate tools.
-func SetupMCPServer(name string, version string, createFn CreateFunc, deleteFn DeleteFunc) (*mcpserver.Server, error) {
+func SetupMCPServer(name string, version string, createFn CreateFunc, deleteFn DeleteFunc, providesFn ProvidesFunc) (*mcpserver.Server, error) {
 	server := mcpserver.New(name, version)
 
 	config := engineframework.TestEnvSubengineConfig{
@@ -58,9 +61,21 @@ func SetupMCPServer(name string, version string, createFn CreateFunc, deleteFn D
 		Name:     name,
 		Kind:     "testenv-subengine",
 		Document: openAPIDocument,
+		Provides: wrapProvidesFunc(providesFn),
 	})
 
 	return server, nil
+}
+
+func wrapProvidesFunc(fn ProvidesFunc) func(mcptypes.ConfigValidateInput) ([]forge.ProvidedName, error) {
+	return func(input mcptypes.ConfigValidateInput) ([]forge.ProvidedName, error) {
+		spec, err := FromMap(input.Spec)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse spec: %w", err)
+		}
+
+		return fn(input, spec)
+	}
 }
 
 func wrapCreateFunc(fn CreateFunc) engineframework.CreateFunc {

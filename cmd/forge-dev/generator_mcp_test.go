@@ -151,6 +151,8 @@ func TestGenerateMCPFile_TestEnvSubengine(t *testing.T) {
 	wantContains := []string{
 		"type CreateFunc func(",
 		"type DeleteFunc func(",
+		"type ProvidesFunc func(",
+		"Provides: wrapProvidesFunc(providesFn)",
 		"func SetupMCPServer(",
 		"createFn CreateFunc",
 		"deleteFn DeleteFunc",

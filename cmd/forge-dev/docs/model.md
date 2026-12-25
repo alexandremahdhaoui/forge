@@ -40,7 +40,7 @@ there. Every other contract kind refuses `layout.tools`.
 |---|---|
 | builder | `Build(ctx, BuildInput, *Spec) ([]Artifact, error)`, and one handler per `layout.tools` entry |
 | test-runner | `Run(ctx, RunInput, *Spec) (*TestReport, error)` |
-| testenv-subengine | `Create` and `Delete` |
+| testenv-subengine | `Create`, `Delete` and `Provides` |
 | dependency-detector | the detect tool registration |
 | mcp-server | one handler per `layout.tools` entry |
 

@@ -23,7 +23,7 @@ A subengine:
 | Tool | Required | Description |
 |------|----------|-------------|
 | `create` | Yes | Create resource, return files/metadata |
-| `delete` | Yes | Clean up resource (best-effort) |
+| `delete` | Yes | Clean up resource. An error makes `forge test-all` fail |
 | `config-validate` | Yes | Validate configuration |
 
 **create input/output:**
@@ -80,10 +80,34 @@ func Create(ctx context.Context, input engineframework.CreateInput, spec *Spec) 
 }
 
 func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) error {
-    stopContainer(input.TestID) // Best-effort - don't fail if already gone
-    return nil
+    return stopContainer(input.TestID)
+}
+
+func Provides(_ mcptypes.ConfigValidateInput, spec *Spec) ([]forge.ProvidedName, error) {
+    return []forge.ProvidedName{
+        {Name: spec.UrlEnv, Kind: forge.ProvidedSecret, Field: "urlEnv"},
+    }, nil
 }
 ```
+
+`Delete` returns nil when the resource is gone already. `forge test-all` fails when `Delete` returns an error.
+
+`Provides` names every environment variable that `Create` returns in `Env`. Forge calls `Provides` before the first engine starts. The names depend only on the spec and on the files of the project, never on a running program. `Provides` returns an empty list when the engine returns no variable.
+
+| Kind | Value of the variable |
+|---|---|
+| `address` | a network address |
+| `file` | the path of a file |
+| `machine` | the name of a machine |
+| `secret` | a value that no output may show, `forge test get-env` prints `hidden` |
+| `text` | every other value |
+
+Forge refuses these mistakes before the first engine starts:
+
+- a template such as `{{.Env.SHOP_ADDR}}` with a name that no earlier engine provides
+- two engines that provide the same name
+
+Forge stops and deletes the environment when `Create` returns a variable that `Provides` did not name, and when a named variable is missing. An engine from an older forge does not name its variables. Forge prints one line for such an engine and checks no name after it.
 
 **Configure in forge.yaml:**
 ```yaml

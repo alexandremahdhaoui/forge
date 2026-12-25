@@ -9,6 +9,9 @@
 {{- if .CheckFunc}}
 		Check: {{.CheckFunc}},
 {{- end}}
+{{- if eq .EngineType "testenv-subengine"}}
+		Provides: wrapProvidesFunc(providesFn),
+{{- end}}
 	})
 {{end}}
 {{define "document"}}

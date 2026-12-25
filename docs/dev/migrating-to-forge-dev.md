@@ -43,6 +43,7 @@ forge-dev generates wrapper code that calls YOUR function with a typed `*Spec`:
 | `test-runner` | `Run` | `func(ctx, mcptypes.RunInput, *Spec) (*forge.TestReport, error)` |
 | `testenv-subengine` | `Create` | `func(ctx, engineframework.CreateInput, *Spec) (*engineframework.TestEnvArtifact, error)` |
 | `testenv-subengine` | `Delete` | `func(ctx, engineframework.DeleteInput, *Spec) error` |
+| `testenv-subengine` | `Provides` | `func(mcptypes.ConfigValidateInput, *Spec) ([]forge.ProvidedName, error)` |
 | `dependency-detector` | (custom) | Implement MCP tool manually |
 
 ## How do I identify boilerplate in my legacy code?
@@ -237,6 +238,11 @@ func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) 
     clusterName := input.Metadata["cluster"]
     // Clean up resources
     return nil
+}
+
+// Provides names each variable that Create returns in Env
+func Provides(_ mcptypes.ConfigValidateInput, _ *Spec) ([]forge.ProvidedName, error) {
+    return []forge.ProvidedName{{Name: "KUBECONFIG", Kind: forge.ProvidedFile}}, nil
 }
 ```
 

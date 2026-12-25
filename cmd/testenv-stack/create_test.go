@@ -170,7 +170,7 @@ func TestCreateExportsOneAddressPerPortTheServiceAnnounces(t *testing.T) {
 	writeBinary(t, root, "hello", nodeService)
 	tmpDir := t.TempDir()
 
-	spec := &Spec{Services: []Service{{Name: "hello", Binary: "hello", AddrEnv: "HELLO_URL", ReadyTimeoutSeconds: 5}}}
+	spec := &Spec{Services: []Service{{Name: "hello", Binary: "hello", AddrEnv: "HELLO_URL", Ports: []string{"grpc", "udp"}, ReadyTimeoutSeconds: 5}}}
 
 	artifact, err := Create(context.Background(), engineframework.CreateInput{TestID: "t2", TmpDir: tmpDir, RootDir: root}, spec)
 	if err != nil {

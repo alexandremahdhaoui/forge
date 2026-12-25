@@ -20,6 +20,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
@@ -31,6 +32,7 @@ type Description struct {
 	Document     string
 	Capabilities *Capabilities
 	Check        func(mcptypes.ConfigValidateInput) *mcptypes.ConfigValidateOutput
+	Provides     func(mcptypes.ConfigValidateInput) ([]forge.ProvidedName, error)
 }
 
 func RegisterDescriptionTools(server *mcpserver.Server, engine Description) {
@@ -80,6 +82,15 @@ func (d Description) validate(input mcptypes.ConfigValidateInput) *mcptypes.Conf
 		checked := d.Check(input)
 		output.Errors = append(output.Errors, checked.Errors...)
 		output.Warnings = append(output.Warnings, checked.Warnings...)
+	}
+
+	if d.Provides != nil && len(output.Errors) == 0 {
+		names, err := d.Provides(input)
+		if err != nil {
+			output.Errors = append(output.Errors, mcptypes.ValidationError{Field: "spec", Message: err.Error()})
+		} else {
+			output.Provides = append([]forge.ProvidedName{}, names...)
+		}
 	}
 
 	output.Valid = len(output.Errors) == 0

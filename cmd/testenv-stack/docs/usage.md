@@ -54,6 +54,12 @@ A service that declares no `ports` is started with `addrEnv` set to
 exports `<addrEnv>_<SUFFIX>`. Every announced address carries the
 `http://` scheme except `_UDP`, which has none.
 
+The engine tells forge the name of each variable before a service
+starts. For this reason a service that announces `LISTENING_UDP` also
+lists `udp` in its key `ports`. The create fails when a service announces
+a port that `ports` does not name. The announced number replaces the
+number that the engine picked.
+
 ## Readiness
 
 `ready.kind` is one of three, and an absent block reads as `stdout`.

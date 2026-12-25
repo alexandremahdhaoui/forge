@@ -60,7 +60,7 @@ func runMCPServer() error {
 {{- else if eq .EngineType "test-runner"}}
 	server, err := SetupMCPServer(Name, Version, {{.RunFunc}})
 {{- else if eq .EngineType "testenv-subengine"}}
-	server, err := SetupMCPServer(Name, Version, {{.CreateFunc}}, {{.DeleteFunc}})
+	server, err := SetupMCPServer(Name, Version, {{.CreateFunc}}, {{.DeleteFunc}}, Provides)
 {{- else if eq .EngineType "dependency-detector"}}
 	server, err := SetupMCPServerBase(Name, Version)
 {{- else if eq .EngineType "generic"}}

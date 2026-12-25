@@ -18,11 +18,14 @@ package engineframework
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/pkg/forge"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
@@ -82,4 +85,30 @@ func TestAWarningAloneKeepsTheConfigurationValid(t *testing.T) {
 	}}
 
 	assert.True(t, engine.validate(mcptypes.ConfigValidateInput{Spec: map[string]any{"command": "go"}}).Valid)
+}
+
+func TestTheToolConfigValidateNamesTheVariablesOfAValidSpec(t *testing.T) {
+	valid := mcptypes.ConfigValidateInput{Spec: map[string]any{"command": "go"}}
+	names := []forge.ProvidedName{{Name: "SHOP_ADDR", Kind: forge.ProvidedAddress}}
+
+	answering := func(names []forge.ProvidedName, err error) Description {
+		return Description{Document: engineDocument, Provides: func(mcptypes.ConfigValidateInput) ([]forge.ProvidedName, error) {
+			return names, err
+		}}
+	}
+
+	assert.Equal(t, names, answering(names, nil).validate(valid).Provides)
+	assert.Empty(t, answering(names, nil).validate(mcptypes.ConfigValidateInput{}).Provides)
+
+	refused := answering(nil, errors.New("reading stores.yaml")).validate(valid)
+	assert.False(t, refused.Valid)
+	assert.Equal(t, []mcptypes.ValidationError{{Field: "spec", Message: "reading stores.yaml"}}, refused.Errors)
+
+	none, err := json.Marshal(answering(nil, nil).validate(valid))
+	require.NoError(t, err)
+	assert.Contains(t, string(none), `"provides":[]`)
+
+	silent, err := json.Marshal(Description{Document: engineDocument}.validate(valid))
+	require.NoError(t, err)
+	assert.NotContains(t, string(silent), "provides")
 }

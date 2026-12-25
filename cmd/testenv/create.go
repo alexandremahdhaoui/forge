@@ -31,7 +31,6 @@ import (
 
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
-	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/alexandremahdhaoui/forge/pkg/portalloc"
 	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/alexandremahdhaoui/forge/pkg/templateutil"
@@ -63,7 +62,8 @@ func (c *testenvCommands) cmdCreate(ctx context.Context, stageName string) (stri
 		return "", fmt.Errorf("test stage not found in forge.yaml: %s", stageName)
 	}
 
-	if err := errors.Join(c.refuseWrongSpecs(ctx, config, stageName), ctx.Err()); err != nil {
+	promises, err := c.promisesOf(ctx, config, *testSpec)
+	if err := errors.Join(err, ctx.Err()); err != nil {
 		return "", err
 	}
 
@@ -101,7 +101,7 @@ func (c *testenvCommands) cmdCreate(ctx context.Context, stageName string) (stri
 		return "", err
 	}
 
-	setupErr := c.runTestenvSetup(ctx, config, testSpec, env)
+	setupErr := c.runTestenvSetup(ctx, config, testSpec, promises, env)
 	if setupErr == nil && ctx.Err() != nil {
 		setupErr = errors.Join(fmt.Errorf("creating the test environment: %w", ctx.Err()), c.deleteRecordedSubengines(env))
 	}
@@ -123,43 +123,6 @@ func (c *testenvCommands) cmdCreate(ctx context.Context, stageName string) (stri
 	return testID, nil
 }
 
-func (c *testenvCommands) refuseWrongSpecs(ctx context.Context, config forge.Spec, stageName string) error {
-	var refusals []error
-
-	for _, subengine := range extractSubenginesFromForgeSpec(&config, stageName) {
-		written, err := json.Marshal(subengine.Spec)
-		if err != nil {
-			return fmt.Errorf("reading the spec of %s: %w", subengine.Engine, err)
-		}
-
-		if strings.Contains(string(written), "{{") {
-			continue
-		}
-
-		answer, err := c.callEngine(ctx, subengine.Engine, "config-validate", configValidateInputToParams(mcptypes.ConfigValidateInput{
-			Spec:      specOfTheEngine(subengine.Spec),
-			ForgeSpec: &config,
-			SpecType:  "testenv-subengine",
-			SpecName:  stageName,
-		}))
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "%s checks its spec only during create: %v\n", subengine.Engine, err)
-			continue
-		}
-
-		output, err := parseConfigValidateOutput(answer)
-		if err != nil {
-			return fmt.Errorf("reading the check of %s: %w", subengine.Engine, err)
-		}
-
-		for _, mistake := range output.Errors {
-			refusals = append(refusals, fmt.Errorf("the spec of %s is wrong, so nothing was created: %s: %s", subengine.Engine, mistake.Field, mistake.Message))
-		}
-	}
-
-	return errors.Join(refusals...)
-}
-
 func recordEnvironment(config forge.Spec, env *forge.TestEnvironment) error {
 	store, err := forge.ReadOrCreateArtifactStore(config.ArtifactStorePath)
 	if err != nil {
@@ -176,7 +139,7 @@ func recordEnvironment(config forge.Spec, env *forge.TestEnvironment) error {
 	return nil
 }
 
-func (c *testenvCommands) runTestenvSetup(ctx context.Context, config forge.Spec, testSpec *forge.TestSpec, env *forge.TestEnvironment) error {
+func (c *testenvCommands) runTestenvSetup(ctx context.Context, config forge.Spec, testSpec *forge.TestSpec, promises []promise, env *forge.TestEnvironment) error {
 	setupSpec := testSpec.Testenv
 
 	switch {
@@ -184,35 +147,13 @@ func (c *testenvCommands) runTestenvSetup(ctx context.Context, config forge.Spec
 		fmt.Fprintf(os.Stderr, "No testenv configured for stage %s\n", env.Name)
 		return nil
 	case strings.HasPrefix(setupSpec, "forge://"):
-		if err := c.createWithDirectEngine(ctx, config, setupSpec, env); err != nil {
-			return err
-		}
-		return nil
+		return c.createInOrder(ctx, config, []forge.TestenvEngineSpec{{Engine: setupSpec}}, promises, env)
 	default:
-		if err := c.orchestrateCreate(ctx, config, strings.TrimPrefix(setupSpec, "alias://"), env); err != nil {
+		if err := c.orchestrateCreate(ctx, config, strings.TrimPrefix(setupSpec, "alias://"), promises, env); err != nil {
 			return fmt.Errorf("failed to orchestrate testenv-subengines: %w", err)
 		}
 		return nil
 	}
-}
-
-func (c *testenvCommands) createWithDirectEngine(ctx context.Context, config forge.Spec, setupSpec string, env *forge.TestEnvironment) error {
-	fmt.Fprintf(os.Stderr, "Setting up %s...\n", setupSpec)
-
-	current, err := workdir.Current()
-	if err != nil {
-		return err
-	}
-
-	result, err := c.createRecorded(ctx, config, forge.SubengineRecord{Engine: setupSpec, RootDir: current.Path()}, nil, env)
-	if err != nil {
-		return errors.Join(fmt.Errorf("failed to create with %s: %w", setupSpec, err), c.deleteRecordedSubengines(env))
-	}
-
-	mergeSubengineResult(result, env, nil)
-	fmt.Fprintf(os.Stderr, "  ✓ %s setup complete\n", setupSpec)
-
-	return nil
 }
 
 func generateTestID(stageName string) string {
@@ -280,17 +221,21 @@ func inputsOf(subengine forge.SubengineRecord, env *forge.TestEnvironment) map[s
 }
 
 func metadataOf(result any) map[string]string {
+	return textsIn(result, "metadata")
+}
+
+func textsIn(result any, name string) map[string]string {
 	fields, _ := result.(map[string]any)
-	returned, _ := fields["metadata"].(map[string]any)
-	metadata := map[string]string{}
+	returned, _ := fields[name].(map[string]any)
+	texts := map[string]string{}
 
 	for key, value := range returned {
 		if text, ok := value.(string); ok {
-			metadata[key] = text
+			texts[key] = text
 		}
 	}
 
-	return metadata
+	return texts
 }
 
 func mergeSubengineResult(result interface{}, env *forge.TestEnvironment, accumulatedMetadata map[string]string) {
@@ -309,9 +254,7 @@ func mergeSubengineResult(result interface{}, env *forge.TestEnvironment, accumu
 
 	for key, value := range metadataOf(result) {
 		env.Metadata[key] = value
-		if accumulatedMetadata != nil {
-			accumulatedMetadata[key] = value
-		}
+		accumulatedMetadata[key] = value
 	}
 
 	if resources, ok := resultMap["managedResources"].([]interface{}); ok {
@@ -323,7 +266,7 @@ func mergeSubengineResult(result interface{}, env *forge.TestEnvironment, accumu
 	}
 }
 
-func (c *testenvCommands) orchestrateCreate(ctx context.Context, config forge.Spec, setupAlias string, env *forge.TestEnvironment) error {
+func (c *testenvCommands) orchestrateCreate(ctx context.Context, config forge.Spec, setupAlias string, promises []promise, env *forge.TestEnvironment) error {
 	var engineConfig *forge.EngineConfig
 	for i := range config.Engines {
 		if config.Engines[i].Alias == setupAlias {
@@ -340,11 +283,14 @@ func (c *testenvCommands) orchestrateCreate(ctx context.Context, config forge.Sp
 		return fmt.Errorf("engine %s is not a testenv type (got: %s)", setupAlias, engineConfig.Type)
 	}
 
-	subengines := engineConfig.Testenv
-	if len(subengines) == 0 {
+	if len(engineConfig.Testenv) == 0 {
 		return fmt.Errorf("no testenv-subengines configured for %s", setupAlias)
 	}
 
+	return c.createInOrder(ctx, config, engineConfig.Testenv, promises, env)
+}
+
+func (c *testenvCommands) createInOrder(ctx context.Context, config forge.Spec, subengines []forge.TestenvEngineSpec, promises []promise, env *forge.TestEnvironment) error {
 	current, err := workdir.Current()
 	if err != nil {
 		return err
@@ -437,20 +383,18 @@ func (c *testenvCommands) orchestrateCreate(ctx context.Context, config forge.Sp
 			}
 			if len(portEnvVars) > 0 {
 				envTracker.Merge(portEnvVars, nil, subengineIndex)
+
+				for _, name := range slices.Sorted(maps.Keys(portEnvVars)) {
+					if !slices.Contains(env.Provides, allocatedPort(name)) {
+						env.Provides = append(env.Provides, allocatedPort(name))
+					}
+				}
 			}
 		}
 
-		var envPropagation *forge.EnvPropagation
-		if envPropSpec, exists := subengine.Spec[keyOfTestenv]; exists {
-			var err error
-			envPropagation, err = extractEnvPropagation(envPropSpec)
-			if err != nil {
-				return unwind(fmt.Errorf("failed to parse envPropagation for %s: %w", subengine.Engine, err))
-			}
-
-			if err := envPropagation.Validate(); err != nil {
-				return unwind(fmt.Errorf("invalid envPropagation for %s: %w", subengine.Engine, err))
-			}
+		envPropagation, err := propagationOf(subengine)
+		if err != nil {
+			return unwind(err)
 		}
 
 		result, err := c.createRecorded(ctx, config, forge.SubengineRecord{
@@ -466,18 +410,17 @@ func (c *testenvCommands) orchestrateCreate(ctx context.Context, config forge.Sp
 
 		mergeSubengineResult(result, env, accumulatedMetadata)
 
-		if resultMap, ok := result.(map[string]interface{}); ok {
-			if envMap, ok := resultMap["env"].(map[string]interface{}); ok {
-				newEnv := make(map[string]string)
-				for key, value := range envMap {
-					if strValue, ok := value.(string); ok {
-						newEnv[key] = strValue
-					}
-				}
-				envTracker.Merge(newEnv, envPropagation, subengineIndex)
+		returned := textsIn(result, "env")
+
+		if subengineIndex < len(promises) {
+			if err := promises[subengineIndex].refuseOtherNames(returned); err != nil {
+				return unwind(err)
 			}
+
+			env.Provides = append(env.Provides, promises[subengineIndex].passing(envPropagation)...)
 		}
 
+		envTracker.Merge(returned, envPropagation, subengineIndex)
 		env.Env = envTracker.ToMap()
 
 		fmt.Fprintf(os.Stderr, "  ✓ %s setup complete\n", subengine.Engine)

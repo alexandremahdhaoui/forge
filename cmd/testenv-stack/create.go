@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -62,15 +63,15 @@ func Create(ctx context.Context, input engineframework.CreateInput, spec *Spec) 
 
 		artifact.Files["stack."+service.Name+".log"] = service.Name + ".log"
 
-		for key, value := range testenvstack.Addresses(service.AddrEnv, one.Discovered) {
-			artifact.Env[key] = value
-			runtimeEnv[key] = value
+		addresses, err := one.Addresses(service.AddrEnv)
+		if err != nil {
+			stopAll(started)
+
+			return nil, fmt.Errorf("starting the stack: %w", err)
 		}
 
-		for key, value := range testenvstack.PortAddresses(service.AddrEnv, one.Allocated) {
-			artifact.Env[key] = value
-			runtimeEnv[key] = value
-		}
+		maps.Copy(artifact.Env, addresses)
+		maps.Copy(runtimeEnv, addresses)
 
 		artifact.Metadata["testenv-stack."+service.Name+".pid"] = strconv.Itoa(one.PID)
 		artifact.ManagedResources = append(artifact.ManagedResources, one.LogPath)

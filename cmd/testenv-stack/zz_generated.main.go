@@ -53,7 +53,7 @@ func main() {
 
 // runMCPServer creates and runs the MCP server.
 func runMCPServer() error {
-	server, err := SetupMCPServer(Name, Version, Create, Delete)
+	server, err := SetupMCPServer(Name, Version, Create, Delete, Provides)
 	if err != nil {
 		return fmt.Errorf("setting up MCP server: %w", err)
 	}

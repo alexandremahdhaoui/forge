@@ -43,7 +43,7 @@ func Create(_ context.Context, input engineframework.CreateInput, _ *Spec) (*eng
 			"testenv-stub.stage":     input.Stage,
 		},
 		ManagedResources: []string{path},
-		Env:              map[string]string{"TESTENV_STUB_ACTIVE": "true"},
+		Env:              map[string]string{active: "true"},
 	}, nil
 }
 

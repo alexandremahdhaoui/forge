@@ -201,14 +201,19 @@ test:
 	assert.NoDirExists(t, ".forge")
 }
 
-func TestASpecWithATemplateIsCheckedByCreateAndNotBefore(t *testing.T) {
+func TestAMistakeInASpecWithATemplateIsReportedByCreateAndNotBefore(t *testing.T) {
 	projectOf(t, twoEnginesWithSpecs)
 
+	answers := answersOfTwoEngines()
+	answers[engineCall{"forge://two", "config-validate"}] = map[string]any{
+		"valid":  false,
+		"errors": []any{map[string]any{"field": "spec.stateDir", "message": "a directory starts with a slash"}},
+	}
+
 	inputs := recordedInputs{}
-	_, err := inputs.commands(t, answersOfTwoEngines()).cmdCreate(t.Context(), "integration")
+	_, err := inputs.commands(t, answers).cmdCreate(t.Context(), "integration")
 	require.NoError(t, err)
-	assert.Contains(t, inputs, engineCall{"forge://one", "config-validate"})
-	assert.NotContains(t, inputs, engineCall{"forge://two", "config-validate"})
+	assert.Contains(t, inputs, engineCall{"forge://two", "create"})
 }
 
 func TestAnEngineReceivesOnlyTheFieldsThatItsDeleteNames(t *testing.T) {

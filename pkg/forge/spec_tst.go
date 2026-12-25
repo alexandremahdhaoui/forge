@@ -51,6 +51,8 @@ type TestEnvironment struct {
 
 	Env map[string]string `json:"env,omitempty"`
 
+	Provides []ProvidedName `json:"provides,omitempty"`
+
 	Subengines []SubengineRecord `json:"subengines"`
 }
 

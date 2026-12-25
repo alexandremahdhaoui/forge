@@ -159,12 +159,13 @@ func TestAnEngineNeverReceivesTheKeyOfTestenv(t *testing.T) {
 		return map[string]any{"valid": true, "env": map[string]any{"TOKEN": "a"}}, nil
 	}}
 
-	if err := commands.refuseWrongSpecs(t.Context(), config, "integration"); err != nil {
-		t.Errorf("refuseWrongSpecs() error = %v", err)
+	promises, err := commands.promisesOf(t.Context(), config, config.Test[0])
+	if err != nil {
+		t.Errorf("promisesOf() error = %v", err)
 	}
 
 	environment := newTestEnvironment(t.TempDir())
-	if err := commands.orchestrateCreate(t.Context(), config, "setup", environment); err != nil {
+	if err := commands.orchestrateCreate(t.Context(), config, "setup", promises, environment); err != nil {
 		t.Fatalf("orchestrateCreate() error = %v", err)
 	}
 

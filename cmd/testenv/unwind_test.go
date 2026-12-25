@@ -149,7 +149,7 @@ func TestAFailingSubengineUnwindsEveryStartedSubengineInReverse(t *testing.T) {
 			})
 
 			config := testenvSpecWithSubengines(filepath.Join(t.TempDir(), "artifact-store.yaml"), tt.subengines...)
-			err := commands.orchestrateCreate(t.Context(), config, "setup", newTestEnvironment(t.TempDir()))
+			err := commands.orchestrateCreate(t.Context(), config, "setup", nil, newTestEnvironment(t.TempDir()))
 			if err == nil {
 				t.Fatal("expected orchestrateCreate to return an error")
 			}

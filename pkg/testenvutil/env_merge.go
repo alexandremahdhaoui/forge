@@ -46,33 +46,9 @@ func NewEnvSourceTracker() *EnvSourceTracker {
 
 // Merge merges newEnv into the tracker with priority-based conflict resolution.
 func (t *EnvSourceTracker) Merge(newEnv map[string]string, envPropagation *forge.EnvPropagation, subengineIndex int) {
-	// If propagation is disabled, skip merge
-	if envPropagation != nil && envPropagation.Disabled {
-		return
-	}
-
-	// Get whitelist and blacklist from envPropagation
-	var whitelist []string
-	var blacklist []string
-	if envPropagation != nil {
-		whitelist = envPropagation.Whitelist
-		blacklist = envPropagation.Blacklist
-	}
-
-	// Merge newEnv with filtering and priority resolution
 	for envKey, newValue := range newEnv {
-		// Apply whitelist filtering
-		if len(whitelist) > 0 {
-			if !contains(whitelist, envKey) {
-				continue // Skip: not in whitelist
-			}
-		}
-
-		// Apply blacklist filtering
-		if len(blacklist) > 0 {
-			if contains(blacklist, envKey) {
-				continue // Skip: in blacklist
-			}
+		if !envPropagation.Passes(envKey) {
+			continue
 		}
 
 		// Calculate effective priority for new value
@@ -154,14 +130,4 @@ func CalculateEffectivePriority(envKey string, envPropagation *forge.EnvPropagat
 
 	// Return default priority via GetEffectivePriority()
 	return envPropagation.GetEffectivePriority()
-}
-
-// contains checks if a string slice contains a specific string
-func contains(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
 }

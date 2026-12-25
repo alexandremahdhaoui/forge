@@ -173,7 +173,13 @@ func Create(ctx context.Context, input engineframework.CreateInput, spec *Spec) 
 func Delete(ctx context.Context, input engineframework.DeleteInput, spec *Spec) error {
     return nil
 }
+
+func Provides(input mcptypes.ConfigValidateInput, spec *Spec) ([]forge.ProvidedName, error) {
+    return []forge.ProvidedName{}, nil
+}
 ```
+
+`Provides` names each environment variable that `Create` returns. The document [creating-testenv-subengine.md](./creating-testenv-subengine.md) explains the kinds.
 
 **For `kind: dependency-detector`:** Implement `detectDependencies` tool manually (detector inputs vary).
 
