@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -74,6 +75,22 @@ func TestTheFirstKeyOfTheFileSignsTheNextRelease(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, append(first.PublicKeys, second.PublicKeys...), keys)
 	require.Equal(t, first.PublicKeys, keys.SigningKey())
+}
+
+func TestADamagedKeyIsRefusedAndNeverSkipped(t *testing.T) {
+	whole, broken := registrytest.NewEd25519Key(t).PublicPEM, registrytest.NewKey(t).PublicPEM
+	end := strings.Index(broken, "\n-----END")
+
+	for name, damaged := range map[string]string{
+		"a wrong letter":      broken[:100] + "!" + broken[101:],
+		"a missing letter":    broken[:end-1] + broken[end:],
+		"a missing last line": broken[:end],
+	} {
+		for _, file := range []string{whole + damaged, damaged + "\n" + whole, damaged} {
+			_, err := engineregistry.ParsePublicKeys([]byte(file))
+			require.ErrorContains(t, err, "parsing the public keys of the registry", name)
+		}
+	}
 }
 
 func TestAnEmptyKeyFileAndAKeyOfAnotherTypeAreRefused(t *testing.T) {

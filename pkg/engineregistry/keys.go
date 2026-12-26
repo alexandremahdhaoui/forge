@@ -15,6 +15,7 @@
 package engineregistry
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/ed25519"
 	"crypto/mldsa"
@@ -56,11 +57,16 @@ func ParsePublicKeys(text []byte) (Keys, error) {
 		keys = append(keys, key)
 	}
 
-	if len(keys) == 0 {
-		return nil, ErrNoKey
-	}
+	blocks := bytes.Count(text, []byte("-----BEGIN"))
 
-	return keys, nil
+	switch {
+	case blocks == 0:
+		return nil, ErrNoKey
+	case blocks != len(keys):
+		return nil, fmt.Errorf("parsing the public keys of the registry: %d of %d keys are damaged", blocks-len(keys), blocks)
+	default:
+		return keys, nil
+	}
 }
 
 func isSupported(key crypto.PublicKey) bool {
@@ -74,7 +80,7 @@ func isSupported(key crypto.PublicKey) bool {
 	}
 }
 
-func (k Keys) SigningKey() Keys { return k[:1] }
+func (k Keys) SigningKey() Keys { return k[:min(1, len(k))] }
 
 func (k Keys) Verify(text, signature []byte) bool {
 	return slices.ContainsFunc(k, func(key crypto.PublicKey) bool {

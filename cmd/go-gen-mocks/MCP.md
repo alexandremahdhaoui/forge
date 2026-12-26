@@ -73,7 +73,7 @@ forge build
 
 ## Environment Variables
 
-- **MOCKERY_VERSION**: Version of mockery to use (default: `v3.5.5`)
+- **MOCKERY_VERSION**: Version of mockery to use (default: `v3.9.2`)
 - **MOCKS_DIR**: Directory to clean/generate mocks (default: `./internal/util/mocks`)
 
 ## Implementation Details

@@ -67,7 +67,7 @@ build:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MOCKERY_VERSION` | `v3.5.5` | Version of mockery to use |
+| `MOCKERY_VERSION` | `v3.9.2` | Version of mockery to use |
 | `MOCKS_DIR` | `./internal/util/mocks` | Directory to clean and generate mocks |
 
 ## How does it work?

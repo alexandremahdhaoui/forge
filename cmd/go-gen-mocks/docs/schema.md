@@ -10,7 +10,7 @@
 
 - **Type:** `string`
 - **Required:** No
-- **Description:** Version of mockery to use (default v3.5.5)
+- **Description:** Version of mockery to use (default v3.9.2)
 
 ### `mocksDir`
 
