@@ -132,7 +132,7 @@ func TestAMistakeInASecondStageWithTheSameRunnerIsFoundAtItsPlace(t *testing.T) 
 	askForDocuments(t, dir)
 
 	_, _, err := checkConfig(configPath, func(ref engineReference) { t.Errorf("forge started %s", ref.URI) })
-	require.ErrorContains(t, err, configPath+`:21:7: the key "tag" is unknown, the keys are tags`)
+	require.ErrorContains(t, err, configPath+`:21:7: unknown key "tag", did you mean "tags"?`)
 }
 
 func TestAnEngineWithoutADocumentKeepsItsSpecAndGetsAWarning(t *testing.T) {
@@ -183,7 +183,7 @@ engines:
     engine: ./free
 `
 
-	const absent = `the key "spec" is missing, forge://needs needs it: the key "command" is missing, add command`
+	const absent = `forge://needs requires a spec: missing required key "command"`
 
 	for name, test := range map[string]struct {
 		rest string
@@ -193,19 +193,19 @@ engines:
 		"the second of two equal stages":   {"test:\n  - name: a\n    runner: forge://own\n  - name: b\n    runner: forge://needs\n  - runner: forge://needs\n    name: c\n", []string{"28:5 " + absent, "30:5 " + absent}},
 		"an alias with one engine":         {"build:\n  - name: a\n    src: .\n    engine: alias://one\n", []string{"26:5 " + absent}},
 		"an alias that brings the spec":    {"build:\n  - name: a\n    src: .\n    engine: alias://complete\n", []string{}},
-		"an engine without a schema Spec":  {"build:\n  - name: a\n    src: .\n    engine: forge://free\n", []string{`28:13 the document of the engine "forge://free" has no schema Spec`}},
+		"an engine without a schema Spec":  {"build:\n  - name: a\n    src: .\n    engine: forge://free\n", []string{`28:13 the document of engine "forge://free" has no schema "Spec"`}},
 		"an alias with two engines":        {"build:\n  - name: a\n    src: .\n    engine: alias://both\n", []string{"26:5 " + absent}},
 		"an engine below an alias testenv": {"  - alias: cluster\n    type: testenv\n    testenv:\n      - engine: forge://needs\n", []string{"28:9 " + absent}},
 		"the testenv of a stage": {"test:\n  - name: a\n    runner: forge://own\n    testenv: forge://needs\n    spec:\n      tags: x\n", []string{
-			`26:5 forge://needs gets no spec as the testenv of a stage: the key "command" is missing, add command`,
+			`26:5 forge://needs gets no spec as the testenv of a stage: missing required key "command"`,
 		}},
 		"a wrong spec for two engines": {"build:\n  - name: a\n    src: .\n    engine: alias://both\n    spec:\n      command: x\n", []string{
-			`30:7 the key "command" is unknown, the keys are tags. alias://both starts forge://own with this spec`,
+			`30:7 alias://both passes this spec to forge://own: unknown key "command", expected tags`,
 		}},
 		"a wrong key for both engines": {"build:\n  - name: a\n    src: .\n    engine: alias://both\n    spec:\n      plant: 1\n", []string{
-			`29:5 the key "command" is missing, add command. alias://both starts forge://needs with this spec`,
-			`30:7 the key "plant" is unknown, the keys are command. alias://both starts forge://needs with this spec`,
-			`30:7 the key "plant" is unknown, the keys are tags. alias://both starts forge://own with this spec`,
+			`29:5 alias://both passes this spec to forge://needs: missing required key "command"`,
+			`30:7 alias://both passes this spec to forge://needs: unknown key "plant", expected command`,
+			`30:7 alias://both passes this spec to forge://own: unknown key "plant", expected tags`,
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -263,7 +263,7 @@ func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.
 	require.Contains(t, spec.Engines[3].Testenv[0].Spec, "envPropagation")
 
 	alsoInABuild := cluster + "build:\n  - name: a\n    src: .\n    engine: forge://own\n    spec:\n      envPropagation:\n        disabled: true\n"
-	require.Equal(t, []string{`27:7 the key "envPropagation" is unknown, the keys are tags`}, messagesOf(lint(t, LintInput{CWD: dir, Text: &alsoInABuild})))
+	require.Equal(t, []string{`27:7 unknown key "envPropagation", expected tags`}, messagesOf(lint(t, LintInput{CWD: dir, Text: &alsoInABuild})))
 }
 
 func TestEachAnswerOfAnEngineBelongsToItsOwnEntry(t *testing.T) {
@@ -303,7 +303,7 @@ func TestTheToolLintReadsTheUnsavedTextAndItsNewAlias(t *testing.T) {
 		Replace(projectWithOwnEngine + oneStage + "    spec:\n      tag: x\n")
 
 	require.Empty(t, lint(t, LintInput{CWD: dir}).Findings)
-	require.Equal(t, []string{`17:7 the key "tag" is unknown, the keys are tags, write tags`},
+	require.Equal(t, []string{`17:7 unknown key "tag", did you mean "tags"?`},
 		messagesOf(lint(t, LintInput{CWD: dir, Text: &unsaved})))
 }
 
@@ -312,8 +312,8 @@ func TestTheToolLintNamesAMistakeInEveryStateOfATextThatSomebodyWrites(t *testin
 
 	for text, message := range map[string]string{
 		"name: [": "1:1 yaml",
-		"name: small\nartifactStorePath: x\nplanted: 1\n":             `3:1 the key "planted" is unknown`,
-		"name: small\nartifactStorePath: x\nbuild: 5\n":               `3:8 the value 5 is no array`,
+		"name: small\nartifactStorePath: x\nplanted: 1\n":             `3:1 unknown key "planted"`,
+		"name: small\nartifactStorePath: x\nbuild: 5\n":               `3:8 expected a list but found 5`,
 		"name: small\nartifactStorePath: x\nengines:\n  - alias: a\n": "1:1 ",
 		projectWithOwnEngine + "  - name: a\n    runner: alias://b\n": "engine alias not found: b",
 	} {

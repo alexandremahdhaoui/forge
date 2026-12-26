@@ -73,7 +73,7 @@ func (r *patternReader) refuse(at int, format string, words ...any) error {
 }
 
 func (r *patternReader) escapeOf(at int) error {
-	return r.refuse(at, `write \%c for the character %c`, r.letters[at], r.letters[at])
+	return r.refuse(at, `escape %c as \%c`, r.letters[at], r.letters[at])
 }
 
 func (r *patternReader) next(after int) rune {
@@ -118,7 +118,7 @@ func (r *patternReader) branches(depth int) (characters int, err error) {
 		}
 
 		if characters > mostCharactersOfAPattern {
-			return 0, r.refuse(start, "the pattern stands for more than %d characters", mostCharactersOfAPattern)
+			return 0, r.refuse(start, "the pattern expands to more than %d characters", mostCharactersOfAPattern)
 		}
 	}
 }
@@ -126,7 +126,7 @@ func (r *patternReader) branches(depth int) (characters int, err error) {
 func (r *patternReader) repetition(hasValue bool) (times int, err error) {
 	if letter := r.next(0); letter != '{' {
 		if !hasValue {
-			return 0, r.refuse(r.at, "the repetition %c has nothing to repeat", letter)
+			return 0, r.refuse(r.at, "%c has nothing to repeat", letter)
 		}
 
 		r.at++
@@ -136,7 +136,7 @@ func (r *patternReader) repetition(hasValue bool) (times int, err error) {
 
 	found := repetition.FindStringSubmatch(r.rest())
 	if found == nil || !hasValue {
-		return 0, r.refuse(r.at, `write \{ for the character {, or {2}, {2,} or {2,5} behind a character for a repetition`)
+		return 0, r.refuse(r.at, `escape { as \{, or write a repetition such as a{2}, a{2,} or a{2,5}`)
 	}
 
 	least, most := found[1], found[1]
@@ -145,14 +145,14 @@ func (r *patternReader) repetition(hasValue bool) (times int, err error) {
 	}
 
 	if len(least) > digitsOfARepetition || len(most) > digitsOfARepetition {
-		return 0, r.refuse(r.at, "the pattern stands for more than %d characters", mostCharactersOfAPattern)
+		return 0, r.refuse(r.at, "the pattern expands to more than %d characters", mostCharactersOfAPattern)
 	}
 
 	from, _ := strconv.Atoi(least)
 	to, _ := strconv.Atoi(most)
 
 	if to < from {
-		return 0, r.refuse(r.at, "the repetition %s ends before it starts", found[0])
+		return 0, r.refuse(r.at, "the maximum in %s is below the minimum", found[0])
 	}
 
 	r.at += len(found[0])
@@ -183,11 +183,11 @@ func (r *patternReader) group(depth int) (characters int, err error) {
 
 	switch name := found[1]; {
 	case found[0] == "(" && r.next(1) == '?':
-		return 0, r.refuse(start, "write (, (?: or (?P<name> for a group")
+		return 0, r.refuse(start, "a group must start with (, (?: or (?P<name>")
 	case depth == deepestGroup:
-		return 0, r.refuse(start, "the groups stand deeper than %d levels", deepestGroup)
+		return 0, r.refuse(start, "groups are nested too deeply, the maximum is %d levels", deepestGroup)
 	case name != "" && slices.Contains(r.names, name):
-		return 0, r.refuse(start, "the group name %s stands twice", name)
+		return 0, r.refuse(start, "duplicate group name %s", quoted(name))
 	case name != "":
 		r.names = append(r.names, name)
 	}
@@ -196,7 +196,7 @@ func (r *patternReader) group(depth int) (characters int, err error) {
 
 	characters, err = r.branches(depth + 1)
 	if err == nil && r.next(0) != ')' {
-		err = r.refuse(start, "the group has no )")
+		err = r.refuse(start, "missing ) at the end of the group")
 	}
 
 	r.at++
@@ -217,7 +217,7 @@ func (r *patternReader) class() error {
 
 		switch {
 		case letter == -1:
-			return r.refuse(start, "the brackets have no ]")
+			return r.refuse(start, "missing ] at the end of the brackets")
 		case letter == ']' && entries > 0:
 			r.at++
 
@@ -225,7 +225,7 @@ func (r *patternReader) class() error {
 		case letter == ']' || letter == '[' || letter == '-' && entries > 0 && !isLast:
 			return r.escapeOf(r.at)
 		case entries == mostEntriesOfAClass:
-			return r.refuse(r.at, "the brackets hold more than %d entries", mostEntriesOfAClass)
+			return r.refuse(r.at, "the brackets contain more than %d entries", mostEntriesOfAClass)
 		case letter == '-':
 			r.at++
 		default:
@@ -260,12 +260,12 @@ func (r *patternReader) entryOfClass() error {
 	}
 
 	if isClass || r.takeClassLetter() {
-		return r.refuse(start, "a range starts and ends with one character")
+		return r.refuse(start, "a range must start and end with a single character")
 	}
 
 	last, err := r.character()
 	if err == nil && last < first {
-		return r.refuse(start, "the range %s ends before it starts", string(r.letters[start:r.at]))
+		return r.refuse(start, "the end of the range %s is before its start", string(r.letters[start:r.at]))
 	}
 
 	return err
@@ -294,13 +294,13 @@ func (r *patternReader) character() (rune, error) {
 
 	switch {
 	case escaped == -1:
-		return 0, r.refuse(r.at-2, `write \\ for the character \`)
+		return 0, r.refuse(r.at-2, `escape \ as \\`)
 	case strings.ContainsRune(controlLetters, escaped):
 		return map[rune]rune{'t': '\t', 'n': '\n', 'r': '\r'}[escaped], nil
 	case isEscapedMark(escaped):
 		return escaped, nil
 	default:
-		return 0, r.refuse(r.at-2, `the escape \%c is not allowed`, escaped)
+		return 0, r.refuse(r.at-2, `unsupported escape \%c`, escaped)
 	}
 }
 

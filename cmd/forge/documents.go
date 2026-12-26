@@ -113,7 +113,12 @@ func documentOfFile(path string, denied error) FileDocument {
 		return FileDocument{File: path, Document: api.ForgeDev, Schema: "Config"}
 	}
 
-	cells, _ := cellsThatRead(path)
+	var cells []cellOfFile
+
+	config, errOfConfig := loadConfig()
+	if errOfConfig == nil {
+		cells, _ = cellsThatRead(resolvedPath(path), &config)
+	}
 
 	at := slices.IndexFunc(cells, func(cell cellOfFile) bool { return cell.isWiring && cell.generator != "" })
 	if at < 0 {
@@ -250,7 +255,7 @@ func (d *engineDocuments) mistakesBelowAliases(path, text string, spec *forge.Sp
 
 			for _, finding := range below {
 				if !slices.Contains(known, finding) {
-					finding.Message += fmt.Sprintf(". %s starts %s with this spec", alias, item.Engine)
+					finding.Message = fmt.Sprintf("%s passes this spec to %s: %s", alias, item.Engine, finding.Message)
 					findings = append(findings, finding)
 				}
 			}
@@ -269,7 +274,7 @@ func (d *engineDocuments) absentSpecs(path, text string, spec *forge.Spec) []doc
 			continue
 		}
 
-		key, reason := "spec", `the key "spec" is missing, %s needs it: `
+		key, reason := "spec", "%s requires a spec: "
 		if ref.SpecType == "testenv" {
 			key, reason = "", "%s gets no spec as the testenv of a stage: "
 		}

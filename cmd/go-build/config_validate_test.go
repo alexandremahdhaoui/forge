@@ -39,7 +39,6 @@ func TestConfigValidate_ValidSpec(t *testing.T) {
 }
 
 func TestConfigValidate_EmptySpec(t *testing.T) {
-	// Empty spec should be valid (no required fields)
 	tests := []struct {
 		name string
 		spec map[string]interface{}
@@ -65,7 +64,6 @@ func TestConfigValidate_EmptySpec(t *testing.T) {
 }
 
 func TestConfigValidate_InvalidArgsType(t *testing.T) {
-	// args is not an array (it's a string)
 	spec := map[string]interface{}{
 		"args": "invalid-not-an-array",
 	}
@@ -75,11 +73,10 @@ func TestConfigValidate_InvalidArgsType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no array")
+	assert.Contains(t, output.Errors[0].Message, "expected a list but found")
 }
 
 func TestConfigValidate_InvalidEnvType(t *testing.T) {
-	// env is not a map (it's a string)
 	spec := map[string]interface{}{
 		"env": "invalid-not-a-map",
 	}
@@ -89,11 +86,10 @@ func TestConfigValidate_InvalidEnvType(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no object")
+	assert.Contains(t, output.Errors[0].Message, "expected an object but found")
 }
 
 func TestConfigValidate_InvalidArgsElement(t *testing.T) {
-	// args array contains a non-string element
 	spec := map[string]interface{}{
 		"args": []interface{}{"-tags=netgo", 123, "-ldflags=-w"},
 	}
@@ -103,7 +99,7 @@ func TestConfigValidate_InvalidArgsElement(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no string")
+	assert.Contains(t, output.Errors[0].Message, "expected a string but found")
 }
 
 func TestConfigValidate_InvalidEnvValue(t *testing.T) {
@@ -118,11 +114,10 @@ func TestConfigValidate_InvalidEnvValue(t *testing.T) {
 	assert.False(t, output.Valid)
 	require.Len(t, output.Errors, 1)
 	assert.Contains(t, output.Errors[0].Field, "spec.")
-	assert.Contains(t, output.Errors[0].Message, "is no string")
+	assert.Contains(t, output.Errors[0].Message, "expected a string but found")
 }
 
 func TestConfigValidate_ValidArgsOnly(t *testing.T) {
-	// Valid args without env
 	spec := map[string]interface{}{
 		"args": []interface{}{"-tags=netgo"},
 	}
@@ -134,7 +129,6 @@ func TestConfigValidate_ValidArgsOnly(t *testing.T) {
 }
 
 func TestConfigValidate_ValidEnvOnly(t *testing.T) {
-	// Valid env without args
 	spec := map[string]interface{}{
 		"env": map[string]interface{}{
 			"CGO_ENABLED": "0",
@@ -147,7 +141,6 @@ func TestConfigValidate_ValidEnvOnly(t *testing.T) {
 	assert.Empty(t, output.Errors)
 }
 
-// TestFromMap tests that FromMap correctly parses a valid spec
 func TestFromMap_Valid(t *testing.T) {
 	spec := map[string]interface{}{
 		"args": []interface{}{"-tags=netgo"},
@@ -163,7 +156,6 @@ func TestFromMap_Valid(t *testing.T) {
 	assert.Equal(t, map[string]string{"GOOS": "linux"}, s.Env)
 }
 
-// TestToMap tests that ToMap correctly serializes a Spec
 func TestToMap(t *testing.T) {
 	s := &Spec{
 		Args: []string{"-tags=netgo"},
@@ -184,7 +176,7 @@ func TestThePlatformInTheEnvironmentIsRefusedBeforeTheBuild(t *testing.T) {
 			assert.False(t, output.Valid)
 			require.Len(t, output.Errors, 1)
 			assert.Equal(t, "spec.env."+key, output.Errors[0].Field)
-			assert.Contains(t, output.Errors[0].Message, "the values are set by the key platforms of the build entry")
+			assert.Contains(t, output.Errors[0].Message, "expected no value here, set the platform in platforms of the build entry")
 		}
 	}
 }

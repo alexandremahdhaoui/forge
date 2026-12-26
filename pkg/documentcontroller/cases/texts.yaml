@@ -135,6 +135,28 @@ cases:
           switch: !!str true
           list: !!map {}
           map: !!seq []
+  - name: a_message_shows_only_a_value_with_the_tag_of_a_string_between_quotes
+    files:
+      - path: first.yaml
+        document: texts
+        schema: Texts
+        text: |
+          text: !!int "5"
+          whole: !!str many
+          decimal: !!bool "true"
+          switch: !!null ""
+          map:
+            a: !!null ""
+      - path: second.yaml
+        document: texts
+        schema: Texts
+        text: |
+          text: !!float "0.5"
+          whole: !!bool "true"
+          decimal: !!null ~
+          switch: !!str "a b"
+          map:
+            a: !!bool true
   - name: a_verbatim_tag_means_the_same_as_its_short_form
     files:
       - path: texts.yaml

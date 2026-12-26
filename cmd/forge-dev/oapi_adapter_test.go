@@ -62,9 +62,9 @@ func TestLoadOpenAPISpec(t *testing.T) {
 
 	for name, test := range map[string]struct{ content, want string }{
 		"a broken file":              {"invalid: yaml: content: [", "yaml"},
-		"a file without a version":   {"components:\n  schemas:\n    Spec:\n      type: object\n", `:1:1: the key "openapi" is missing, add openapi`},
-		"a word that nobody checks":  {"openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      not: {}\n", `:5:7: no reader checks the word "not", remove not`},
-		"a reference without target": {"openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      $ref: '#/components/schemas/Spce'\n", `the schema "Spce" is unknown, the schemas are Spec, write Spec`},
+		"a file without a version":   {"components:\n  schemas:\n    Spec:\n      type: object\n", `:1:1: missing required key "openapi"`},
+		"a word that nobody checks":  {"openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      not: {}\n", `:5:7: unsupported keyword "not"`},
+		"a reference without target": {"openapi: 3.0.3\ncomponents:\n  schemas:\n    Spec:\n      $ref: '#/components/schemas/Spce'\n", `unknown schema "Spce", did you mean "Spec"?`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := LoadOpenAPISpec(newCellFiles(nil), writeSpec(t, test.content))

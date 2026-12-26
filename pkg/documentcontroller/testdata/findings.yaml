@@ -30,7 +30,7 @@
       - name: a
       - nam: b
   want:
-    - 'f.yaml:3:5-8 unknown-key images[1].nam: the key "nam" is unknown, the keys are name, write name'
+    - 'f.yaml:3:5-8 unknown-key images[1].nam: unknown key "nam", did you mean "name"?'
 
 - name: a wrong key that is far from every key gets no repair
   schemas: |
@@ -42,7 +42,7 @@
   text: |
     cd: x
   want:
-    - 'f.yaml:1:1-3 unknown-key cd: the key "cd" is unknown, the keys are ab'
+    - 'f.yaml:1:1-3 unknown-key cd: unknown key "cd", expected ab'
 
 - name: an object that declares nothing refuses every key
   schemas: |
@@ -51,7 +51,7 @@
   text: |
     a: 1
   want:
-    - 'f.yaml:1:1-2 unknown-key a: the key "a" is unknown, no key is allowed here, remove a'
+    - 'f.yaml:1:1-2 unknown-key a: unknown key "a", no keys are allowed here'
 
 - name: free keys accept every value when the schema says true
   schemas: |
@@ -80,7 +80,7 @@
   text: |
     - a: 1
   want:
-    - 'f.yaml:1:3-4 missing-key [0].b: the key "b" is missing, add b'
+    - 'f.yaml:1:3-4 missing-key [0].b: missing required key "b"'
 
 - name: the value of a duplicate key is checked too
   schemas: |
@@ -92,8 +92,8 @@
     a: 1
     a: b
   want:
-    - 'f.yaml:2:1-2 duplicate-key a: the key "a" stands twice, remove one of them'
-    - 'f.yaml:2:4-5 wrong-type a: the value b is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:2:1-2 duplicate-key a: duplicate key "a"'
+    - 'f.yaml:2:4-5 wrong-type a: expected an integer but found b'
 
 - name: one anchor with two aliases gives one finding
   schemas: |
@@ -110,7 +110,7 @@
     y: *base
     z: *base
   want:
-    - 'f.yaml:2:3-4 unknown-key x.b: the key "b" is unknown, the keys are a'
+    - 'f.yaml:2:3-4 unknown-key x.b: unknown key "b", expected a'
 
 - name: a value with an anchor is marked without its anchor
   schemas: |
@@ -122,7 +122,7 @@
   text: |
     a: &x 5
   want:
-    - 'f.yaml:1:7-8 wrong-type a: the value 5 is no string, write a text, in quotes when it looks like a number'
+    - 'f.yaml:1:7-8 wrong-type a: expected a string but found 5, add quotes: "5"'
 
 - name: a value in the line after its tag is marked
   schemas: |
@@ -136,7 +136,7 @@
 
       5
   want:
-    - 'f.yaml:3:3-4 wrong-type a: the value 5 is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:3:3-4 wrong-type a: expected an integer but found "5"'
 
 - name: a decimal text is no integer and an octal text is one
   schemas: |
@@ -150,8 +150,8 @@
     - 0o7
     - 0x10
   want:
-    - 'f.yaml:1:3-6 wrong-type [0]: the value 1.0 is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:3:3-7 bounds [2]: the value 0x10 is too large, the largest value is 9, write 9 or less'
+    - 'f.yaml:1:3-6 wrong-type [0]: expected an integer but found 1.0'
+    - 'f.yaml:3:3-7 bounds [2]: 0x10 is too large, the maximum is 9'
 
 - name: a choice beside keys takes the keys of both sides
   schemas: |
@@ -184,7 +184,7 @@
     kind: B
     a: z
   want:
-    - 'f.yaml:3:1-2 unknown-key a: the key "a" is unknown, the keys are b, kind, name'
+    - 'f.yaml:3:1-2 unknown-key a: unknown key "a", expected b, kind or name'
 
 - name: a mapping chooses the schema without oneOf
   schemas: |
@@ -206,7 +206,7 @@
     kind: one
     a: 5
   want:
-    - 'f.yaml:2:4-5 wrong-type a: the value 5 is no string, write a text, in quotes when it looks like a number'
+    - 'f.yaml:2:4-5 wrong-type a: expected a string but found 5, add quotes: "5"'
 
 - name: an empty value fits a nullable choice with a discriminator
   schemas: |
@@ -235,7 +235,7 @@
   text: |
     a:
   want:
-    - 'f.yaml:1:1-2 unknown-value a: the value "" is unknown, the values are x'
+    - 'f.yaml:1:1-2 unknown-value a: unknown value "", expected x'
 
 - name: a key in two parts of allOf fits both parts
   schemas: |
@@ -254,7 +254,7 @@
   text: |
     a: z
   want:
-    - 'f.yaml:1:4-5 unknown-value a: the value "z" is unknown, the values are x, y'
+    - 'f.yaml:1:4-5 unknown-value a: unknown value "z", expected x or y'
 
 - name: a text fits the words, the pattern and the length of every part of allOf
   schemas: |
@@ -275,11 +275,11 @@
   text: |
     cc
   want:
-    - 'f.yaml:1:1-3 bounds : the text has 2 characters, write at least 3 characters'
-    - 'f.yaml:1:1-3 pattern : the value "cc" does not match the pattern ^a, write a text that matches the pattern'
-    - 'f.yaml:1:1-3 pattern : the value "cc" does not match the pattern b$, write a text that matches the pattern'
-    - 'f.yaml:1:1-3 unknown-value : the value "cc" is unknown, the values are abb, axb'
-    - 'f.yaml:1:1-3 unknown-value : the value "cc" is unknown, the values are axb, bxb'
+    - 'f.yaml:1:1-3 bounds : expected at least 3 characters but found 2'
+    - 'f.yaml:1:1-3 pattern : "cc" does not match the pattern ^a'
+    - 'f.yaml:1:1-3 pattern : "cc" does not match the pattern b$'
+    - 'f.yaml:1:1-3 unknown-value : unknown value "cc", expected abb or axb'
+    - 'f.yaml:1:1-3 unknown-value : unknown value "cc", expected axb or bxb'
 
 - name: a number and a list fit the bounds of every part of allOf
   schemas: |
@@ -303,8 +303,8 @@
     list:
       - a
   want:
-    - 'f.yaml:1:9-10 bounds number: the value 4 is too small, the smallest value is 5, write 5 or more'
-    - 'f.yaml:2:1-5 bounds list: the list has 1 entry, write at least 2 entries'
+    - 'f.yaml:1:9-10 bounds number: 4 is too small, the minimum is 5'
+    - 'f.yaml:2:1-5 bounds list: expected at least 2 entries but found 1'
 
 - name: both choices inside allOf are checked
   schemas: |
@@ -325,8 +325,8 @@
     first: cb
     second: ac
   want:
-    - 'f.yaml:2:8-10 pattern first: the value "cb" does not match the pattern ^a, write a text that matches the pattern'
-    - 'f.yaml:3:9-11 pattern second: the value "ac" does not match the pattern b$, write a text that matches the pattern'
+    - 'f.yaml:2:8-10 pattern first: "cb" does not match the pattern ^a'
+    - 'f.yaml:3:9-11 pattern second: "ac" does not match the pattern b$'
 
 - name: a word beside a reference counts
   schemas: |
@@ -341,7 +341,7 @@
   text: |
     a: xy
   want:
-    - 'f.yaml:1:4-6 bounds a: the text has 2 characters, write at most 1 character'
+    - 'f.yaml:1:4-6 bounds a: expected at most 1 character but found 2'
 
 - name: an empty value fits a nullable schema only
   schemas: |
@@ -357,7 +357,7 @@
     a:
     b:
   want:
-    - 'f.yaml:2:1-2 wrong-type b: the value is no string, write a text, in quotes when it looks like a number'
+    - 'f.yaml:2:1-2 wrong-type b: expected a string but found no value'
 
 - name: a type with null accepts an empty value and still checks its type
   schemas: |
@@ -376,7 +376,7 @@
     a:
     b: 5
   want:
-    - 'f.yaml:2:4-5 wrong-type b: the value 5 is no string, write a text, in quotes when it looks like a number'
+    - 'f.yaml:2:4-5 wrong-type b: expected a string but found 5, add quotes: "5"'
 
 - name: a choice without a kind keeps only the names of the chosen schema
   schemas: |
@@ -395,7 +395,7 @@
     a: 5
     b: "5"
   want:
-    - 'f.yaml:2:4-7 unknown-name b: the port "5" is unknown, no port is defined'
+    - 'f.yaml:2:4-7 unknown-name b: unknown port "5", no port is defined'
 
 - name: a choice without a kind prefers the schema whose type fits
   schemas: |
@@ -416,8 +416,8 @@
       b: x
       c: y
   want:
-    - 'f.yaml:2:6-7 wrong-type a.b: the value x is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:3:6-7 wrong-type a.c: the value y is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:2:6-7 wrong-type a.b: expected an integer but found x'
+    - 'f.yaml:3:6-7 wrong-type a.c: expected an integer but found y'
 
 - name: a line break in a word is written as two characters
   schemas: |
@@ -430,7 +430,7 @@
   text: |
     a: "y\nz"
   want:
-    - 'f.yaml:1:4-10 unknown-value a: the value "y\nz" is unknown, the values are x'
+    - 'f.yaml:1:4-10 unknown-value a: unknown value "y\nz", expected x'
 
 - name: a message shows no value that stands in several lines
   schemas: |
@@ -447,10 +447,10 @@
       a
     escaped: "a\rb"
   want:
-    - 'f.yaml:1:1-7 wrong-type quoted: the value is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:3:1-6 wrong-type plain: the value is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:5:1-6 wrong-type block: the value is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:7:10-16 wrong-type escaped: the value is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:1:1-7 wrong-type quoted: expected an integer but found a string'
+    - 'f.yaml:3:1-6 wrong-type plain: expected an integer but found a string'
+    - 'f.yaml:5:1-6 wrong-type block: expected an integer but found a string'
+    - 'f.yaml:7:10-16 wrong-type escaped: expected an integer but found a string'
 
 - name: a bound is written in its shortest form
   schemas: |
@@ -467,8 +467,8 @@
     a: 2
     b: 1
   want:
-    - 'f.yaml:1:4-5 bounds a: the value 2 is too large, the largest value is 1.5, write 1.5 or less'
-    - 'f.yaml:2:4-5 bounds b: the value 1 is too small, the smallest value is 1000, write 1000 or more'
+    - 'f.yaml:1:4-5 bounds a: 2 is too large, the maximum is 1.5'
+    - 'f.yaml:2:4-5 bounds b: 1 is too small, the minimum is 1000'
 
 - name: a bound is compared and written without rounding
   schemas: |
@@ -487,10 +487,10 @@
     - -.inf
     - .nan
   want:
-    - 'f.yaml:2:3-22 bounds [1]: the value 9223372036854775808 is too large, the largest value is 9223372036854775807, write 9223372036854775807 or less'
-    - 'f.yaml:4:3-34 bounds [3]: the value -0.0010000000000000000000000001 is too small, the smallest value is -0.001, write -0.001 or more'
-    - 'f.yaml:5:3-25 bounds [4]: the value 1e99999999999999999999 is too large, the largest value is 9223372036854775807, write 9223372036854775807 or less'
-    - 'f.yaml:6:3-8 bounds [5]: the value -.inf is too small, the smallest value is -0.001, write -0.001 or more'
+    - 'f.yaml:2:3-22 bounds [1]: 9223372036854775808 is too large, the maximum is 9223372036854775807'
+    - 'f.yaml:4:3-34 bounds [3]: -0.0010000000000000000000000001 is too small, the minimum is -0.001'
+    - 'f.yaml:5:3-25 bounds [4]: 1e99999999999999999999 is too large, the maximum is 9223372036854775807'
+    - 'f.yaml:6:3-8 bounds [5]: -.inf is too small, the minimum is -0.001'
 
 - name: a very long bound is written as in the document
   schemas: |
@@ -500,7 +500,7 @@
   text: |
     1e51
   want:
-    - 'f.yaml:1:1-5 bounds : the value 1e51 is too large, the largest value is 1e50, write 1e50 or less'
+    - 'f.yaml:1:1-5 bounds : 1e51 is too large, the maximum is 1e50'
 
 - name: a key that is a list is no text
   schemas: |
@@ -513,7 +513,7 @@
       - b
     : x
   want:
-    - 'f.yaml:1:5-6 wrong-type : the value is no string, write a text, in quotes when it looks like a number'
+    - 'f.yaml:1:5-6 wrong-type : expected a string but found a list'
 
 - name: a lone carriage return ends a line and a byte order mark is no column
   schemas: |
@@ -524,8 +524,8 @@
           type: integer
   text: "\uFEFFa: b\r\r\n\nc: 1\r"
   want:
-    - 'f.yaml:1:4-5 wrong-type a: the value b is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:4:1-2 unknown-key c: the key "c" is unknown, the keys are a'
+    - 'f.yaml:1:4-5 wrong-type a: expected an integer but found b'
+    - 'f.yaml:4:1-2 unknown-key c: unknown key "c", expected a'
 
 - name: the character U+2028 is refused in a comment
   schemas: |
@@ -533,7 +533,7 @@
       type: object
   text: "# a\n# b\u2028\na: 1\n"
   want:
-    - 'f.yaml:2:4-5 syntax : the character U+2028 ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u2028" in double quotes'
+    - 'f.yaml:2:4-5 syntax : the character U+2028 is a line break in YAML 1.1 but not in YAML 1.2, remove it or write "\u2028" in double quotes'
 
 - name: the character U+0085 is refused in a text
   schemas: |
@@ -541,7 +541,7 @@
       type: string
   text: "\"a\u0085\"\n"
   want:
-    - 'f.yaml:1:3-4 syntax : the character U+0085 ends a line in YAML 1.1 and not in YAML 1.2, remove it or write "\u0085" in double quotes'
+    - 'f.yaml:1:3-4 syntax : the character U+0085 is a line break in YAML 1.1 but not in YAML 1.2, remove it or write "\u0085" in double quotes'
 
 - name: a text after the end of a document needs three dashes
   schemas: |
@@ -562,7 +562,7 @@
     ?
     : 1
   want:
-    - 'f.yaml:1:1-1 syntax : yaml: line 1: the key has no text, write a key before the colon'
+    - 'f.yaml:1:1-1 syntax : yaml: line 1: missing key before the colon'
 
 - name: a number with an unknown tag is a text
   schemas: |
@@ -574,5 +574,5 @@
     a: ! 5
     b: !foo 5
   want:
-    - 'f.yaml:1:6-7 wrong-type a: the value 5 is no integer, write a number without quotes, such as 1'
-    - 'f.yaml:2:9-10 wrong-type b: the value 5 is no integer, write a number without quotes, such as 1'
+    - 'f.yaml:1:6-7 wrong-type a: expected an integer but found "5"'
+    - 'f.yaml:2:9-10 wrong-type b: expected an integer but found "5"'

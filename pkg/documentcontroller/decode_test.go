@@ -79,7 +79,7 @@ func TestRefuseFileAddsTheRepairOfAKeyThatTheFileLost(t *testing.T) {
 	}
 
 	require.EqualError(t, documentcontroller.RefuseFile(file, map[string]string{"a[].old": "write new"}, nil),
-		`dir/f.yaml:2:7: the key "old" is unknown, the keys are new. f.yaml lost this key, write new`)
+		`dir/f.yaml:2:7: the key "old" was removed from f.yaml, write new`)
 
 	file.Text = "a: [{ new: 1 }]\n"
 	require.NoError(t, documentcontroller.RefuseFile(file, nil, nil))

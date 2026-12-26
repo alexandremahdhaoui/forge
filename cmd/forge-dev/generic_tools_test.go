@@ -19,6 +19,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -54,25 +55,53 @@ func TestGenericRequiresAtLeastOneTool(t *testing.T) {
 	}
 }
 
-func TestToolsAreRejectedOnEveryContractKindExceptBuilder(t *testing.T) {
+func TestOnlyABuilderAndATestRunnerDeclareMoreToolsThanTheirContract(t *testing.T) {
 	for _, kind := range ContractKinds {
 		c := genericConfigWith(validTool())
 		c.Kind = kind
 
-		refused := hasError(ValidateConfig(c), "layout.tools", "only kind: mcp-server and kind: builder declare tools, the tools of another contract kind belong to its contract")
-		if refused != (kind != string(EngineTypeBuilder)) {
+		refused := hasError(ValidateConfig(c), "layout.tools", "only the kinds mcp-server, builder and test-runner declare tools, the tools of another contract kind belong to its contract")
+		if refused != (kind != string(EngineTypeBuilder) && kind != string(EngineTypeTestRunner)) {
 			t.Errorf("%s with a tools block: refused is %v", kind, refused)
 		}
 	}
 }
 
-func TestABuilderMayNotDeclareAToolOfItsContract(t *testing.T) {
-	for _, name := range []string{"build", "buildBatch"} {
-		c := genericConfigWith(ToolConfig{Name: name, Description: "x", Input: "In"})
-		c.Kind = string(EngineTypeBuilder)
+func TestAnEngineMayNotDeclareAToolOfItsContract(t *testing.T) {
+	for name, kind := range map[string]EngineType{"build": EngineTypeBuilder, "buildBatch": EngineTypeBuilder, "run": EngineTypeTestRunner} {
+		for _, other := range []EngineType{EngineTypeBuilder, EngineTypeTestRunner} {
+			c := genericConfigWith(ToolConfig{Name: name, Description: "x", Input: "In"})
+			c.Kind = string(other)
 
-		if !hasError(ValidateConfig(c), "layout.tools[0].name", `"`+name+`" is reserved and registered automatically`) {
-			t.Errorf("a builder declared %s a second time", name)
+			refused := hasError(ValidateConfig(c), "layout.tools[0].name", `"`+name+`" is reserved and registered automatically`)
+			if refused != (kind == other) {
+				t.Errorf("a %s declared %s: refused is %v", other, name, refused)
+			}
+		}
+	}
+}
+
+func TestATestRunnerRegistersItsDeclaredTools(t *testing.T) {
+	c := genericConfigWith(ToolConfig{Name: "lint", Description: "Lint one file.", Input: "LintInput", Output: "LintOutput", UseSpec: true})
+	c.Kind = string(EngineTypeTestRunner)
+
+	for hasTools, texts := range map[bool][]string{
+		true:  {`Name:        "lint",`, "Lint LintFunc", "runFn TestRunnerFunc, handlers Handlers)", "engineframework.RefuseSpec(openAPIDocument, input.Spec)"},
+		false: {"runFn TestRunnerFunc) (*mcpserver.Server, error)"},
+	} {
+		if !hasTools {
+			c.Layout = nil
+		}
+
+		generated, err := GenerateMCPFile(c, "sum", nil, "openapi: 3.0.3\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, text := range texts {
+			if !strings.Contains(string(generated), text) {
+				t.Errorf("tools %v: the generated server does not contain %q:\n%s", hasTools, text, generated)
+			}
 		}
 	}
 }

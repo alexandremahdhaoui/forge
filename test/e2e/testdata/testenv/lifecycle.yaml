@@ -351,8 +351,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "the key \"envPropagation\" is unknown"
-              - "forge.yaml lost this key, write the filter into spec"
+              - "the key \"envPropagation\" was removed from forge.yaml, write the filter into spec"
 
   - name: "the old address of an engine that left forge is refused with its short name"
     setup:

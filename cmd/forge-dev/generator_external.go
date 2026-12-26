@@ -167,7 +167,7 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 
 	var refused *mcpcaller.RefusedCall
 	if errors.As(err, &refused) {
-		return nil, refuseAsTheGenerator(generatorURI, []GeneratorRefusal{{Document: documents[0].name, Message: refused.Message}}, documents)
+		return nil, call.refuseAsTheGenerator(generatorURI, []GeneratorRefusal{{Document: documents[0].name, Message: refused.Message}}, documents)
 	}
 
 	if err != nil {
@@ -188,7 +188,7 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 	case len(output.Refusals) > 0 && len(output.Files) > 0:
 		return nil, fmt.Errorf("generator %s answered files and refusals, an answer holds only one of them", generatorURI)
 	case len(output.Refusals) > 0:
-		return nil, refuseAsTheGenerator(generatorURI, output.Refusals, documents)
+		return nil, call.refuseAsTheGenerator(generatorURI, output.Refusals, documents, output.Reads...)
 	case len(output.Files) == 0:
 		return nil, fmt.Errorf("generator %s answered no files", generatorURI)
 	}

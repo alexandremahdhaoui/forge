@@ -32,14 +32,15 @@ shape, so forge-factory checks inputs without knowing kinds.
 
 A contract kind names the contract the engine implements. Its tools,
 their inputs and their outputs belong to that contract, so the file
-declares none of them. A builder may declare more tools in
-`layout.tools`, and forge-dev refuses the names `build` and `buildBatch`
-there. Every other contract kind refuses `layout.tools`.
+declares none of them. A builder and a test-runner may declare more tools
+in `layout.tools`. forge-dev refuses the names `build` and `buildBatch`
+for a builder and the name `run` for a test-runner. Every other contract
+kind refuses `layout.tools`.
 
 | Kind | Handler the author writes |
 |---|---|
 | builder | `Build(ctx, BuildInput, *Spec) ([]Artifact, error)`, and one handler per `layout.tools` entry |
-| test-runner | `Run(ctx, RunInput, *Spec) (*TestReport, error)` |
+| test-runner | `Run(ctx, RunInput, *Spec) (*TestReport, error)`, and one handler per `layout.tools` entry |
 | testenv-subengine | `Create`, `Delete` and `Provides` |
 | dependency-detector | the detect tool registration |
 | mcp-server | one handler per `layout.tools` entry |
@@ -109,15 +110,21 @@ refusals:
       - x-ports
       - 0
       - instant
-    message: the key "instant" is unknown, the keys are adapters, kind, name, spec, remove instant
+    message: unknown key "instant", expected adapters, kind, name or spec
 ```
 
 | Key | Value |
 |---|---|
-| `document` | `config` for `forge-dev.yaml`, or `openapi`, `proto` or `wiring` for the text of the same name |
+| `document` | `config` for `forge-dev.yaml`, or `openapi`, `proto` or `wiring` for the text of the same name, or the path of a file that the generator opened itself |
 | `path` | Keys and indexes from the top of the document to the mistake. forge-dev finds the file, the line and the column from the path |
 | `message` | The mistake and its repair |
 
+- The path of a file in `document` is the same text as in `reads`, and the
+  answer lists the file there. The file lies in the project, which is the nearest
+  directory with a `forge.yaml` above the cell. forge-dev refuses every other
+  path.
+- When several cells report the same mistake at the same line, `forge build` and
+  the tool `lint` of forge show the mistake once.
 - A path that goes deeper than the file stands at the last key that exists.
 - A refusal without a path stands on line 1.
 - A generator lists every mistake, because forge-dev shows all refusals at once.

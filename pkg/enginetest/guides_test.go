@@ -39,9 +39,9 @@ func TestTheGuidesOfOneRepositoryKeepTheEnginesOfAnotherOneUnchecked(t *testing.
 
 func TestTheCheckOfTheGuidesFindsEachMistake(t *testing.T) {
 	for block, want := range map[string]string{
-		"- name: a\n  src: .\n  engine: forge://go-build\n  spec:\n    planted: x\n":                                                 `the key "planted" is unknown`,
-		"- name: a\n  src: .\n  engine: forge://github.com/alexandremahdhaoui/forge/cmd/go-build@v0.60.0\n  spec:\n    planted: x\n": `the key "planted" is unknown`,
-		"- name: a\n  src: .\n  engine: forge://github.com/a/b/cmd/go-build\n  planted: x\n":                                         `the key "planted" is unknown`,
+		"- name: a\n  src: .\n  engine: forge://go-build\n  spec:\n    planted: x\n":                                                 `unknown key "planted"`,
+		"- name: a\n  src: .\n  engine: forge://github.com/alexandremahdhaoui/forge/cmd/go-build@v0.60.0\n  spec:\n    planted: x\n": `unknown key "planted"`,
+		"- name: a\n  src: .\n  engine: forge://github.com/a/b/cmd/go-build\n  planted: x\n":                                         `unknown key "planted"`,
 	} {
 		forgeYAML, isForgeYAML := completed(block)
 		require.True(t, isForgeYAML)

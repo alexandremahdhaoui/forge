@@ -7,7 +7,9 @@ package {{.PackageName}}
 import (
 	"context"
 	"fmt"
-
+{{if .Tools}}
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+{{- end}}
 	"github.com/alexandremahdhaoui/forge/pkg/mcpserver"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
@@ -20,10 +22,12 @@ import (
 // TestRunnerFunc is the signature for the test run operation with typed Spec.
 // This is the function that engine authors implement.
 type TestRunnerFunc func(ctx context.Context, input mcptypes.RunInput, s *{{if .SpecTypesContext}}{{.SpecTypesContext.Prefix}}{{end}}Spec) (*forge.TestReport, error)
-
+{{if .Tools}}
+{{template "handlers" .}}
+{{- end}}
 // SetupMCPServer creates and configures the MCP server with all required tools.
 // It registers run and config-validate tools.
-func SetupMCPServer(name string, version string, runFn TestRunnerFunc) (*mcpserver.Server, error) {
+func SetupMCPServer(name string, version string, runFn TestRunnerFunc{{if .Tools}}, handlers Handlers{{end}}) (*mcpserver.Server, error) {
 	server := mcpserver.New(name, version)
 
 	config := engineframework.TestRunnerConfig{
@@ -35,7 +39,7 @@ func SetupMCPServer(name string, version string, runFn TestRunnerFunc) (*mcpserv
 	if err := engineframework.RegisterTestRunnerTools(server, config); err != nil {
 		return nil, fmt.Errorf("failed to register test runner tools: %w", err)
 	}
-
+{{template "registerTools" .}}
 	{{template "describe" .}}
 	return server, nil
 }
@@ -54,4 +58,5 @@ func wrapTestRunnerFunc(fn TestRunnerFunc) engineframework.TestRunnerFunc {
 		return fn(ctx, input, spec)
 	}
 }
-{{template "document" .}}
+{{template "wrapTools" .}}
+{{- template "document" .}}

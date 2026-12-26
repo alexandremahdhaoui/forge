@@ -156,6 +156,9 @@ func TestFormatBatchResult_WithErrors(t *testing.T) {
 	if batchResult.Count != 1 {
 		t.Errorf("Expected Count to be 1, got %d", batchResult.Count)
 	}
+	if want := "Batch build completed with errors:\nerror1\nerror2"; batchResult.Summary != want {
+		t.Errorf("each error stands on its own line, got %q", batchResult.Summary)
+	}
 }
 
 func TestFormatBatchResult_Success(t *testing.T) {

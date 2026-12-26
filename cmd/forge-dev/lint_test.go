@@ -198,8 +198,8 @@ func TestABuildAndTheToolLintPlaceEveryMistakeOfTheCellOnTheSameLine(t *testing.
 		"an unknown key": {
 			config: strings.Replace(customKindYaml(), "packageName", "packageNam", 1),
 			want: []string{
-				`forge-dev.yaml:8:1: the key "packageName" is missing, add packageName`,
-				`forge-dev.yaml:9:3: the key "packageNam" is unknown, the keys are buildFunc, checkFunc, createFunc, deleteFunc, docsBaseURL, handlersFunc, packageName, runFunc, specTypes, write packageName`,
+				`forge-dev.yaml:8:1: missing required key "packageName"`,
+				`forge-dev.yaml:9:3: unknown key "packageNam", did you mean "packageName"?`,
 			},
 		},
 		"two commands with one name and a key of another kind": {
@@ -220,7 +220,7 @@ func TestABuildAndTheToolLintPlaceEveryMistakeOfTheCellOnTheSameLine(t *testing.
 		"a word that no reader checks": {
 			config: fmt.Sprintf(engine, "builder", ""),
 			spec:   strings.Replace(minimalSpec, "description:", "not:", 1),
-			want:   []string{`spec.openapi.yaml:12:11: no reader checks the word "not", remove not`},
+			want:   []string{`spec.openapi.yaml:12:11: unsupported keyword "not"`},
 		},
 		"a document without the schema Spec": {
 			config: fmt.Sprintf(engine, "builder", ""),
@@ -262,7 +262,7 @@ func TestTheToolLintHandsTheUnsavedTextOfEachFileToTheGenerator(t *testing.T) {
 		lintCell(t, LintInput{Src: dir, Path: filepath.Join(dir, "wiring.yaml"), Text: unsaved}))
 	require.Equal(t, unsaved, stub.model.WiringSpec)
 
-	require.Equal(t, []string{dir + `/forge-dev.yaml:1:1: the key "generate" is missing, add generate`},
+	require.Equal(t, []string{dir + `/forge-dev.yaml:1:1: missing required key "generate"`},
 		lintCell(t, LintInput{Src: dir, Path: filepath.Join(dir, "forge-dev.yaml"), Text: "name: a\nkind: b\nversion: 0.1.0\n"})[:1])
 
 	stub.answer = answerFiles(headeredFile("zz_generated_a.rs"))

@@ -413,7 +413,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:29:15: the value \"windows\" is unknown, the values are set by the key platforms of the build entry"
+              - "forge.yaml:29:15: unknown value \"windows\", expected no value here, set the platform in platforms of the build entry"
       - mode: cli
         command: build
         input:
@@ -423,7 +423,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:53:19: the value \"windows\" is unknown, the values are set by the key platforms of the build entry"
+              - "forge.yaml:53:19: unknown value \"windows\", expected no value here, set the platform in platforms of the build entry"
       - mode: cli
         command: test
         input:
@@ -434,7 +434,7 @@ testCases:
           exitCode: 1
           stderr:
             contains:
-              - "forge.yaml:45:7: the key \"comand\" is unknown"
+              - "forge.yaml:45:7: unknown key \"comand\", did you mean \"command\"?"
 
   - name: "a program that does not compile fails the build"
     setup:
