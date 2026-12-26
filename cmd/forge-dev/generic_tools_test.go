@@ -82,13 +82,13 @@ func TestAnEngineMayNotDeclareAToolOfItsContract(t *testing.T) {
 }
 
 func TestATestRunnerRegistersItsDeclaredTools(t *testing.T) {
-	c := genericConfigWith(ToolConfig{Name: "lint", Description: "Lint one file.", Input: "LintInput", Output: "LintOutput", UseSpec: true})
-	c.Kind = string(EngineTypeTestRunner)
-
 	for hasTools, texts := range map[bool][]string{
 		true:  {`Name:        "lint",`, "Lint LintFunc", "runFn TestRunnerFunc, handlers Handlers)", "engineframework.RefuseSpec(openAPIDocument, input.Spec)"},
 		false: {"runFn TestRunnerFunc) (*mcpserver.Server, error)"},
 	} {
+		c := genericConfigWith(ToolConfig{Name: "lint", Description: "Lint one file.", Input: "LintInput", Output: "LintOutput", UseSpec: true})
+		c.Kind = string(EngineTypeTestRunner)
+
 		if !hasTools {
 			c.Layout = nil
 		}

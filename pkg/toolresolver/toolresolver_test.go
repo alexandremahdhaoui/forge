@@ -151,37 +151,24 @@ func TestEmptyNameFailsLoud(t *testing.T) {
 	}
 }
 
-func TestForgeFactoryDelegationIsPinned(t *testing.T) {
-	// Off PATH and outside any workspace, delegation must land on go run
-	// at the companion pin - never latest.
+func TestForgeStartsTheForgeFactoryOfItsOwnReleaseWhenNoneIsInstalled(t *testing.T) {
 	t.Setenv("FORGE_RUN_LOCAL_ENABLED", "")
 
-	r := Resolver{
-		LookPath: noPath,
-		PinVersion: func(module string) string {
-			if v := DepVersion(module); v != "" {
-				return v
-			}
+	for versionOfForge, want := range map[string]string{
+		"v0.62.0":                               "v0.62.0",
+		"v0.62.0+dirty":                         "v0.62.0",
+		"v0.62.1-0.20261226010203-0123456789ab": "v0.62.0",
+		"v0.62.0-15-gec8a46c":                   "v0.62.0",
+		"dev":                                   forgeFactoryOfAnUnknownForge,
+	} {
+		inv, err := resolveForgeFactory(Resolver{LookPath: noPath}, versionOfForge)
+		if err != nil {
+			t.Fatal(err)
+		}
 
-			return companionForgeFactory
-		},
-	}
-
-	inv, err := r.Resolve(Ref{Name: "forge-factory", Module: ForgeFactoryModule})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if inv.Source != SourceGoRun {
-		t.Fatalf("expected go-run, got %+v", inv)
-	}
-
-	if strings.Contains(inv.Args[1], "@latest") {
-		t.Fatalf("delegation fell back to latest: %+v", inv)
-	}
-
-	if !strings.HasPrefix(inv.Args[1], ForgeFactoryModule+"@") {
-		t.Fatalf("delegation names the wrong module: %+v", inv)
+		if inv.Source != SourceGoRun || inv.Args[1] != ForgeFactoryModule+"@"+want {
+			t.Errorf("forge %s starts %+v, want the forge-factory %s", versionOfForge, inv, want)
+		}
 	}
 }
 

@@ -119,6 +119,22 @@ func TestAMovingVersionIsRefused(t *testing.T) {
 	}
 }
 
+func TestAnEngineOfAnotherRepositoryNeedsItsOwnVersion(t *testing.T) {
+	chdirIntoWorkspaceWith(t, "example.com/caller")
+	releaseOfTheToolchain(t)
+
+	const foreign = "forge://github.com/user/repo/cmd/tool"
+
+	_, err := LocateForTool(foreign, toolWithEveryProgramOnPATH("v0.60.0"))
+	require.ErrorIs(t, err, ErrNoVersion)
+	require.ErrorContains(t, err, "write its version behind the address, for example "+foreign+"@v1.2.3")
+
+	for _, address := range []string{foreign + "@v1.4.0", "forge://github.com/alexandremahdhaoui/forge-engine-kubernetes/cmd/not-listed"} {
+		_, err := LocateForTool(address, toolWithEveryProgramOnPATH("v0.60.0"))
+		require.NoError(t, err, address)
+	}
+}
+
 func TestAForeignEngineOfTheWorkspaceNeverAsksTheRegistryOfTheToolchainForItsOwnVersion(t *testing.T) {
 	chdirIntoWorkspaceWith(t, "example.com/caller", "github.com/user/repo")
 	releaseOfTheToolchain(t)

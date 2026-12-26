@@ -9,7 +9,7 @@ Teams build Go services with Makefiles, shell scripts, and ad-hoc tooling. These
 ## Quick Start
 
 ```bash
-go install github.com/alexandremahdhaoui/forge/cmd/forge@latest
+go install github.com/alexandremahdhaoui/forge/cmd/forge@v0.61.0
 ```
 
 ```yaml

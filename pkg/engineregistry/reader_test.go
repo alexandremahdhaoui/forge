@@ -20,10 +20,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/semver"
 
@@ -43,7 +48,7 @@ var programOfProbe = []byte("the program of probe")
 type published struct {
 	directory string
 	reader    engineregistry.Reader
-	asked     *int
+	asked     *atomic.Int32
 }
 
 func publish(t *testing.T) published {
@@ -56,9 +61,10 @@ func publishWith(t *testing.T, key registrytest.Key) published {
 	t.Helper()
 	allowlisttest.Allow(t)
 
-	directory, asked := t.TempDir(), 0
+	directory, asked := t.TempDir(), &atomic.Int32{}
 	tool := registrytest.Tool(t, directory, probe, programOfProbe)
 	for _, release := range tool.Platforms {
+		release.Size = 18_400_000
 		tool.Platforms = map[string]registrytypes.Platform{platform: release}
 	}
 
@@ -66,12 +72,12 @@ func publishWith(t *testing.T, key registrytest.Key) published {
 
 	files := http.FileServer(http.Dir(directory))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		asked++
+		asked.Add(1)
 		files.ServeHTTP(w, r)
 	}))
 	t.Cleanup(server.Close)
 
-	return published{directory: directory, asked: &asked, reader: engineregistry.Reader{
+	return published{directory: directory, asked: asked, reader: engineregistry.Reader{
 		Address: engineregistry.Toolchain, Cache: t.TempDir(), Store: t.TempDir(), Mirror: server.URL, Keys: key.PublicKeys,
 	}}
 }
@@ -118,12 +124,69 @@ func TestASignedRegistryGivesTheAddressAndTheProgramAndNeedsTheNetworkOnlyOnce(t
 	content, err := os.ReadFile(program)
 	require.NoError(t, err)
 	require.Equal(t, programOfProbe, content)
-	require.Equal(t, 3, *release.asked)
+	require.EqualValues(t, 3, release.asked.Load())
 
 	release.reader.Mirror = "http://127.0.0.1:1"
 	again, err := release.start(t)
 	require.NoError(t, err)
 	require.Equal(t, program, again)
+}
+
+func TestEachDownloadOfAProgramIsNamedOnceWithItsSizeAndACopyInTheCacheNever(t *testing.T) {
+	release := publish(t)
+
+	screen, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	require.NoError(t, err)
+
+	stderr := os.Stderr
+	os.Stderr = screen
+	t.Cleanup(func() { os.Stderr = stderr })
+
+	var starts sync.WaitGroup
+	for range 4 {
+		starts.Go(func() {
+			_, err := release.start(t)
+			assert.NoError(t, err)
+		})
+	}
+
+	starts.Wait()
+
+	_, err = release.start(t)
+	require.NoError(t, err)
+
+	said, err := os.ReadFile(screen.Name())
+	require.NoError(t, err)
+	require.Equal(t, "downloading probe v0.60.0, 18 MB\n", string(said))
+}
+
+func TestAProgramStartsRightAfterItsDownloadWhileOtherProgramsStart(t *testing.T) {
+	directory := t.TempDir()
+	reader := engineregistry.Reader{Store: t.TempDir(), Mirror: directory}
+	tool := registrytest.Tool(t, directory, "probe", []byte("#!/bin/sh\nexit 0\n"+strings.Repeat("#", 4<<20)))
+
+	var (
+		others sync.WaitGroup
+		done   atomic.Bool
+	)
+
+	for range 8 {
+		others.Go(func() {
+			for !done.Load() {
+				_ = exec.Command("true").Run()
+			}
+		})
+	}
+
+	for range 30 {
+		program, _, err := reader.Program(t.Context(), registrytypes.Index{}, tool, runtime.GOOS+"/"+runtime.GOARCH)
+		if !assert.NoError(t, err) || !assert.NoError(t, exec.Command(program).Run()) || !assert.NoError(t, os.Remove(program)) {
+			break
+		}
+	}
+
+	done.Store(true)
+	others.Wait()
 }
 
 func TestOneChangedByteInAProgramIsRefusedAlthoughOnlyTheRegistryIsSigned(t *testing.T) {
@@ -216,7 +279,7 @@ func TestAVersionBeforeTheFirstRegistryNeverAsksTheNetwork(t *testing.T) {
 		require.ErrorIs(t, err, engineregistry.ErrNoRegistry, version)
 	}
 
-	require.Zero(t, *release.asked)
+	require.Zero(t, release.asked.Load())
 }
 
 func TestAFailedDownloadIsNoProofThatTheReleaseHasNoRegistry(t *testing.T) {
@@ -234,7 +297,7 @@ func TestARegistryOutsideOfTheAllowListIsNeverRead(t *testing.T) {
 
 	_, err := release.start(t)
 	require.ErrorContains(t, err, "is not on your allow list")
-	require.Zero(t, *release.asked)
+	require.Zero(t, release.asked.Load())
 }
 
 func TestAProgramNamedInTheRegistryButAbsentFromTheReleaseIsRefused(t *testing.T) {

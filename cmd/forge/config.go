@@ -141,7 +141,7 @@ func askEveryEngine(refs []engineReference, spec *forge.Spec, cfgPath string, st
 
 	asking.Wait()
 
-	return results
+	return withOneResultForEachFailedDownload(results, func(address string) startOfEngine { return engines[address]() })
 }
 
 func checkConfig(cfgPath string, starting func(engineReference)) (forge.Spec, *mcptypes.ConfigValidateOutput, error) {

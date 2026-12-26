@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"golang.org/x/mod/semver"
@@ -26,9 +27,14 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/internal/gosource"
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
+	"github.com/alexandremahdhaoui/forge/pkg/registrytypes"
 )
 
-var ErrNoVersion = errors.New("nothing pins a version")
+var (
+	ErrNoVersion = errors.New("nothing pins a version")
+	ErrProtocol  = errors.New("unsupported engine protocol")
+)
 
 type Tool struct {
 	Module    string
@@ -124,8 +130,29 @@ func (t Tool) versionOf(address string) (string, error) {
 	}
 
 	release, _ := forgepath.ReleaseBefore(t.Version)
+	if !engineregistry.HasRegistry(release) {
+		return release, nil
+	}
+
+	index, err := readRegistry(release)
+	if err != nil {
+		return "", err
+	}
+
+	belongsToTheToolchain := slices.ContainsFunc(index.Tools, func(listed registrytypes.Tool) bool {
+		return repositoryOf(listed.Address) == repositoryOf(address)
+	})
+	if !belongsToTheToolchain {
+		return "", fmt.Errorf("%w. The engine belongs to another repository, so write its version behind the address, for example forge://%s@v1.2.3", ErrNoVersion, address)
+	}
 
 	return release, nil
+}
+
+func repositoryOf(address string) string {
+	segments := strings.Split(address, "/")
+
+	return path.Join(segments[:min(3, len(segments))]...)
 }
 
 func versionInTheWorkspace(address string) (string, error) {

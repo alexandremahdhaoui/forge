@@ -64,6 +64,22 @@ func Read(ctx context.Context, address, forgeVersion string) (string, error) {
 		return "", err
 	}
 
+	return read(ctx, address, engine)
+}
+
+func ReadBelowAnEngine(ctx context.Context, address, forgeVersion string) (string, error) {
+	noProgram := func(string, string) (string, bool) { return "", false }
+	noSameBuild := func(string) (string, string, bool) { return "", "", false }
+
+	engine, err := engineresolver.LocateForTool(address, engineresolver.Tool{Version: forgeVersion, Installed: noProgram, SameBuild: noSameBuild})
+	if err != nil {
+		return "", err
+	}
+
+	return read(ctx, address, engine)
+}
+
+func read(ctx context.Context, address string, engine engineresolver.Engine) (string, error) {
 	document, err := documentOf(ctx, engine)
 	if err != nil {
 		return "", fmt.Errorf("reading the document of the engine %s: %w", address, err)

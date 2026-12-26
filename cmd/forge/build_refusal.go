@@ -123,7 +123,11 @@ func withLineAndColumn(err error, config *forge.Spec, engine string, fields []st
 		}
 	}
 
-	_, refusal := refuseMistakes(path, string(content), &onlyThisEngine)
+	others := slices.DeleteFunc(addressesIn(config), func(address string) bool {
+		return slices.Contains(addressesIn(&onlyThisEngine), address)
+	})
+
+	_, refusal := refuseMistakes(path, string(content), &onlyThisEngine, others...)
 	mistakes := slices.DeleteFunc(findingsOf(refusal), func(finding documenttypes.Finding) bool {
 		return !slices.ContainsFunc(fields, func(field string) bool { return strings.HasPrefix(finding.Field, field) })
 	})

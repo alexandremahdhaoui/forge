@@ -24,10 +24,13 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/mod/semver"
@@ -156,7 +159,7 @@ func Open(text, signature []byte, known Keys) (registrytypes.Index, error) {
 }
 
 func (r Reader) download(ctx context.Context, directory, version string) (registrytypes.Index, error) {
-	signature, err := r.fetch(ctx, version, SignatureFile, largestIndex)
+	signature, err := r.fetch(ctx, version, SignatureFile, largestIndex, func() {})
 	if errors.Is(err, errAbsent) {
 		return registrytypes.Index{}, fmt.Errorf("%w, because its signature %s is missing: %w", ErrUnproven, SignatureFile, err)
 	}
@@ -165,7 +168,7 @@ func (r Reader) download(ctx context.Context, directory, version string) (regist
 		return registrytypes.Index{}, err
 	}
 
-	text, err := r.fetch(ctx, version, IndexFile, largestIndex)
+	text, err := r.fetch(ctx, version, IndexFile, largestIndex, func() {})
 	if err != nil {
 		return registrytypes.Index{}, err
 	}
@@ -196,11 +199,16 @@ func (r Reader) Program(ctx context.Context, index registrytypes.Index, tool reg
 	}
 
 	file := filepath.Join(r.Store, "blobs", "sha256", strings.TrimPrefix(program.Digest, "sha256:"))
+
+	defer oneAtATime(file)()
+
 	if digest, err := forge.DigestFile(file); err == nil && digest == program.Digest {
 		return file, true, nil
 	}
 
-	content, err := r.fetch(ctx, index.Release.Tag, program.Asset, largestProgram)
+	content, err := r.fetch(ctx, index.Release.Tag, program.Asset, largestProgram, func() {
+		_, _ = fmt.Fprintf(os.Stderr, "downloading %s %s, %s\n", tool.Name, index.Release.Tag, megabytes(program.Size))
+	})
 	if err != nil {
 		return "", false, fmt.Errorf("downloading the program of the engine %s: %w", tool.Name, err)
 	}
@@ -217,7 +225,22 @@ func (r Reader) Program(ctx context.Context, index registrytypes.Index, tool reg
 	return file, true, nil
 }
 
-func (r Reader) fetch(ctx context.Context, version, name string, largest int64) ([]byte, error) {
+var downloads sync.Map
+
+func oneAtATime(file string) (leave func()) {
+	download, _ := downloads.LoadOrStore(file, &sync.Mutex{})
+	download.(*sync.Mutex).Lock()
+
+	return download.(*sync.Mutex).Unlock
+}
+
+func megabytes(size int64) string {
+	const megabyte = 1_000_000
+
+	return fmt.Sprintf("%d MB", max(1, (size+megabyte/2)/megabyte))
+}
+
+func (r Reader) fetch(ctx context.Context, version, name string, largest int64, beforeTheContent func()) ([]byte, error) {
 	if name == "" || name != filepath.Base(name) {
 		return nil, fmt.Errorf("%q is no name of a released file", name)
 	}
@@ -244,9 +267,18 @@ func (r Reader) fetch(ctx context.Context, version, name string, largest int64) 
 		return nil, err
 	}
 
+	failed := func(reason error) error {
+		return &DownloadError{Source: strings.TrimSuffix(question.URL.Redacted(), "/"+name), Reason: reason}
+	}
+
 	answer, err := http.DefaultClient.Do(question)
 	if err != nil {
-		return nil, err
+		var withAddress *url.Error
+		if errors.As(err, &withAddress) {
+			err = withAddress.Err
+		}
+
+		return nil, failed(err)
 	}
 
 	defer func() { _ = answer.Body.Close() }()
@@ -256,16 +288,33 @@ func (r Reader) fetch(ctx context.Context, version, name string, largest int64) 
 	case http.StatusNotFound:
 		return nil, fmt.Errorf("%w: %s answers %s", errAbsent, question.URL.Redacted(), answer.Status)
 	default:
-		return nil, fmt.Errorf("%s answers %s", question.URL.Redacted(), answer.Status)
+		return nil, failed(fmt.Errorf("the server answers %s", answer.Status))
 	}
+
+	beforeTheContent()
 
 	content, err := io.ReadAll(io.LimitReader(answer.Body, largest+1))
-	if err == nil && int64(len(content)) > largest {
-		err = fmt.Errorf("%s has more than %d bytes", question.URL.Redacted(), largest)
+	if err != nil {
+		return nil, failed(err)
 	}
 
-	return content, err
+	if int64(len(content)) > largest {
+		return nil, fmt.Errorf("%s has more than %d bytes", question.URL.Redacted(), largest)
+	}
+
+	return content, nil
 }
+
+type DownloadError struct {
+	Source string
+	Reason error
+}
+
+func (e *DownloadError) Error() string {
+	return fmt.Sprintf("forge cannot download from %s: %v", e.Source, e.Reason)
+}
+
+func (e *DownloadError) Unwrap() error { return e.Reason }
 
 func digestOf(content []byte) string {
 	sum := sha256.Sum256(content)
@@ -278,16 +327,30 @@ func writeWhole(file string, content []byte, mode fs.FileMode) error {
 		return err
 	}
 
-	part, err := os.CreateTemp(filepath.Dir(file), ".part-")
+	part, err := writeWhileNoProgramStarts(filepath.Dir(file), content)
+	defer func() { _ = os.Remove(part) }()
+
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(part.Name()) }()
 
-	_, err = part.Write(content)
-	if err := errors.Join(err, part.Close(), os.Chmod(part.Name(), mode)); err != nil {
+	if err := os.Chmod(part, mode); err != nil {
 		return err
 	}
 
-	return os.Rename(part.Name(), file)
+	return os.Rename(part, file)
+}
+
+func writeWhileNoProgramStarts(directory string, content []byte) (string, error) {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+
+	part, err := os.CreateTemp(directory, ".part-")
+	if err != nil {
+		return "", err
+	}
+
+	_, err = part.Write(content)
+
+	return part.Name(), errors.Join(err, part.Close())
 }

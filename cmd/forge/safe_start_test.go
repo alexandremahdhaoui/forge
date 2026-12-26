@@ -20,6 +20,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -28,6 +29,8 @@ import (
 	"testing"
 
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
+	"github.com/alexandremahdhaoui/forge/pkg/engineregistry"
+	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -224,6 +227,50 @@ func TestTheBuildToolLoadsTheEnvFileOfTheProjectAndGivesTheVariablesBack(t *test
 
 	leave()
 	assert.ElementsMatch(t, before, os.Environ())
+}
+
+func TestWithoutANetworkTheReasonAppearsOnceWithEveryEngineThatNeedsIt(t *testing.T) {
+	released := strings.NewReplacer("forge://generic-builder", "forge://generic-builder@v0.60.0", "forge://generic-test-runner", "forge://generic-test-runner@v0.60.0")
+	repository := plantRepository(t, released.Replace(commandStage)+`  - name: e2e
+    runner: forge://generic-test-runner@v0.60.0
+`)
+
+	for command, engines := range map[string]string{
+		"config validate": "forge://generic-builder@v0.60.0, forge://generic-test-runner@v0.60.0\n",
+		"build":           "forge://generic-builder@v0.60.0]\n",
+	} {
+		cmd := repository.command(strings.Fields(command)...)
+		cmd.Env = append(cmd.Env, "FORGE_DIST_MIRROR=http://127.0.0.1:1", "XDG_CACHE_HOME="+t.TempDir())
+
+		output, err := cmd.CombinedOutput()
+		require.Error(t, err, command)
+		assert.Equal(t, 1, strings.Count(string(output), "connection refused"), "%s: %s", command, output)
+		assert.Contains(t, string(output), "forge cannot download from http://127.0.0.1:1: ", command)
+		assert.Contains(t, string(output), "These engines come from there: "+engines, command)
+		assert.NotContains(t, string(output), "forge did not run .envrc here", command)
+	}
+}
+
+func TestAFailedDownloadOfAProgramAppearsOnceForAllEngines(t *testing.T) {
+	offline := &engineregistry.DownloadError{Source: "https://example.com/v1", Reason: errors.New("network is unreachable")}
+	starts := map[string]startOfEngine{
+		"forge://b":     {err: fmt.Errorf("starting b: %w", offline)},
+		"forge://a":     {err: fmt.Errorf("starting a: %w", offline)},
+		"forge://works": {command: "works"},
+		"forge://wrong": {err: errors.New("no such engine")},
+	}
+
+	var results []validationResult
+	for _, address := range []string{"forge://b", "forge://works", "forge://a", "forge://wrong", "forge://b"} {
+		results = append(results, validationResult{Ref: engineReference{URI: address}, Output: &mcptypes.ConfigValidateOutput{Valid: true}})
+	}
+
+	got := withOneResultForEachFailedDownload(results, func(address string) startOfEngine { return starts[address] })
+
+	require.Len(t, got, 3)
+	assert.Equal(t, "forge://works", got[0].Ref.URI)
+	assert.Equal(t, "forge://wrong", got[1].Ref.URI)
+	assert.Equal(t, "forge cannot download from https://example.com/v1: network is unreachable. These engines come from there: forge://a, forge://b", got[2].Output.InfraError)
 }
 
 func TestAFailedCheckSaysThatTheEnvFileDidNotRun(t *testing.T) {

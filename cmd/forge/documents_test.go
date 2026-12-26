@@ -239,6 +239,63 @@ engines:
 	}
 }
 
+func TestAnEngineInTheSpecOfAnEngineIsCheckedLikeAnEngineOfForgeYAML(t *testing.T) {
+	const documentOfMachines = `openapi: 3.0.3
+components:
+  schemas:
+    Spec:
+      type: object
+      properties:
+        providers:
+          type: array
+          items:
+            type: object
+            properties:
+              engine:
+                type: string
+                format: engine
+              spec:
+                type: object
+                x-spec-of: engine
+`
+
+	for provider, want := range map[string]string{
+		"forge://own":                         "",
+		"forge://ownn":                        "resolving forge://ownn: ",
+		"forge://denied.example/x/y/cmd/z":    "denied.example/x/y/cmd/z is not on your allow list",
+		"./build/bin/machines-of-this-laptop": "21:23 unsupported engine protocol: ./build/bin/machines-of-this-laptop is not the address of an engine. Write a forge:// address, for example forge://machines-of-this-laptop",
+		"alias://own":                         "Write the forge:// address behind the alias",
+	} {
+		t.Run(provider, func(t *testing.T) {
+			dir, configPath := projectWithStages(t, "")
+			require.NoError(t, os.MkdirAll(filepath.Join(dir, "machines"), 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "machines", "forge-dev.yaml"), []byte("openapi:\n  specPath: ./own.yaml\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "machines", "own.yaml"), []byte(documentOfMachines), 0o600))
+			require.NoError(t, os.WriteFile(configPath, []byte(strings.TrimSuffix(projectWithOwnEngine, "test:\n")+`  - alias: machines
+    engine: ./machines
+  - alias: cluster
+    type: testenv
+    testenv:
+      - engine: forge://machines
+        spec:
+          providers:
+            - engine: `+provider+`
+              spec:
+                tags: x
+`), 0o600))
+
+			found := messagesOf(lint(t, LintInput{CWD: dir}))
+			if want == "" {
+				require.Empty(t, found)
+				return
+			}
+
+			require.Len(t, found, 1)
+			require.Contains(t, found[0], want)
+		})
+	}
+}
+
 func TestAnEngineBelowTestenvMayFilterVariablesAndNeverSeesTheFilter(t *testing.T) {
 	dir, configPath := projectWithStages(t, "")
 	cluster := strings.TrimSuffix(projectWithOwnEngine, "test:\n") + `  - alias: cluster

@@ -1166,7 +1166,7 @@ To validate your `forge.yaml`:
 forge config validate
 ```
 
-The command checks each `spec` against the OpenAPI document of its engine and names the file, the line and the column of a mistake. An engine without a document gets a warning, and only its own tool `config-validate` checks its `spec`.
+The command checks each `spec` against the OpenAPI document of its engine and names the file, the line and the column of a mistake. A `spec` can name another engine, for example a provider of testenv-vm. The command also finds a wrong address there when the document describes the key with `format: engine`. An engine without a document gets a warning, and only its own tool `config-validate` checks its `spec`.
 
 ## Migration from .project.yaml
 
