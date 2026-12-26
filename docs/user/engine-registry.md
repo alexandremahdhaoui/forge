@@ -52,7 +52,7 @@ engines:
 
 Inside the repository of an engine forge starts the engine from the checkout. With `FORGE_RUN_LOCAL_ENABLED=true` forge starts every engine of your workspace from its checkout.
 
-In all other cases forge downloads the released program for your platform once and keeps it in `~/.cache/forge/store`. Forge compiles an engine with `go run` in two cases. The signed registry lists no program for your platform, or the release has no registry.
+In all other cases forge downloads the released program for your platform once and keeps it in `~/.cache/forge/store`. The error output names each download with its size, for example `downloading testenv-vm v0.61.0, 18 MB`. Forge compiles an engine with `go run` in two cases. The signed registry lists no program for your platform, or the release has no registry.
 
 The tools forge-ci, forge-factory and forge-register find engines in the same way. A program in a directory of `PATH` starts only when two conditions hold. The tool itself belongs to no release, and the program comes from the same commit. A released version of an engine always comes from the registry.
 
