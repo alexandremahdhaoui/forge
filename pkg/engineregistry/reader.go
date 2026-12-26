@@ -30,6 +30,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/mod/semver"
@@ -301,16 +302,30 @@ func writeWhole(file string, content []byte, mode fs.FileMode) error {
 		return err
 	}
 
-	part, err := os.CreateTemp(filepath.Dir(file), ".part-")
+	part, err := writeWhileNoProgramStarts(filepath.Dir(file), content)
+	defer func() { _ = os.Remove(part) }()
+
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(part.Name()) }()
 
-	_, err = part.Write(content)
-	if err := errors.Join(err, part.Close(), os.Chmod(part.Name(), mode)); err != nil {
+	if err := os.Chmod(part, mode); err != nil {
 		return err
 	}
 
-	return os.Rename(part.Name(), file)
+	return os.Rename(part, file)
+}
+
+func writeWhileNoProgramStarts(directory string, content []byte) (string, error) {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+
+	part, err := os.CreateTemp(directory, ".part-")
+	if err != nil {
+		return "", err
+	}
+
+	_, err = part.Write(content)
+
+	return part.Name(), errors.Join(err, part.Close())
 }

@@ -20,7 +20,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -151,6 +153,35 @@ func TestEachDownloadOfAProgramIsNamedOnceWithItsSizeAndACopyInTheCacheNever(t *
 	said, err := os.ReadFile(screen.Name())
 	require.NoError(t, err)
 	require.Equal(t, "downloading probe v0.60.0, 18 MB\n", string(said))
+}
+
+func TestAProgramStartsRightAfterItsDownloadWhileOtherProgramsStart(t *testing.T) {
+	directory := t.TempDir()
+	reader := engineregistry.Reader{Store: t.TempDir(), Mirror: directory}
+	tool := registrytest.Tool(t, directory, "probe", []byte("#!/bin/sh\nexit 0\n"+strings.Repeat("#", 4<<20)))
+
+	var (
+		others sync.WaitGroup
+		done   atomic.Bool
+	)
+
+	for range 8 {
+		others.Go(func() {
+			for !done.Load() {
+				_ = exec.Command("true").Run()
+			}
+		})
+	}
+
+	for range 30 {
+		program, _, err := reader.Program(t.Context(), registrytypes.Index{}, tool, runtime.GOOS+"/"+runtime.GOARCH)
+		if !assert.NoError(t, err) || !assert.NoError(t, exec.Command(program).Run()) || !assert.NoError(t, os.Remove(program)) {
+			break
+		}
+	}
+
+	done.Store(true)
+	others.Wait()
 }
 
 func TestOneChangedByteInAProgramIsRefusedAlthoughOnlyTheRegistryIsSigned(t *testing.T) {
