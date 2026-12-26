@@ -127,20 +127,22 @@ func Locate(engineURI, forgeVersion string) (Engine, error) {
 }
 
 func split(engineURI string) (bare, version string, err error) {
-	path, ok := strings.CutPrefix(engineURI, "forge://")
+	address, ok := strings.CutPrefix(engineURI, "forge://")
 	if !ok {
-		return "", "", fmt.Errorf("unsupported engine protocol: %s (must start with forge:// or alias://)", allowlist.WithoutLogin(engineURI))
+		shown := allowlist.WithoutLogin(engineURI)
+
+		return "", "", fmt.Errorf("%w: %s is not the address of an engine. Write a forge:// address, for example forge://%s", ErrProtocol, shown, path.Base(shown))
 	}
 
 	if err := allowlist.RefuseLogin(engineURI); err != nil {
 		return "", "", err
 	}
 
-	if path == "" {
+	if address == "" {
 		return "", "", fmt.Errorf("empty engine path after forge://")
 	}
 
-	bare, version, versioned := strings.Cut(path, "@")
+	bare, version, versioned := strings.Cut(address, "@")
 	if versioned && version == "" {
 		return "", "", fmt.Errorf("%s names no version after the @", engineURI)
 	}

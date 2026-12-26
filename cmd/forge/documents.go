@@ -15,7 +15,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,6 +30,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/api"
 	"github.com/alexandremahdhaoui/forge/internal/adapter/enginedocumentadapter"
 	"github.com/alexandremahdhaoui/forge/internal/allowlist"
+	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
@@ -204,13 +204,15 @@ func addressesIn(spec *forge.Spec) []string {
 
 var filterOfTestenv = regexp.MustCompile(`^engines\[\d+\]\.testenv\[\d+\]\.spec\.` + keyOfTestenv + `$`)
 
-func refuseMistakes(path, text string, spec *forge.Spec) (warnings []string, err error) {
-	documents := readEngineDocuments(spec)
+func refuseMistakes(path, text string, spec *forge.Spec, notAsked ...string) (warnings []string, err error) {
+	documents := readEngineDocuments(spec, notAsked)
 	findings := findingsOf(forge.RefuseText(path, text, documents.of))
 	findings = append(findings, documents.mistakesBelowAliases(path, text, spec, findings)...)
 	findings = append(findings, documents.absentSpecs(path, text, spec)...)
 	findings = slices.DeleteFunc(findings, func(finding documenttypes.Finding) bool {
-		return finding.Rule == documenttypes.RuleUnknownKey && filterOfTestenv.MatchString(finding.Field)
+		isFilter := finding.Rule == documenttypes.RuleUnknownKey && filterOfTestenv.MatchString(finding.Field)
+
+		return isFilter || finding.Message == errNotAsked.Error()
 	})
 
 	if len(findings) == 0 {
@@ -297,38 +299,63 @@ func (d *engineDocuments) absentSpecs(path, text string, spec *forge.Spec) []doc
 	return findings
 }
 
+var errNotAsked = errors.New("this command asks only one engine")
+
 type engineDocuments struct {
+	spec      *forge.Spec
 	documents map[string]*documenttypes.Document
 	refused   map[string]error
 	warnings  []string
 }
 
-func readEngineDocuments(spec *forge.Spec) *engineDocuments {
-	d := &engineDocuments{documents: map[string]*documenttypes.Document{}, refused: map[string]error{}}
+func readEngineDocuments(spec *forge.Spec, notAsked []string) *engineDocuments {
+	d := &engineDocuments{spec: spec, documents: map[string]*documenttypes.Document{}, refused: map[string]error{}}
+
+	for _, address := range notAsked {
+		d.refused[address] = errNotAsked
+	}
+
 	texts := readTexts(addressesIn(spec), spec)
-
 	for _, address := range slices.Sorted(maps.Keys(texts)) {
-		switch text, err := texts[address].text, texts[address].err; {
-		case err == nil:
-			d.documents[address] = documentcontroller.ReadDocument(address, text)
-		case errors.Is(err, enginedocumentadapter.ErrNoDocument):
-			d.documents[address] = &documenttypes.Document{Address: address, Schemas: map[string]*documenttypes.Schema{"Spec": {}}}
-
-			if !errors.Is(err, errSeveralEngines) {
-				d.warnings = append(d.warnings, err.Error())
-			}
-		default:
-			d.refused[address] = fmt.Errorf("%w. %s", err, envFileDidNotRun(spec))
-		}
+		d.keep(address, texts[address])
 	}
 
 	return d
 }
 
+func (d *engineDocuments) keep(address string, answer textOfDocument) {
+	switch err := answer.err; {
+	case err == nil:
+		d.documents[address] = documentcontroller.ReadDocument(address, answer.text)
+	case errors.Is(err, enginedocumentadapter.ErrNoDocument):
+		d.documents[address] = &documenttypes.Document{Address: address, Schemas: map[string]*documenttypes.Schema{"Spec": {}}}
+
+		if !errors.Is(err, errSeveralEngines) {
+			d.warnings = append(d.warnings, err.Error())
+		}
+	case errors.Is(err, engineresolver.ErrProtocol):
+		d.refused[address] = err
+	default:
+		d.refused[address] = fmt.Errorf("%w. %s", err, envFileDidNotRun(d.spec))
+	}
+}
+
 func (d *engineDocuments) of(address string) (*documenttypes.Document, error) {
-	if document, read := d.documents[address]; read {
-		return document, nil
+	_, read := d.documents[address]
+	if !read && d.refused[address] == nil {
+		d.keep(address, documentBelowAnEngine(address))
 	}
 
-	return nil, cmp.Or(d.refused[address], fmt.Errorf("the address %q names no engine", address))
+	return d.documents[address], d.refused[address]
+}
+
+func documentBelowAnEngine(address string) textOfDocument {
+	if strings.HasPrefix(address, "alias://") {
+		return textOfDocument{err: fmt.Errorf("%w: the spec of an engine cannot name %s, because the engine does not know the aliases of forge.yaml. Write the forge:// address behind the alias",
+			engineresolver.ErrProtocol, allowlist.WithoutLogin(address))}
+	}
+
+	text, err := enginedocumentadapter.ReadBelowAnEngine(callInProgress, address, getVersion())
+
+	return textOfDocument{text: text, err: err}
 }
