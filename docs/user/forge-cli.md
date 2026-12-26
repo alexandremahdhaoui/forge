@@ -35,7 +35,7 @@ Install forge using `go install`:
 
 ```bash
 # Install forge
-go install github.com/alexandremahdhaoui/forge/cmd/forge@latest
+go install github.com/alexandremahdhaoui/forge/cmd/forge@v0.61.0
 
 # Add Go bin directory to PATH (if not already in your shell profile)
 GOBIN_PATH=$(go env GOBIN)

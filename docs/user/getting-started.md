@@ -7,7 +7,7 @@
 ## How do I install forge?
 
 ```bash
-go install github.com/alexandremahdhaoui/forge/cmd/forge@latest
+go install github.com/alexandremahdhaoui/forge/cmd/forge@v0.61.0
 forge version
 ```
 
