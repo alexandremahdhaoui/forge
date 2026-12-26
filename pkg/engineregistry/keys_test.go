@@ -62,7 +62,7 @@ func TestTheKeyChangesFromEd25519ToMLDSA65InTwoReleases(t *testing.T) {
 			}
 
 			require.ErrorIs(t, err, engineregistry.ErrUnproven)
-			require.ErrorContains(t, err, "A newer release can have a newer key, so install the newest forge")
+			require.ErrorContains(t, err, "its signature fits no public key of this program. For a newer release, install the newest forge. For an older release, use the engine of a newer one")
 		}
 	}
 }

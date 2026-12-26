@@ -85,7 +85,7 @@ The first releases have a signature with an Ed25519 key. The key changes in this
 2. The new key moves to the top of the file and signs the next release. Forge still reads the older releases.
 3. The old key leaves the file. Forge then refuses every release with a signature of the old key.
 
-A forge from before step 1 cannot read a release with the new key. Its message ends with `because its signature is wrong`. Every newer forge says `because its signature fits no public key of this program` and asks you to install the newest forge. An engine without a version is not affected, because forge reads the registry of its own release.
+A forge from before step 1 cannot read a release with the new key. Its message ends with `because its signature is wrong`. Every later forge says `because its signature fits no public key of this program` and names the next step. An engine without a version is not affected, because forge reads the registry of its own release.
 
 ## Registry without GitHub
 

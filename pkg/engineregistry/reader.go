@@ -144,7 +144,7 @@ func (r Reader) open(text, signature []byte, version string) (registrytypes.Inde
 func Open(text, signature []byte, known Keys) (registrytypes.Index, error) {
 	if !known.Verify(text, signature) {
 		return registrytypes.Index{}, fmt.Errorf("%w, because its signature fits no public key of this program. "+
-			"A newer release can have a newer key, so install the newest forge. Do not use the release when the newest forge refuses it too", ErrUnproven)
+			"For a newer release, install the newest forge. For an older release, use the engine of a newer one", ErrUnproven)
 	}
 
 	var index registrytypes.Index
