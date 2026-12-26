@@ -58,33 +58,34 @@ The tools forge-ci, forge-factory and forge-register find engines in the same wa
 
 ## Signature
 
-The pipeline signs the registry with an Ed25519 key, and forge holds the public key. The registry names the SHA-256 checksum of each program, so the signature of the registry covers every program. Forge compares the checksum before each start. A program with one changed byte never starts, and forge does not compile the engine instead.
+The pipeline signs the registry with an ML-DSA-65 key, and forge contains the public key. ML-DSA is the standard FIPS 204, and no known method lets a quantum computer forge its signatures. The registry contains the SHA-256 checksum of each program, so the signature of the registry covers every program. Forge compares the checksum before each start. A program with one changed byte never starts, and forge does not compile the engine instead.
 
-Forge refuses a registry with a wrong signature and a release without its signature. The message names the release, and forge does not compile the engine instead. The allow list still decides about every address, also about an address from a signed registry. The page [allow-list.md](./allow-list.md) explains the list.
+Forge refuses a registry with a wrong signature and a release without its signature. The message contains the version of the release, and forge does not compile the engine instead. The allow list still decides about every address, also about an address from a signed registry. The page [allow-list.md](./allow-list.md) explains the list.
 
-Check a program that you downloaded by hand with these commands:
+Check a program that you downloaded by hand with these commands. They need openssl 3.5 or newer:
 
 ```sh
-release=https://github.com/alexandremahdhaoui/forge-self-factory/releases/download/v0.60.0
+version=v0.60.0
+release=https://github.com/alexandremahdhaoui/forge-self-factory/releases/download/$version
 curl -fsSLO "$release/index.json"
 curl -fsSLO "$release/index.json.sig"
-curl -fsSL -o key.pem https://raw.githubusercontent.com/alexandremahdhaoui/forge/v0.60.0/pkg/engineregistry/public-keys.pem
+curl -fsSL -o key.pem https://raw.githubusercontent.com/alexandremahdhaoui/forge/$version/pkg/engineregistry/public-keys.pem
 openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in index.json -sigfile index.json.sig
 sha256sum testenv-kind_linux_amd64
 grep -B 2 '"testenv-kind_linux_amd64"' index.json
 ```
 
-The command `openssl` reads only the first key of the file. The newest Ed25519 key therefore stands first in `public-keys.pem`, and the newest key signed the release.
+The command `openssl` reads only the first key of the file. The first key in `public-keys.pem` therefore always belongs to the signature of the same release.
 
-A release can carry a second signature in the file `index.json.mldsa65.sig`. ML-DSA-65 creates the second signature. ML-DSA is the standard FIPS 204, and a quantum computer cannot forge its signatures with any known method. A forge that holds an ML-DSA-65 key demands both signatures for every release after `LastReleaseWithOneSignature`. An older forge reads only `index.json.sig` and keeps working. The newest ML-DSA-65 key stands before all older ML-DSA-65 keys and after the Ed25519 keys.
+### New key
 
-Check the second signature with openssl 3.5 or newer. The command `awk` takes the first ML-DSA-65 key from the file, because its text is longer than the text of an Ed25519 key:
+The first releases have a signature with an Ed25519 key. The key changes in this order, so that every forge can read the next release:
 
-```sh
-curl -fsSLO "$release/index.json.mldsa65.sig"
-awk 'BEGIN { RS = "-----END PUBLIC KEY-----\n" } length($0) > 1000 { printf "%s%s", $0, RS; exit }' key.pem > second-key.pem
-openssl pkeyutl -verify -pubin -inkey second-key.pem -rawin -in index.json -sigfile index.json.mldsa65.sig
-```
+1. The file `public-keys.pem` gets the new key at its end. The old key still signs this release.
+2. The new key moves to the top of the file and signs the next release. Forge still reads the older releases.
+3. The old key leaves the file. Forge then refuses every release with a signature of the old key.
+
+A forge from before step 1 cannot read a release with the new key. Its message ends with `because its signature is wrong`. Every newer forge says `because its signature fits no public key of this program` and asks you to install the newest forge. An engine without a version is not affected, because forge reads the registry of its own release.
 
 ## Registry without GitHub
 

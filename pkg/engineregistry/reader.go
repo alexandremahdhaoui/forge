@@ -41,6 +41,7 @@ import (
 const (
 	Toolchain                  = "github.com/alexandremahdhaoui/forge-self-factory"
 	IndexFile                  = "index.json"
+	SignatureFile              = "index.json.sig"
 	MirrorEnv                  = "FORGE_DIST_MIRROR"
 	LastReleaseWithoutRegistry = "v0.59.0"
 
@@ -117,25 +118,18 @@ func HasRegistry(version string) bool {
 }
 
 func (r Reader) keptIn(directory, version string) (registrytypes.Index, error) {
-	text, err := os.ReadFile(filepath.Join(directory, IndexFile))
-	if err != nil {
+	text, errOfText := os.ReadFile(filepath.Join(directory, IndexFile))
+	signature, errOfSignature := os.ReadFile(filepath.Join(directory, SignatureFile))
+
+	if err := errors.Join(errOfText, errOfSignature); err != nil {
 		return registrytypes.Index{}, err
 	}
 
-	signatures := map[string][]byte{}
-
-	for _, file := range r.Keys.For(version).SignatureFiles() {
-		signatures[file], err = os.ReadFile(filepath.Join(directory, file))
-		if err != nil {
-			return registrytypes.Index{}, err
-		}
-	}
-
-	return r.open(text, signatures, version)
+	return r.open(text, signature, version)
 }
 
-func (r Reader) open(text []byte, signatures map[string][]byte, version string) (registrytypes.Index, error) {
-	index, err := Open(text, signatures, r.Keys.For(version))
+func (r Reader) open(text, signature []byte, version string) (registrytypes.Index, error) {
+	index, err := Open(text, signature, r.Keys)
 	if err != nil {
 		return registrytypes.Index{}, err
 	}
@@ -147,9 +141,10 @@ func (r Reader) open(text []byte, signatures map[string][]byte, version string) 
 	return index, nil
 }
 
-func Open(text []byte, signatures map[string][]byte, known Keys) (registrytypes.Index, error) {
-	if err := known.verify(text, signatures); err != nil {
-		return registrytypes.Index{}, err
+func Open(text, signature []byte, known Keys) (registrytypes.Index, error) {
+	if !known.Verify(text, signature) {
+		return registrytypes.Index{}, fmt.Errorf("%w, because its signature fits no public key of this program. "+
+			"A newer release can have a newer key, so install the newest forge. Do not use the release when the newest forge refuses it too", ErrUnproven)
 	}
 
 	var index registrytypes.Index
@@ -161,19 +156,13 @@ func Open(text []byte, signatures map[string][]byte, known Keys) (registrytypes.
 }
 
 func (r Reader) download(ctx context.Context, directory, version string) (registrytypes.Index, error) {
-	files := map[string][]byte{}
+	signature, err := r.fetch(ctx, version, SignatureFile, largestIndex)
+	if errors.Is(err, errAbsent) {
+		return registrytypes.Index{}, fmt.Errorf("%w, because its signature %s is missing: %w", ErrUnproven, SignatureFile, err)
+	}
 
-	for _, file := range r.Keys.For(version).SignatureFiles() {
-		signature, err := r.fetch(ctx, version, file, largestIndex)
-		if errors.Is(err, errAbsent) {
-			return registrytypes.Index{}, fmt.Errorf("%w, because its signature %s is missing: %w", ErrUnproven, file, err)
-		}
-
-		if err != nil {
-			return registrytypes.Index{}, err
-		}
-
-		files[file] = signature
+	if err != nil {
+		return registrytypes.Index{}, err
 	}
 
 	text, err := r.fetch(ctx, version, IndexFile, largestIndex)
@@ -181,17 +170,16 @@ func (r Reader) download(ctx context.Context, directory, version string) (regist
 		return registrytypes.Index{}, err
 	}
 
-	index, err := r.open(text, files, version)
+	index, err := r.open(text, signature, version)
 	if err != nil {
 		return registrytypes.Index{}, err
 	}
 
-	files[IndexFile] = text
-
-	for name, content := range files {
-		if err := writeWhole(filepath.Join(directory, name), content, 0o644); err != nil {
-			return registrytypes.Index{}, fmt.Errorf("keeping a copy of the registry: %w", err)
-		}
+	if err := errors.Join(
+		writeWhole(filepath.Join(directory, SignatureFile), signature, 0o644),
+		writeWhole(filepath.Join(directory, IndexFile), text, 0o644),
+	); err != nil {
+		return registrytypes.Index{}, fmt.Errorf("keeping a copy of the registry: %w", err)
 	}
 
 	return index, nil
