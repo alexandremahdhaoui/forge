@@ -34,6 +34,16 @@ func TestMain(m *testing.M) {
 	os.Exit(allowlisttest.RunWithAllowedFixtures(m))
 }
 
+func TestGoWritesNoTelemetryIntoADirectoryThatATestDeletes(t *testing.T) {
+	for name, enter := range map[string]func(){"of the test program": func() {}, "of one test": func() { allowlisttest.Allow(t) }} {
+		enter()
+
+		mode, err := exec.Command("go", "env", "GOTELEMETRY").Output()
+		require.NoError(t, err)
+		assert.Equal(t, "off\n", string(mode), name)
+	}
+}
+
 func TestAProgramThatEndsInTheMiddleOfATestLeavesNoDirectory(t *testing.T) {
 	if os.Getenv(programEndsItself) == "true" {
 		go panic("the test program ends here")

@@ -41,6 +41,19 @@ func WriteConfig(configDir string, entries ...string) error {
 		return fmt.Errorf("writing %s: %w", file, err)
 	}
 
+	return switchGoTelemetryOff(configDir)
+}
+
+func switchGoTelemetryOff(configDir string) error {
+	file := filepath.Join(configDir, "go", "telemetry", "mode")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return fmt.Errorf("creating the directory of %s: %w", file, err)
+	}
+
+	if err := os.WriteFile(file, []byte("off"), 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", file, err)
+	}
+
 	return nil
 }
 
