@@ -160,8 +160,13 @@ wiring:
 ```
 
 `config-validate` warns when the file does not exist yet, the same way it
-warns for an unresolved OpenAPI or proto spec. A cell that declares
-`wiring.specPath:` and a `generator:` needs no `openapi.specPath:`.
+warns for an unresolved OpenAPI or proto spec.
+
+A cell with a `generator:` can leave out all three spec files. The
+generator decides which file it needs. When a file is missing, the build
+and the tool `lint` show an error such as
+`openapi.specPath: the generator needs this file`. For example, the
+command line of a program with only a language server needs no spec file.
 
 ## What core checks after a generator answers
 

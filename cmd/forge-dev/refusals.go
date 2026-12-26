@@ -64,6 +64,8 @@ func documentsOf(call externalCall, model GeneratorModel) ([]cellDocument, error
 	return append(documents, cellDocument{"config", configPath, string(content)}), nil
 }
 
+func (d cellDocument) isConfig() bool { return d.name == "config" }
+
 func (d cellDocument) finding(rule documenttypes.Rule, message string, steps ...any) documenttypes.Finding {
 	return documentcontroller.FindingAt(d.path, d.text, rule, message, steps...)
 }
@@ -81,6 +83,13 @@ func (c externalCall) refuseAsTheGenerator(generatorURI string, refusals []Gener
 			}
 
 			documents = append(documents, read)
+		}
+
+		if key, ok := c.config.keyOfAbsentSpec(refusal.Document); ok {
+			mistake := ValidationError{Field: key, Message: strings.TrimSuffix("the generator needs this file: "+refusal.Message, ": ")}
+			findings[i] = documents[slices.IndexFunc(documents, cellDocument.isConfig)].finding(documenttypes.RuleRefused, mistake.Error(), stepsOfField(key)...)
+
+			continue
 		}
 
 		at := slices.IndexFunc(documents, hasName)
