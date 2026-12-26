@@ -47,7 +47,7 @@ generate:
 | `layout` | object | No | The kind vocabulary: `tools` for mcp-server and for the extra tools of a builder, `commands` for cli, anything for a custom kind |
 | `version` | string | Yes | Semantic version in format `x.y.z` |
 | `description` | string | No | Human-readable description of the engine |
-| `openapi.specPath` | string | Yes | Relative path to the OpenAPI spec file |
+| `openapi.specPath` | string | Without `generator` | Relative path to the OpenAPI spec file. A cell with a `generator` needs this file only if the generator does. The generator then refuses a cell without the file |
 | `proto.specPath` | string | No | Relative path to the proto file. Joins the source checksum and travels to the generator as `protoSpec` |
 | `wiring.specPath` | string | No | Relative path to the wiring file. Joins the source checksum and travels to the generator as `wiringSpec` |
 | `configGenerator` | string or object | No | A `forge://` engine that emits the config loader. The object form takes `engine` and `outputDir` |

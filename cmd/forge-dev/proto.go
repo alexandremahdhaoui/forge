@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/documentcontroller"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
@@ -60,7 +61,7 @@ func (c *Config) specPaths(srcDir string) []string {
 }
 
 func (c *Config) validateSpecSources() []ValidationError {
-	if c.declaresOpenAPI() {
+	if c.declaresOpenAPI() || c.Generator != "" {
 		return nil
 	}
 
@@ -71,14 +72,35 @@ func (c *Config) validateSpecSources() []ValidationError {
 		}}
 	}
 
-	if c.Generator == "" {
-		return []ValidationError{{
-			Field:   "generator",
-			Message: "a cell that declares proto.specPath or wiring.specPath and no openapi.specPath needs a generator that reads it",
-		}}
+	return []ValidationError{{
+		Field:   "generator",
+		Message: "a cell that declares proto.specPath or wiring.specPath and no openapi.specPath needs a generator that reads it",
+	}}
+}
+
+func (c *Config) keyOfAbsentSpec(document string) (string, bool) {
+	declared, isSpec := map[string]bool{
+		"openapi": c.declaresOpenAPI(),
+		"proto":   c.declaresProto(),
+		"wiring":  c.declaresWiring(),
+	}[document]
+
+	return document + ".specPath", isSpec && !declared
+}
+
+func (c *Config) absentSpecsIn(refusedCall string) []GeneratorRefusal {
+	_, missing, _ := strings.Cut(refusedCall, "required: missing properties: ")
+
+	var refusals []GeneratorRefusal
+
+	for _, document := range []string{"openapi", "proto", "wiring"} {
+		_, isAbsent := c.keyOfAbsentSpec(document)
+		if isAbsent && strings.Contains(missing, `"`+document+`Spec"`) {
+			refusals = append(refusals, GeneratorRefusal{Document: document})
+		}
 	}
 
-	return nil
+	return refusals
 }
 
 func validateCellWithNoOpenAPI(config *Config, configPath string, warnings []mcptypes.ValidationWarning) *mcptypes.ConfigValidateOutput {

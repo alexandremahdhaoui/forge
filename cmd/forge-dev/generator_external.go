@@ -167,7 +167,12 @@ func generateExternal(call externalCall) (*cellPaths, error) {
 
 	var refused *mcpcaller.RefusedCall
 	if errors.As(err, &refused) {
-		return nil, call.refuseAsTheGenerator(generatorURI, []GeneratorRefusal{{Document: documents[0].name, Message: refused.Message}}, documents)
+		refusals := config.absentSpecsIn(refused.Message)
+		if len(refusals) == 0 {
+			refusals = []GeneratorRefusal{{Document: documents[0].name, Message: refused.Message}}
+		}
+
+		return nil, call.refuseAsTheGenerator(generatorURI, refusals, documents)
 	}
 
 	if err != nil {
