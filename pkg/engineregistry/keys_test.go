@@ -17,6 +17,7 @@
 package engineregistry_test
 
 import (
+	"crypto/ed25519"
 	"crypto/mldsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -66,6 +67,24 @@ func TestTheKeyChangesFromEd25519ToMLDSA65InTwoReleases(t *testing.T) {
 			require.ErrorContains(t, err, "its signature fits no public key of this program. For a newer release, install the newest forge. For an older release, use the engine of a newer one")
 		}
 	}
+}
+
+func TestTheKeyFileOfThisReleaseHoldsExactlyTheseKeysInThisOrder(t *testing.T) {
+	keys, err := engineregistry.PublicKeys()
+	require.NoError(t, err)
+
+	var found []string
+
+	for _, key := range keys {
+		switch key.(type) {
+		case ed25519.PublicKey:
+			found = append(found, "Ed25519")
+		case *mldsa.PublicKey:
+			found = append(found, "ML-DSA-65")
+		}
+	}
+
+	require.Equal(t, []string{"Ed25519"}, found, "the first key signs this release, README.md of forge-self-factory shows the order of each release")
 }
 
 func TestTheFirstKeyOfTheFileSignsTheNextRelease(t *testing.T) {
