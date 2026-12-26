@@ -42,7 +42,10 @@ func PublicKeys() (Keys, error) {
 }
 
 func ParsePublicKeys(text []byte) (Keys, error) {
-	var keys Keys
+	var (
+		keys  Keys
+		whole []byte
+	)
 
 	for block, rest := pem.Decode(text); block != nil; block, rest = pem.Decode(rest) {
 		key, err := x509.ParsePKIXPublicKey(block.Bytes)
@@ -55,15 +58,14 @@ func ParsePublicKeys(text []byte) (Keys, error) {
 		}
 
 		keys = append(keys, key)
+		whole = append(whole, pem.EncodeToMemory(block)...)
 	}
 
-	blocks := bytes.Count(text, []byte("-----BEGIN"))
-
 	switch {
-	case blocks == 0:
+	case len(bytes.TrimSpace(text)) == 0:
 		return nil, ErrNoKey
-	case blocks != len(keys):
-		return nil, fmt.Errorf("parsing the public keys of the registry: %d of %d keys are damaged", blocks-len(keys), blocks)
+	case !bytes.Equal(whole, text):
+		return nil, errors.New("parsing the public keys of the registry: damaged key, or text that belongs to no key")
 	default:
 		return keys, nil
 	}

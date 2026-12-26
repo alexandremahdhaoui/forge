@@ -85,6 +85,8 @@ func TestADamagedKeyIsRefusedAndNeverSkipped(t *testing.T) {
 		"a wrong letter":      broken[:100] + "!" + broken[101:],
 		"a missing letter":    broken[:end-1] + broken[end:],
 		"a missing last line": broken[:end],
+		"a wrong first line":  strings.Replace(broken, "BEGIN", "BEGlN", 1),
+		"a cut first line":    broken[3:],
 	} {
 		for _, file := range []string{whole + damaged, damaged + "\n" + whole, damaged} {
 			_, err := engineregistry.ParsePublicKeys([]byte(file))
