@@ -225,6 +225,8 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 	}
 
 	// Build each group in declaration order using the appropriate engine
+	missing := failedDownloads{}
+
 	for _, group := range groups {
 		engineURI, specs := group.engine, group.specs
 		fmt.Fprintf(os.Stderr, "Building %d artifact(s) with %s...\n", len(specs), engineURI)
@@ -259,6 +261,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 
 				// Execute orchestration
 				artifacts, err = orchestrator.Orchestrate(engineConfig.Builder, specs, dirsMap)
+				if missing.add(engineURI, err) {
+					continue
+				}
+
 				if err != nil {
 					result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("multi-engine build failed: %v", withLineAndColumnOfTheBuild(err, group, &config)))
 					continue
@@ -266,6 +272,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 			} else {
 				// Single-engine alias - resolve to actual engine
 				command, args, err := resolveEngine(engineURI, &config)
+				if missing.add(engineURI, err) {
+					continue
+				}
+
 				if err != nil {
 					result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("failed to resolve engine %s: %v", engineURI, err))
 					continue
@@ -280,6 +290,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 		} else {
 			// Direct forge:// URI - single engine
 			command, args, err := resolveEngine(engineURI, &config)
+			if missing.add(engineURI, err) {
+				continue
+			}
+
 			if err != nil {
 				result.BuildErrors = append(result.BuildErrors, fmt.Sprintf("failed to resolve engine %s: %v", engineURI, err))
 				continue
@@ -308,6 +322,10 @@ func buildAll(artifactName string) (*BuildAllResult, error) {
 		if err := forge.WriteArtifactStore(config.ArtifactStorePath, store); err != nil {
 			return nil, fmt.Errorf("failed to write artifact store: %w", err)
 		}
+	}
+
+	for _, one := range missing.inOrder() {
+		result.BuildErrors = append(result.BuildErrors, one.String())
 	}
 
 	// If there were build errors, return them as an error

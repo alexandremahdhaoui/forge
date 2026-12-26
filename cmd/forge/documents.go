@@ -214,6 +214,7 @@ func refuseMistakes(path, text string, spec *forge.Spec, notAsked ...string) (wa
 
 		return isFilter || finding.Message == errNotAsked.Error()
 	})
+	findings = documents.withOneFindingForEachFailedDownload(findings)
 
 	if len(findings) == 0 {
 		return documents.warnings, nil
@@ -305,11 +306,12 @@ type engineDocuments struct {
 	spec      *forge.Spec
 	documents map[string]*documenttypes.Document
 	refused   map[string]error
+	missing   failedDownloads
 	warnings  []string
 }
 
 func readEngineDocuments(spec *forge.Spec, notAsked []string) *engineDocuments {
-	d := &engineDocuments{spec: spec, documents: map[string]*documenttypes.Document{}, refused: map[string]error{}}
+	d := &engineDocuments{spec: spec, documents: map[string]*documenttypes.Document{}, refused: map[string]error{}, missing: failedDownloads{}}
 
 	for _, address := range notAsked {
 		d.refused[address] = errNotAsked
@@ -333,7 +335,7 @@ func (d *engineDocuments) keep(address string, answer textOfDocument) {
 		if !errors.Is(err, errSeveralEngines) {
 			d.warnings = append(d.warnings, err.Error())
 		}
-	case errors.Is(err, engineresolver.ErrProtocol):
+	case errors.Is(err, engineresolver.ErrProtocol), d.missing.add(address, err):
 		d.refused[address] = err
 	default:
 		d.refused[address] = fmt.Errorf("%w. %s", err, envFileDidNotRun(d.spec))

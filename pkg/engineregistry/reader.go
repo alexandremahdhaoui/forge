@@ -25,6 +25,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -266,9 +267,18 @@ func (r Reader) fetch(ctx context.Context, version, name string, largest int64, 
 		return nil, err
 	}
 
+	failed := func(reason error) error {
+		return &DownloadError{Source: strings.TrimSuffix(question.URL.Redacted(), "/"+name), Reason: reason}
+	}
+
 	answer, err := http.DefaultClient.Do(question)
 	if err != nil {
-		return nil, err
+		var withAddress *url.Error
+		if errors.As(err, &withAddress) {
+			err = withAddress.Err
+		}
+
+		return nil, failed(err)
 	}
 
 	defer func() { _ = answer.Body.Close() }()
@@ -278,18 +288,33 @@ func (r Reader) fetch(ctx context.Context, version, name string, largest int64, 
 	case http.StatusNotFound:
 		return nil, fmt.Errorf("%w: %s answers %s", errAbsent, question.URL.Redacted(), answer.Status)
 	default:
-		return nil, fmt.Errorf("%s answers %s", question.URL.Redacted(), answer.Status)
+		return nil, failed(fmt.Errorf("the server answers %s", answer.Status))
 	}
 
 	beforeTheContent()
 
 	content, err := io.ReadAll(io.LimitReader(answer.Body, largest+1))
-	if err == nil && int64(len(content)) > largest {
-		err = fmt.Errorf("%s has more than %d bytes", question.URL.Redacted(), largest)
+	if err != nil {
+		return nil, failed(err)
 	}
 
-	return content, err
+	if int64(len(content)) > largest {
+		return nil, fmt.Errorf("%s has more than %d bytes", question.URL.Redacted(), largest)
+	}
+
+	return content, nil
 }
+
+type DownloadError struct {
+	Source string
+	Reason error
+}
+
+func (e *DownloadError) Error() string {
+	return fmt.Sprintf("forge cannot download from %s: %v", e.Source, e.Reason)
+}
+
+func (e *DownloadError) Unwrap() error { return e.Reason }
 
 func digestOf(content []byte) string {
 	sum := sha256.Sum256(content)
