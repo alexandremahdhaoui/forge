@@ -1,8 +1,10 @@
 # {{.EngineName}} Configuration
 
 {{.Description}}
+{{- if .SpecURL}}
 
-> Full OpenAPI specification: [spec.openapi.yaml]({{.SpecURL}})
+> Full OpenAPI specification: [{{.SpecName}}]({{.SpecURL}})
+{{- end}}
 
 ## Fields
 {{range .Properties}}
