@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -64,7 +65,7 @@ func findingOfMistake(path, text string, mistake *jsonv2.SemanticError) document
 
 	message := mistake.Error()
 	if kind := kindOfTarget(mistake.GoType); kind != "" {
-		message = written.wrongTypeMessage(value, kind)
+		message = strings.TrimPrefix(field+": "+written.wrongTypeMessage(value, kind), ": ")
 	}
 
 	if ofType := mistake.Err; ofType != nil && !errors.Is(ofType, strconv.ErrSyntax) && !errors.Is(ofType, strconv.ErrRange) {
