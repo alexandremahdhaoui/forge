@@ -17,6 +17,7 @@
 package documentcontroller_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -67,13 +68,11 @@ alias: *a
 func TestDecodeNamesTheTargetThatDoesNotFit(t *testing.T) {
 	var got struct{ A int }
 
-	for name, decode := range map[string]func(path, text string, into any) error{
-		"Decode": documentcontroller.Decode, "DecodeStrict": documentcontroller.DecodeStrict,
-	} {
-		require.ErrorContains(t, decode("f.yaml", "A: x\n", &got), "reading the text into *struct { A int }", name)
-		require.ErrorContains(t, decode("f.yaml", "A: [\n", &got), "did not find expected node content", name)
-		require.NoError(t, decode("f.yaml", "", &got), name)
-	}
+	require.ErrorContains(t, documentcontroller.Decode("f.yaml", "a: x\n", &got), "reading the text into *struct { A int }")
+	require.ErrorContains(t, documentcontroller.Decode("f.yaml", "a: [\n", &got), "did not find expected node content")
+	require.NoError(t, documentcontroller.Decode("f.yaml", "", &got))
+	require.ErrorContains(t, documentcontroller.DecodeStrict("f.yaml", "a: [\n", &got), "did not find expected node content")
+	require.NoError(t, documentcontroller.DecodeStrict("f.yaml", "", &got))
 }
 
 func TestDecodeStrictRefusesAKeyThatTheTargetDoesNotName(t *testing.T) {
@@ -101,6 +100,45 @@ func TestDecodeStrictRefusesAKeyThatTheTargetDoesNotName(t *testing.T) {
 			require.EqualError(t, documentcontroller.DecodeStrict("f.yaml", tc.text, &got), tc.want)
 		})
 	}
+}
+
+func TestDecodeStrictNamesTheLineOfAValueWithTheWrongType(t *testing.T) {
+	type entry struct {
+		Track string `json:"track"`
+		Days  int    `json:"days"`
+		Asked bool   `json:"asked"`
+	}
+
+	for name, tc := range map[string]struct{ text, want string }{
+		"a number for a text":        {"map:\n  x:\n    track: 1\n", `f.yaml:3:12: expected a string but found 1, add quotes: "1"`},
+		"a text for a number":        {"map:\n  x:\n    days: seven\n", "f.yaml:3:11: expected an integer but found seven"},
+		"a fraction for an integer":  {"map:\n  x:\n    days: 1.5\n", "f.yaml:3:11: expected an integer but found 1.5"},
+		"a very large integer":       {"map:\n  x:\n    days: 99999999999999999999\n", "f.yaml:3:11: expected an integer but found 99999999999999999999"},
+		"a number for a boolean":     {"map:\n  x:\n    asked: 1\n", "f.yaml:3:12: expected true or false but found 1"},
+		"a list for an object":       {"map:\n  - x\n", "f.yaml:1:1: expected an object but found a list"},
+		"an object for a list":       {"list:\n  x: 1\n", "f.yaml:1:1: expected a list but found an object"},
+		"a number for an object":     {"map:\n  x: 5\n", "f.yaml:2:6: expected an object but found 5"},
+		"a value of its own type":    {"day: monday\n", "f.yaml:1:6: a day has a number"},
+		"a key that starts with 0":   {"map:\n  7:\n    track: a\n  \"007\":\n    Track: a\n", `f.yaml:5:5: unknown key "Track"`},
+		"a key that starts with +":   {"map:\n  \"+1\":\n    Track: a\n  \"1\":\n    track: a\n", `f.yaml:3:5: unknown key "Track"`},
+		"a wrong value in an anchor": {"map:\n  x: &a\n    track: b\n    days: c\n  z: *a\n", "f.yaml:4:11: expected an integer but found c"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got struct {
+				List []entry          `json:"list"`
+				Map  map[string]entry `json:"map"`
+				Day  day              `json:"day"`
+			}
+
+			require.EqualError(t, documentcontroller.DecodeStrict("f.yaml", tc.text, &got), tc.want)
+		})
+	}
+}
+
+type day int
+
+func (d *day) UnmarshalJSON([]byte) error {
+	return errors.New("a day has a number")
 }
 
 func TestDecodeStrictReadsAFileWithOneDocumentAndItsMarks(t *testing.T) {

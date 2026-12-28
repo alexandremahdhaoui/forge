@@ -20,6 +20,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 
 	"gopkg.in/yaml.v3"
@@ -38,11 +39,77 @@ func DecodeStrict(path, text string, into any) error {
 
 	err := decode(path, text, into, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false),
 		jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
-	if unknown, ok := errors.AsType[*jsonv2.SemanticError](err); ok && errors.Is(unknown, jsonv2.ErrUnknownName) {
-		return &Refusal{Findings: []documenttypes.Finding{unknownKeyAt(path, text, unknown.JSONPointer)}}
+	if mistake, ok := errors.AsType[*jsonv2.SemanticError](err); ok {
+		return &Refusal{Findings: []documenttypes.Finding{findingOfMistake(path, text, mistake)}}
 	}
 
 	return err
+}
+
+func findingOfMistake(path, text string, mistake *jsonv2.SemanticError) documenttypes.Finding {
+	steps := stepsOf(mistake.JSONPointer)
+	if errors.Is(mistake, jsonv2.ErrUnknownName) {
+		return FindingAt(path, text, documenttypes.RuleUnknownKey, "unknown key "+quoted(mistake.JSONPointer.LastToken()), steps...)
+	}
+
+	written, at, field, value := walk(path, text, steps)
+	if value == nil {
+		return written.finding(at, documenttypes.RuleWrongType, field, mistake.Error())
+	}
+
+	value = followed(value)
+	if ofValue, ok := written.placeOf(value); ok {
+		at = ofValue
+	}
+
+	message := mistake.Error()
+	if kind := kindOfTarget(mistake.GoType); kind != "" {
+		message = written.wrongTypeMessage(value, kind)
+	}
+
+	if ofType := mistake.Err; ofType != nil && !errors.Is(ofType, strconv.ErrSyntax) && !errors.Is(ofType, strconv.ErrRange) {
+		message = ofType.Error()
+	}
+
+	return written.finding(at, documenttypes.RuleWrongType, field, message)
+}
+
+func stepsOf(pointer jsontext.Pointer) []any {
+	var steps []any
+
+	for token := range pointer.Tokens() {
+		if index, err := strconv.Atoi(token); err == nil && strconv.Itoa(index) == token {
+			steps = append(steps, index)
+		} else {
+			steps = append(steps, token)
+		}
+	}
+
+	return steps
+}
+
+func kindOfTarget(target reflect.Type) string {
+	if target == nil {
+		return ""
+	}
+
+	switch target.Kind() {
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "integer"
+	case reflect.Float32, reflect.Float64:
+		return "number"
+	case reflect.Slice, reflect.Array:
+		return "array"
+	case reflect.Map, reflect.Struct:
+		return "object"
+	default:
+		return ""
+	}
 }
 
 func severalDocuments(path, text string) []documenttypes.Finding {
@@ -78,20 +145,6 @@ func decode(path, text string, into any, options ...jsonv2.Options) error {
 	}
 
 	return nil
-}
-
-func unknownKeyAt(path, text string, pointer jsontext.Pointer) documenttypes.Finding {
-	var steps []any
-
-	for token := range pointer.Tokens() {
-		if index, err := strconv.Atoi(token); err == nil {
-			steps = append(steps, index)
-		} else {
-			steps = append(steps, token)
-		}
-	}
-
-	return FindingAt(path, text, documenttypes.RuleUnknownKey, "unknown key "+quoted(pointer.LastToken()), steps...)
 }
 
 func plainValue(node *yaml.Node) any {

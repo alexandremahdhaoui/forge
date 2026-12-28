@@ -24,8 +24,14 @@ import (
 )
 
 func FindingAt(path, content string, rule documenttypes.Rule, message string, steps ...any) documenttypes.Finding {
+	written, at, field, _ := walk(path, content, steps)
+
+	return written.finding(at, rule, field, message)
+}
+
+func walk(path, content string, steps []any) (written text, at place, field string, value *yaml.Node) {
 	written, roots, broken := readYAML(path, content)
-	at, field, value := topOfFile.keyAbove, "", (*yaml.Node)(nil)
+	at = topOfFile.keyAbove
 
 	if len(broken) == 0 {
 		value = roots[0]
@@ -36,7 +42,7 @@ func FindingAt(path, content string, rule documenttypes.Rule, message string, st
 		value = written.follow(value, step, &at)
 	}
 
-	return written.finding(at, rule, field, message)
+	return written, at, field, value
 }
 
 func (t text) follow(parent *yaml.Node, step any, at *place) *yaml.Node {
