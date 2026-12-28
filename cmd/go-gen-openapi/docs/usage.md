@@ -94,6 +94,8 @@ build:
 |----------|---------|-------------|
 | `OAPI_CODEGEN_VERSION` | `v2.9.0` | Version of oapi-codegen to use |
 
+[Moving to the code of oapi-codegen v2.9.0](../../../docs/migrations/oapi-codegen-2-9.md) says what changes in your code and which version runs.
+
 ## What's next?
 
 - [schema.md](schema.md) - Configuration reference
