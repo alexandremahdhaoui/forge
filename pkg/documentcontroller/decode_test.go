@@ -67,9 +67,49 @@ alias: *a
 func TestDecodeNamesTheTargetThatDoesNotFit(t *testing.T) {
 	var got struct{ A int }
 
-	require.ErrorContains(t, documentcontroller.Decode("f.yaml", "a: x\n", &got), "reading the text into *struct { A int }")
-	require.ErrorContains(t, documentcontroller.Decode("f.yaml", "a: [\n", &got), "did not find expected node content")
-	require.NoError(t, documentcontroller.Decode("f.yaml", "", &got))
+	for name, decode := range map[string]func(path, text string, into any) error{
+		"Decode": documentcontroller.Decode, "DecodeStrict": documentcontroller.DecodeStrict,
+	} {
+		require.ErrorContains(t, decode("f.yaml", "A: x\n", &got), "reading the text into *struct { A int }", name)
+		require.ErrorContains(t, decode("f.yaml", "A: [\n", &got), "did not find expected node content", name)
+		require.NoError(t, decode("f.yaml", "", &got), name)
+	}
+}
+
+func TestDecodeStrictRefusesAKeyThatTheTargetDoesNotName(t *testing.T) {
+	type entry struct {
+		Path string `json:"path"`
+	}
+
+	for name, tc := range map[string]struct{ text, want string }{
+		"a capital letter":           {"name: x\nName: b\n", `f.yaml:2:1: unknown key "Name"`},
+		"only a capital letter":      {"NAME: x\n", `f.yaml:1:1: unknown key "NAME"`},
+		"a foreign key":              {"name: x\nother: b\n", `f.yaml:2:1: unknown key "other"`},
+		"a key in a list":            {"list:\n  - path: a\n  - Path: b\n", `f.yaml:3:5: unknown key "Path"`},
+		"a key in a map":             {"map:\n  1:\n    pathh: a\n", `f.yaml:3:5: unknown key "pathh"`},
+		"a key with a slash":         {"map:\n  a/b~c:\n    x/y: a\n", `f.yaml:3:5: unknown key "x/y"`},
+		"a second document":          {"name: x\n---\nname: b\n", "f.yaml:3:1: the file holds 2 documents, keep only one"},
+		"a second document of a map": {"name: x\n---\nlist:\n  - path: b\n", "f.yaml:3:1: the file holds 2 documents, keep only one"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got struct {
+				Name string           `json:"name"`
+				List []entry          `json:"list"`
+				Map  map[string]entry `json:"map"`
+			}
+
+			require.EqualError(t, documentcontroller.DecodeStrict("f.yaml", tc.text, &got), tc.want)
+		})
+	}
+}
+
+func TestDecodeStrictReadsAFileWithOneDocumentAndItsMarks(t *testing.T) {
+	var got struct {
+		Name string `json:"name"`
+	}
+
+	require.NoError(t, documentcontroller.DecodeStrict("f.yaml", "---\nname: x\n...\n---\n# nothing\n", &got))
+	require.Equal(t, "x", got.Name)
 }
 
 func TestRefuseFileAddsTheRepairOfAKeyThatTheFileLost(t *testing.T) {
@@ -83,4 +123,7 @@ func TestRefuseFileAddsTheRepairOfAKeyThatTheFileLost(t *testing.T) {
 
 	file.Text = "a: [{ new: 1 }]\n"
 	require.NoError(t, documentcontroller.RefuseFile(file, nil, nil))
+
+	file.Text = "a: [{ new: 1 }]\n---\na: [{ new: 2 }]\n"
+	require.EqualError(t, documentcontroller.RefuseFile(file, nil, nil), "dir/f.yaml:3:1: the file holds 2 documents, keep only one")
 }

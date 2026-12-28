@@ -16,7 +16,11 @@ package documentcontroller
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 
@@ -24,6 +28,36 @@ import (
 )
 
 func Decode(path, text string, into any) error {
+	return decode(path, text, into, json.DefaultOptionsV1())
+}
+
+func DecodeStrict(path, text string, into any) error {
+	if several := severalDocuments(path, text); several != nil {
+		return &Refusal{Findings: several}
+	}
+
+	err := decode(path, text, into, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false),
+		jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
+	if unknown, ok := errors.AsType[*jsonv2.SemanticError](err); ok && errors.Is(unknown, jsonv2.ErrUnknownName) {
+		return &Refusal{Findings: []documenttypes.Finding{unknownKeyAt(path, text, unknown.JSONPointer)}}
+	}
+
+	return err
+}
+
+func severalDocuments(path, text string) []documenttypes.Finding {
+	source, roots, _ := readYAML(path, text)
+	if len(roots) < 2 {
+		return nil
+	}
+
+	at := place{line: roots[1].Line, column: roots[1].Column, end: roots[1].Column}
+	message := fmt.Sprintf("the file holds %d documents, keep only one", len(roots))
+
+	return []documenttypes.Finding{source.finding(at, documenttypes.RuleDocument, "", message)}
+}
+
+func decode(path, text string, into any, options ...jsonv2.Options) error {
 	source, roots, broken := readYAML(path, text)
 	if broken != nil {
 		return &Refusal{Findings: broken}
@@ -39,11 +73,25 @@ func Decode(path, text string, into any) error {
 		return fmt.Errorf("writing the text as JSON: %w", err)
 	}
 
-	if err := json.Unmarshal(written, into); err != nil {
+	if err := jsonv2.Unmarshal(written, into, options...); err != nil {
 		return fmt.Errorf("reading the text into %T: %w", into, err)
 	}
 
 	return nil
+}
+
+func unknownKeyAt(path, text string, pointer jsontext.Pointer) documenttypes.Finding {
+	var steps []any
+
+	for token := range pointer.Tokens() {
+		if index, err := strconv.Atoi(token); err == nil {
+			steps = append(steps, index)
+		} else {
+			steps = append(steps, token)
+		}
+	}
+
+	return FindingAt(path, text, documenttypes.RuleUnknownKey, "unknown key "+quoted(pointer.LastToken()), steps...)
 }
 
 func plainValue(node *yaml.Node) any {

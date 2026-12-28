@@ -39,7 +39,9 @@ func (r *Refusal) Error() string {
 var numberInBrackets = regexp.MustCompile(`\[\d+\]`)
 
 func RefuseFile(file documenttypes.Source, repairsOfRemovedKeys map[string]string, documents Documents) error {
-	findings := Check([]documenttypes.Source{file}, documents)
+	findings := severalDocuments(file.Path, file.Text)
+	findings = append(findings, Check([]documenttypes.Source{file}, documents)...)
+
 	if len(findings) == 0 {
 		return nil
 	}
