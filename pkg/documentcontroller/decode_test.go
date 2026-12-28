@@ -125,6 +125,7 @@ func TestDecodeStrictNamesTheLineOfAValueWithTheWrongType(t *testing.T) {
 		"a wrong value in a list":    {"list:\n  - track: a\n  - track: 2\n", `f.yaml:3:12: list[1].track: expected a string but found 2, add quotes: "2"`},
 		"a list as the whole file":   {"- x\n", "f.yaml:1:1: expected an object but found a list"},
 		"a value of its own type":    {"day: monday\n", "f.yaml:1:6: day: a day has a number"},
+		"an integer of its own type": {"day: 5\n", "f.yaml:1:6: day: a day has a number"},
 		"a key that starts with 0":   {"map:\n  7:\n    track: a\n  \"007\":\n    Track: a\n", `f.yaml:5:5: unknown key "Track"`},
 		"a key that starts with +":   {"map:\n  \"+1\":\n    Track: a\n  \"1\":\n    track: a\n", `f.yaml:3:5: unknown key "Track"`},
 		"a wrong value in an anchor": {"map:\n  x: &a\n    track: b\n    days: c\n  z: *a\n", "f.yaml:4:11: map.x.days: expected an integer but found c"},

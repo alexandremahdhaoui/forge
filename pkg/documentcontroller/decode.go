@@ -67,7 +67,8 @@ func findingOfMistake(path, text string, mistake *jsonv2.SemanticError) document
 	message := mistake.Error()
 
 	switch {
-	case errors.Is(ofType, strconv.ErrRange), kind == "integer" && scalarOf(value).Kind == documenttypes.Integer:
+	case errors.Is(ofType, strconv.ErrRange),
+		errors.Is(ofType, strconv.ErrSyntax) && kind == "integer" && scalarOf(value).Kind == documenttypes.Integer:
 		message = fmt.Sprintf("the number %s is too small or too large here", written.found(value, false))
 	case ofType != nil && !errors.Is(ofType, strconv.ErrSyntax):
 		message = ofType.Error()
