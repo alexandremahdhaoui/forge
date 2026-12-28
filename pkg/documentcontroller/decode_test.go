@@ -107,20 +107,24 @@ func TestDecodeStrictNamesTheLineOfAValueWithTheWrongType(t *testing.T) {
 		Track string `json:"track"`
 		Days  int    `json:"days"`
 		Asked bool   `json:"asked"`
+		Small int8   `json:"small"`
+		Count uint   `json:"count"`
 	}
 
 	for name, tc := range map[string]struct{ text, want string }{
 		"a number for a text":        {"map:\n  x:\n    track: 1\n", `f.yaml:3:12: map.x.track: expected a string but found 1, add quotes: "1"`},
 		"a text for a number":        {"map:\n  x:\n    days: seven\n", "f.yaml:3:11: map.x.days: expected an integer but found seven"},
 		"a fraction for an integer":  {"map:\n  x:\n    days: 1.5\n", "f.yaml:3:11: map.x.days: expected an integer but found 1.5"},
-		"a very large integer":       {"map:\n  x:\n    days: 99999999999999999999\n", "f.yaml:3:11: map.x.days: expected an integer but found 99999999999999999999"},
+		"a very large integer":       {"map:\n  x:\n    days: 99999999999999999999\n", "f.yaml:3:11: map.x.days: the number 99999999999999999999 is too small or too large here"},
+		"a number for a small type":  {"map:\n  x:\n    small: 300\n", "f.yaml:3:12: map.x.small: the number 300 is too small or too large here"},
+		"a number below zero":        {"map:\n  x:\n    count: -1\n", "f.yaml:3:12: map.x.count: the number -1 is too small or too large here"},
 		"a number for a boolean":     {"map:\n  x:\n    asked: 1\n", "f.yaml:3:12: map.x.asked: expected true or false but found 1"},
 		"a list for an object":       {"map:\n  - x\n", "f.yaml:1:1: map: expected an object but found a list"},
 		"an object for a list":       {"list:\n  x: 1\n", "f.yaml:1:1: list: expected a list but found an object"},
 		"a number for an object":     {"map:\n  x: 5\n", "f.yaml:2:6: map.x: expected an object but found 5"},
 		"a wrong value in a list":    {"list:\n  - track: a\n  - track: 2\n", `f.yaml:3:12: list[1].track: expected a string but found 2, add quotes: "2"`},
 		"a list as the whole file":   {"- x\n", "f.yaml:1:1: expected an object but found a list"},
-		"a value of its own type":    {"day: monday\n", "f.yaml:1:6: a day has a number"},
+		"a value of its own type":    {"day: monday\n", "f.yaml:1:6: day: a day has a number"},
 		"a key that starts with 0":   {"map:\n  7:\n    track: a\n  \"007\":\n    Track: a\n", `f.yaml:5:5: unknown key "Track"`},
 		"a key that starts with +":   {"map:\n  \"+1\":\n    Track: a\n  \"1\":\n    track: a\n", `f.yaml:3:5: unknown key "Track"`},
 		"a wrong value in an anchor": {"map:\n  x: &a\n    track: b\n    days: c\n  z: *a\n", "f.yaml:4:11: map.x.days: expected an integer but found c"},

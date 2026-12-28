@@ -63,16 +63,19 @@ func findingOfMistake(path, text string, mistake *jsonv2.SemanticError) document
 		at = ofValue
 	}
 
+	kind, ofType := kindOfTarget(mistake.GoType), mistake.Err
 	message := mistake.Error()
-	if kind := kindOfTarget(mistake.GoType); kind != "" {
-		message = strings.TrimPrefix(field+": "+written.wrongTypeMessage(value, kind), ": ")
-	}
 
-	if ofType := mistake.Err; ofType != nil && !errors.Is(ofType, strconv.ErrSyntax) && !errors.Is(ofType, strconv.ErrRange) {
+	switch {
+	case errors.Is(ofType, strconv.ErrRange), kind == "integer" && scalarOf(value).Kind == documenttypes.Integer:
+		message = fmt.Sprintf("the number %s is too small or too large here", written.found(value, false))
+	case ofType != nil && !errors.Is(ofType, strconv.ErrSyntax):
 		message = ofType.Error()
+	case kind != "":
+		message = written.wrongTypeMessage(value, kind)
 	}
 
-	return written.finding(at, documenttypes.RuleWrongType, field, message)
+	return written.finding(at, documenttypes.RuleWrongType, field, strings.TrimPrefix(field+": "+message, ": "))
 }
 
 func stepsOf(pointer jsontext.Pointer) []any {
