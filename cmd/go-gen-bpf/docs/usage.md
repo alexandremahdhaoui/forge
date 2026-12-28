@@ -35,7 +35,7 @@ This generates Go code in `./pkg/bpf` that embeds the compiled BPF bytecode.
 | Option | Required | Description |
 |--------|----------|-------------|
 | `ident` | Yes | Go identifier prefix for generated types (e.g., `myProgram` generates `myProgramObjects`) |
-| `bpf2goVersion` | No | Version of bpf2go to use (default: `latest`) |
+| `bpf2goVersion` | No | Version of bpf2go to use (default: `v0.22.0`) |
 | `goPackage` | No | Package name for generated files |
 | `outputStem` | No | Prefix for generated filenames (default: based on ident) |
 | `tags` | No | Build tags to include (e.g., `["linux"]`) |

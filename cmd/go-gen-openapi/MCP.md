@@ -300,7 +300,7 @@ build:
 
 ## Environment Variables
 
-- **OAPI_CODEGEN_VERSION**: Version of oapi-codegen to use (default: `v2.3.0`)
+- **OAPI_CODEGEN_VERSION**: Version of oapi-codegen to use (default: `v2.9.0`)
 
 ## Implementation Details
 

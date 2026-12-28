@@ -10,7 +10,7 @@ BPF code generator using bpf2go
 
 - **Type:** `string`
 - **Required:** No
-- **Description:** Version of bpf2go tool (default "latest")
+- **Description:** Version of bpf2go tool (default v0.22.0)
 
 ### `cc`
 

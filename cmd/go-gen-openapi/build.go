@@ -15,6 +15,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -30,6 +31,7 @@ import (
 )
 
 const (
+	defaultVersion      = "v2.9.0"
 	sourceFileTemplate  = "%s.%s.yaml"
 	zzGeneratedFilename = "zz_generated.oapi-codegen.go"
 
@@ -41,7 +43,6 @@ generate:
   models: true
   embedded-spec: true
 output-options:
-  # to make sure that all types are generated
   skip-prune: true
 `
 
@@ -66,26 +67,13 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		return nil, fmt.Errorf("failed to extract config: %w", err)
 	}
 
-	// A provisioned binary wins when no explicit version is demanded: the
-	// workspace's .forge/bin sits first on PATH carrying the pinned build
-	// the factory's toolchain section resolved. OAPI_CODEGEN_VERSION still
-	// forces the go run form - an explicit demand outranks whatever is
-	// installed.
-	oapiCodegenVersion := os.Getenv("OAPI_CODEGEN_VERSION")
+	demandedVersion := cmp.Or(os.Getenv("OAPI_CODEGEN_VERSION"), spec.OapiCodegenVersion)
 
-	var executable string
-
-	if path, err := exec.LookPath("oapi-codegen"); err == nil && oapiCodegenVersion == "" {
-		executable = path
-	} else {
-		if oapiCodegenVersion == "" {
-			oapiCodegenVersion = "v2.3.0"
-		}
-
-		executable = fmt.Sprintf("go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@%s", oapiCodegenVersion)
+	executable, err := exec.LookPath("oapi-codegen")
+	if err != nil || demandedVersion != "" {
+		executable = "go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@" + cmp.Or(demandedVersion, defaultVersion)
 	}
 
-	// Call existing generation logic, passing RootDir for relative path resolution
 	if err := doGenerate(executable, *config, input.RootDir); err != nil {
 		return nil, fmt.Errorf("generation failed: %w", err)
 	}
@@ -99,20 +87,16 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 
 func doGenerate(executable string, config forge.GenerateOpenAPIConfig, rootDir string) error {
 	cmdName, args := parseExecutable(executable)
-	errChan := make(chan error, 100) // Buffered to avoid goroutine leaks
+	errChan := make(chan error, 100)
 	wg := &sync.WaitGroup{}
 
 	for i := range config.Specs {
 		i := i
 
-		// Handle new design: empty Versions array means single BuildSpec per version
-		// Source path is already fully resolved in the Spec.Source field
 		versions := config.Specs[i].Versions
 		if len(versions) == 0 {
-			// New design: Source is already resolved, no need to loop over versions
 			sourcePath := config.Specs[i].Source
 
-			// Generate client if enabled
 			if config.Specs[i].Client.Enabled {
 				wg.Add(1)
 				go func() {
@@ -123,7 +107,6 @@ func doGenerate(executable string, config forge.GenerateOpenAPIConfig, rootDir s
 				}()
 			}
 
-			// Generate server if enabled
 			if config.Specs[i].Server.Enabled {
 				wg.Add(1)
 				go func() {
@@ -134,13 +117,11 @@ func doGenerate(executable string, config forge.GenerateOpenAPIConfig, rootDir s
 				}()
 			}
 		} else {
-			// Old design (backward compatibility): loop over versions
 			for _, version := range versions {
 				version := version
 
 				sourcePath := templateSourcePath(config, i, version)
 
-				// Generate client if enabled
 				if config.Specs[i].Client.Enabled {
 					wg.Add(1)
 					go func() {
@@ -151,7 +132,6 @@ func doGenerate(executable string, config forge.GenerateOpenAPIConfig, rootDir s
 					}()
 				}
 
-				// Generate server if enabled
 				if config.Specs[i].Server.Enabled {
 					wg.Add(1)
 					go func() {
@@ -170,7 +150,6 @@ func doGenerate(executable string, config forge.GenerateOpenAPIConfig, rootDir s
 		close(errChan)
 	}()
 
-	// Collect all errors
 	var errors []string
 	for err := range errChan {
 		if err != nil {
@@ -196,8 +175,6 @@ func generatePackage(cmdName string, baseArgs []string, config forge.GenerateOpe
 	}
 	defer cleanup()
 
-	// Create output directory, handling both relative and absolute paths
-	// If outputPath is relative and we have a rootDir, resolve it from rootDir
 	actualOutputPath := outputPath
 	if rootDir != "" && !filepath.IsAbs(outputPath) {
 		actualOutputPath = filepath.Join(rootDir, outputPath)
@@ -210,8 +187,6 @@ func generatePackage(cmdName string, baseArgs []string, config forge.GenerateOpe
 	args := append(baseArgs, "--config", path, sourcePath)
 	cmd := exec.Command(cmdName, args...)
 
-	// Set working directory to rootDir so relative paths work correctly
-	// rootDir is where forge.yaml is located, making relative paths in spec work
 	if rootDir != "" {
 		cmd.Dir = rootDir
 	}

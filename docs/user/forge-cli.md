@@ -1082,12 +1082,6 @@ Forge respects several environment variables:
 | `GOFUMPT_VERSION` | gofumpt version for formatting | `v0.12.0` | `v0.11.0` |
 | `GOLANGCI_LINT_VERSION` | golangci-lint version for linting | [The version of go-lint](../../cmd/go-lint/docs/usage.md#which-version-of-golangci-lint-runs) | `v2.7.0` |
 
-### Test-Related
-
-| Variable | Description | Default | Example |
-|----------|-------------|---------|---------|
-| `GOTESTSUM_VERSION` | gotestsum version for test runner | `v1.12.0` | `v1.13.0` |
-
 ### Environment-Related
 
 | Variable | Description | Default | Example |
@@ -1106,7 +1100,6 @@ forge build
 
 # Test with custom versions
 GOLANGCI_LINT_VERSION=v2.7.0 \
-GOTESTSUM_VERSION=v1.13.0 \
 KIND_BINARY=kind \
 forge test integration run
 ```

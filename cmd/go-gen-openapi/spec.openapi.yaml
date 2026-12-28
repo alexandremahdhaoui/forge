@@ -26,7 +26,7 @@ components:
       properties:
         oapiCodegenVersion:
           type: string
-          description: Version of oapi-codegen to use (default v2.3.0)
+          description: Version of oapi-codegen to use (default v2.9.0)
         sourceFile:
           type: string
           description: Path of the OpenAPI document. Without it, sourceDir, name and version name the document.

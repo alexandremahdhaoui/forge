@@ -92,7 +92,7 @@ build:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OAPI_CODEGEN_VERSION` | `v2.3.0` | Version of oapi-codegen to use |
+| `OAPI_CODEGEN_VERSION` | `v2.9.0` | Version of oapi-codegen to use |
 
 ## What's next?
 

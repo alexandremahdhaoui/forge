@@ -15,6 +15,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -29,63 +30,27 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// buildBpf2goArgs constructs the bpf2go command line arguments.
-// Arguments order:
-//  1. --go-package=<pkg>
-//  2. --output-dir=<dest>
-//  3. --output-stem=<stem>
-//  4. --tags=<t1>,<t2>
-//  5. --type=<t1> --type=<t2> (for each type)
-//  6. <ident>
-//  7. <src>
-//  8. -- <cflags...> (if any)
+const defaultVersion = "v0.22.0"
+
 func buildBpf2goArgs(src, dest string, spec *Spec) []string {
-	args := make([]string, 0)
-
-	// Compute goPackage with default
-	goPackage := spec.GoPackage
-	if goPackage == "" {
-		goPackage = filepath.Base(dest)
-	}
-
-	// Compute outputStem with default
-	outputStem := spec.OutputStem
-	if outputStem == "" {
-		outputStem = "zz_generated"
-	}
-
-	// Compute tags with default
 	tags := spec.Tags
 	if len(tags) == 0 {
 		tags = []string{"linux"}
 	}
 
-	// 1. Go package
-	args = append(args, "--go-package", goPackage)
-
-	// 2. Output directory
-	args = append(args, "--output-dir", dest)
-
-	// 3. Output stem
-	args = append(args, "--output-stem", outputStem)
-
-	// 4. Tags (comma-joined)
-	if len(tags) > 0 {
-		args = append(args, "--tags", strings.Join(tags, ","))
+	args := []string{
+		"--go-package", cmp.Or(spec.GoPackage, filepath.Base(dest)),
+		"--output-dir", dest,
+		"--output-stem", cmp.Or(spec.OutputStem, "zz_generated"),
+		"--tags", strings.Join(tags, ","),
 	}
 
-	// 5. Types (one --type flag per type)
 	for _, t := range spec.Types {
 		args = append(args, "--type", t)
 	}
 
-	// 6. Ident
-	args = append(args, spec.Ident)
+	args = append(args, spec.Ident, src)
 
-	// 7. Source file
-	args = append(args, src)
-
-	// 8. C flags after "--" separator
 	if len(spec.Cflags) > 0 {
 		args = append(args, "--")
 		args = append(args, spec.Cflags...)
@@ -94,12 +59,9 @@ func buildBpf2goArgs(src, dest string, spec *Spec) []string {
 	return args
 }
 
-// Build implements the BuildFunc for generating Go code from BPF C source files
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
-	// 1. Log start
 	log.Printf("Generating BPF code for: %s", input.Name)
 
-	// 2. Validate required inputs
 	if input.Src == "" {
 		return nil, fmt.Errorf("src is required")
 	}
@@ -107,7 +69,6 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		return nil, fmt.Errorf("dest is required")
 	}
 
-	// 3. Validate source file exists and is a file (not directory)
 	srcInfo, err := os.Stat(input.Src)
 	if err != nil {
 		return nil, fmt.Errorf("source file not found: %s", input.Src)
@@ -117,31 +78,19 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 	}
 	log.Printf("Source file: %s", input.Src)
 
-	// 4. Create destination directory
 	if err := os.MkdirAll(input.Dest, 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create dest directory: %w", err)
 	}
 
-	// 5. Build bpf2go command arguments using typed spec
-	bpf2goArgs := buildBpf2goArgs(input.Src, input.Dest, spec)
-
-	// 6. Execute bpf2go via "go run" (following go-gen-mocks pattern)
-	// Compute bpf2goVersion with default
-	bpf2goVersion := spec.Bpf2goVersion
-	if bpf2goVersion == "" {
-		bpf2goVersion = "latest"
-	}
-	bpf2goTool := fmt.Sprintf("github.com/cilium/ebpf/cmd/bpf2go@%s", bpf2goVersion)
-	args := []string{"run", bpf2goTool}
-	args = append(args, bpf2goArgs...)
+	args := []string{"run", "github.com/cilium/ebpf/cmd/bpf2go@" + cmp.Or(spec.Bpf2goVersion, defaultVersion)}
+	args = append(args, buildBpf2goArgs(input.Src, input.Dest, spec)...)
 
 	log.Printf("Executing: go %s", strings.Join(args, " "))
 
 	cmd := exec.CommandContext(ctx, "go", args...)
-	cmd.Stdout = os.Stderr // MCP mode: redirect to stderr
+	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 
-	// Set CC environment variable if specified (preserve existing environment)
 	if spec.Cc != "" {
 		cmd.Env = append(os.Environ(), "BPF2GO_CC="+spec.Cc)
 	}
@@ -150,13 +99,11 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 		return nil, fmt.Errorf("bpf2go failed: %w", err)
 	}
 
-	// 7. Build dependencies
 	deps, err := buildDependencies(input.Src, srcInfo)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build dependencies: %w", err)
 	}
 
-	// 8. Create and return artifact
 	artifact := &forge.Artifact{
 		Name:                     input.Name,
 		Type:                     forge.TypeBPF,
@@ -171,10 +118,7 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 	return engineframework.One(artifact), nil
 }
 
-// buildDependencies creates ArtifactDependency entries for the source file.
-// Returns dependencies with absolute paths and RFC3339 timestamps.
 func buildDependencies(srcPath string, srcInfo os.FileInfo) ([]forge.ArtifactDependency, error) {
-	// Resolve to absolute path
 	absPath, err := filepath.Abs(srcPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve absolute path for %s: %w", srcPath, err)

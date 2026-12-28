@@ -32,7 +32,7 @@ components:
           description: Go identifier for generated types (required)
         bpf2goVersion:
           type: string
-          description: Version of bpf2go tool (default "latest")
+          description: Version of bpf2go tool (default v0.22.0)
         goPackage:
           type: string
           description: Go package name (default basename of dest)

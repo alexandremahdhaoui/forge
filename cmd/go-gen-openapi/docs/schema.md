@@ -27,7 +27,7 @@
 
 - **Type:** `string`
 - **Required:** No
-- **Description:** Version of oapi-codegen to use (default v2.3.0)
+- **Description:** Version of oapi-codegen to use (default v2.9.0)
 
 ### `server`
 
