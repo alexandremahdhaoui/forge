@@ -70,7 +70,7 @@ func TestTheFirstNamedDirectoryIsFormatted(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, artifacts, 1)
 			assert.Equal(t, test.want, artifacts[0].Location)
-			assert.Equal(t, "go run mvdan.cc/gofumpt@v0.6.0 -w "+test.want+"\n", calls())
+			assert.Equal(t, "go run mvdan.cc/gofumpt@v0.12.0 -w "+test.want+"\n", calls())
 		})
 	}
 }
@@ -81,5 +81,5 @@ func TestTheFormattersOfTheLintStageRunAfterGofumpt(t *testing.T) {
 
 	_, err := Build(t.Context(), mcptypes.BuildInput{Src: "."}, &Spec{})
 	require.NoError(t, err)
-	assert.Equal(t, "go run mvdan.cc/gofumpt@v0.6.0 -w .\ngolangci-lint fmt .\n", calls())
+	assert.Equal(t, "go run mvdan.cc/gofumpt@v0.12.0 -w .\ngolangci-lint fmt .\n", calls())
 }

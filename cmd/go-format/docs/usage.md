@@ -60,7 +60,7 @@ Yes. When your repository has a settings file of golangci-lint, for example `.go
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GOFUMPT_VERSION` | `v0.6.0` | Version of gofumpt to use |
+| `GOFUMPT_VERSION` | `v0.12.0` | Version of gofumpt to use |
 | `GOLANGCI_LINT_VERSION` | [The version of go-lint](../../go-lint/docs/usage.md#which-version-of-golangci-lint-runs) | Version of golangci-lint to use |
 
 ## What's next?

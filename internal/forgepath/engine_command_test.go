@@ -208,10 +208,10 @@ func TestOnlyASemverTagWithoutADescribeSuffixIsAReleaseTag(t *testing.T) {
 
 func TestABuildBetweenTwoReleasesBelongsToTheReleaseBeforeIt(t *testing.T) {
 	for version, want := range map[string]string{
-		"v0.58.1":                                     "v0.58.1",
-		"v0.58.1-dirty":                               "v0.58.1",
-		"v0.58.1-3-gda6c582":                          "v0.58.1",
-		"v0.58.2-0.20261225111646-736271613b35":       "v0.58.1",
+		"v0.58.1":                               "v0.58.1",
+		"v0.58.1-dirty":                         "v0.58.1",
+		"v0.58.1-3-gda6c582":                    "v0.58.1",
+		"v0.58.2-0.20261225111646-736271613b35": "v0.58.1",
 		"v0.58.2-0.20261225111646-736271613b35+dirty": "v0.58.1",
 	} {
 		release, ok := ReleaseBefore(version)

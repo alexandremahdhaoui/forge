@@ -47,7 +47,7 @@ func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.
 func formatCode(path string) error {
 	gofumptVersion := os.Getenv("GOFUMPT_VERSION")
 	if gofumptVersion == "" {
-		gofumptVersion = "v0.6.0"
+		gofumptVersion = "v0.12.0"
 	}
 
 	gofumptPkg := fmt.Sprintf("mvdan.cc/gofumpt@%s", gofumptVersion)

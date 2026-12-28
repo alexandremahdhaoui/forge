@@ -351,7 +351,7 @@ build:
 When you run `forge build`:
 
 1. The `format-code` spec runs first
-2. gofumpt v0.6.0 formats all `.go` files in the project
+2. gofumpt v0.12.0 formats all `.go` files in the project
 3. Binary builds proceed with formatted code
 
 **Example output:**
@@ -367,11 +367,11 @@ Built binary: my-app (version: abc123)
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `GOFUMPT_VERSION` | gofumpt version to use | `v0.6.0` |
+| `GOFUMPT_VERSION` | gofumpt version to use | `v0.12.0` |
 
 **Custom version:**
 ```bash
-GOFUMPT_VERSION=v0.7.0 forge build
+GOFUMPT_VERSION=v0.11.0 forge build
 ```
 
 #### Manual Formatting
@@ -469,7 +469,7 @@ GOLANGCI_LINT_VERSION=v2.7.0 forge test lint run
 
 ```makefile
 # Makefile
-GOFUMPT_VERSION := v0.6.0
+GOFUMPT_VERSION := v0.12.0
 
 export GOFUMPT_VERSION
 
@@ -1079,7 +1079,7 @@ Forge respects several environment variables:
 
 | Variable | Description | Default | Example |
 |----------|-------------|---------|---------|
-| `GOFUMPT_VERSION` | gofumpt version for formatting | `v0.6.0` | `v0.7.0` |
+| `GOFUMPT_VERSION` | gofumpt version for formatting | `v0.12.0` | `v0.11.0` |
 | `GOLANGCI_LINT_VERSION` | golangci-lint version for linting | [The version of go-lint](../../cmd/go-lint/docs/usage.md#which-version-of-golangci-lint-runs) | `v2.7.0` |
 
 ### Test-Related
@@ -1101,7 +1101,7 @@ Forge respects several environment variables:
 # Build with all options
 GO_BUILD_LDFLAGS="-X main.Version=v1.0.0" \
 CONTAINER_ENGINE=podman \
-GOFUMPT_VERSION=v0.7.0 \
+GOFUMPT_VERSION=v0.11.0 \
 forge build
 
 # Test with custom versions
