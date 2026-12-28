@@ -41,6 +41,26 @@ func TestForgeAcceptsEveryKeyThatAGuideShows(t *testing.T) {
 
 The test fails when an example shows a key that forge or the engine refuses, or an engine that forge no longer has. The test knows the engines of the repository and the engines of forge. The settings of any other engine stay unchecked.
 
+## Connections between the programs
+
+`TestEveryConnection` reads the Go code of the repository and finds each place that opens an MCP connection itself. Write the test with the build tag `unit`:
+
+```go
+func TestEachConnectionComesFromForge(t *testing.T) {
+	enginetest.TestEveryConnection(t, "..")
+}
+```
+
+The MCP library ends a connection when one line has more than 16777216 bytes. An engine sends each answer as one line, and an answer that holds a long test log or a record of a release can be larger. The package `pkg/mcputil` opens the connections without this limit:
+
+| Function | Connection |
+|---|---|
+| `EngineCommand` | A program starts an engine and calls its tools. |
+| `EngineStreams` | An engine answers the program that started it, or a caller has the two streams of the engine. |
+| `AgentStreams` | A program answers an AI agent. The limit of 16777216 bytes stays, because forge does not start the agent. |
+
+The test leaves out test files and the directory `testdata`.
+
 ## Engines that declare `frozen`
 
 A frozen build refuses a lockfile that misses an entry. `TestAFrozenBuild` tests one engine that declares `frozen: true`. The function needs the spec that makes the engine compile a Go module, so the caller passes this spec.

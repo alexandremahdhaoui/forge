@@ -23,6 +23,7 @@ import (
 	"slices"
 
 	"github.com/alexandremahdhaoui/forge/internal/adapter/enginedocumentadapter"
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -33,7 +34,7 @@ var errNoTool = errors.New("the engine has no such tool")
 
 func callMCPEngine(command string, args []string, toolName string, params interface{}) (interface{}, error) {
 	ctx, endOfTheProgram := callInProgress, callInProgress
-	transport := &mcp.CommandTransport{}
+	transport := mcputil.EngineCommand(nil)
 
 	switch toolName {
 	case "delete":

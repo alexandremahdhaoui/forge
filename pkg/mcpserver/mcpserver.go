@@ -16,10 +16,13 @@ package mcpserver
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 )
 
 type Server struct {
@@ -48,18 +51,31 @@ func RegisterTool[In any](s *Server, tool *mcp.Tool, handler func(context.Contex
 }
 
 func (s *Server) Run(ctx context.Context) error {
-	if err := s.server.Run(ctx, reserveStdoutForTheProtocol()); err != nil {
-		log.Printf("MCP server failed: %v", err)
-		return err
-	}
-	return nil
+	return logged(s.server.Run(ctx, mcputil.EngineStreams(os.Stdin, stdoutReservedForTheProtocol())))
 }
 
-func reserveStdoutForTheProtocol() mcp.Transport {
+func (s *Server) RunForAgents(ctx context.Context) error {
+	err := s.server.Run(ctx, mcputil.AgentStreams(os.Stdin, stdoutReservedForTheProtocol()))
+	if err != nil && ctx.Err() == nil {
+		err = fmt.Errorf("serving an agent that may send at most %d bytes in one line: %w", mcputil.LongestLineOfAnAgent, err)
+	}
+
+	return logged(err)
+}
+
+func logged(err error) error {
+	if err != nil {
+		log.Printf("MCP server failed: %v", err)
+	}
+
+	return err
+}
+
+func stdoutReservedForTheProtocol() *os.File {
 	protocol := os.Stdout
 	os.Stdout = os.Stderr
 
-	return &mcp.IOTransport{Reader: os.Stdin, Writer: protocol}
+	return protocol
 }
 
 func (s *Server) RunDefault() error {

@@ -24,6 +24,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
+
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 )
 
 type answer struct {
@@ -48,7 +50,7 @@ func start(t *testing.T, engine Engine, dir string) (*mcp.ClientSession, *bytes.
 	cmd.Stderr = &stderr
 
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "enginetest", Version: "v1"}, nil).
-		Connect(t.Context(), &mcp.CommandTransport{Command: cmd}, nil)
+		Connect(t.Context(), mcputil.EngineCommand(cmd), nil)
 	require.NoError(t, err, "starting the engine %s", engine.Name)
 
 	return session, &stderr

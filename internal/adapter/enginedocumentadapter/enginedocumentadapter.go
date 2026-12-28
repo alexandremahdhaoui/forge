@@ -38,6 +38,7 @@ import (
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/internal/forgepath"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/alexandremahdhaoui/forge/pkg/process"
 )
 
@@ -222,7 +223,7 @@ func askEngine(caller context.Context, engine engineresolver.Engine) (string, er
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "forge", Version: "v1"}, nil)
 
-	session, err := client.Connect(ctx, &mcp.IOTransport{Reader: &limitedOutput{answers, largestOutput, end}, Writer: questions}, nil)
+	session, err := client.Connect(ctx, mcputil.EngineStreams(&limitedOutput{answers, largestOutput, end}, questions), nil)
 	if err != nil {
 		stop(err)
 		return "", fmt.Errorf("starting the engine: %w: %s", context.Cause(ctx), strings.TrimSpace(string(said)))

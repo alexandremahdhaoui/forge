@@ -23,6 +23,7 @@ import (
 	"slices"
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/alexandremahdhaoui/forge/pkg/process"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -46,11 +47,7 @@ func callMCPEngine(ctx context.Context, engine engineInvocation, toolName string
 		Version: "v1.0.0",
 	}, nil)
 
-	transport := &mcp.CommandTransport{
-		Command: cmd,
-	}
-
-	session, err := client.Connect(ctx, transport, nil)
+	session, err := client.Connect(ctx, mcputil.EngineCommand(cmd), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to connect to MCP server %s %v: %w", errEngineNotStarted, engine.command, engine.args, err)
 	}

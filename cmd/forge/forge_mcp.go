@@ -313,7 +313,7 @@ func runUntilASignal(server *mcpserver.Server) error {
 
 	lifeOfTheServer = ctx
 
-	return server.Run(ctx)
+	return server.RunForAgents(ctx)
 }
 
 // handleBuildTool handles the "build" tool call from MCP clients.

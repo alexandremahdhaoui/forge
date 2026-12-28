@@ -22,6 +22,7 @@ import (
 	"os/exec"
 
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
+	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -74,12 +75,8 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 		Version: c.forgeVersion,
 	}, nil)
 
-	transport := &mcp.CommandTransport{
-		Command: cmd,
-	}
-
 	ctx := context.Background()
-	session, err := client.Connect(ctx, transport, nil)
+	session, err := client.Connect(ctx, mcputil.EngineCommand(cmd), nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to MCP server %s %v: %w", command, args, err)
 	}
