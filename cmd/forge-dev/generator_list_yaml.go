@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/alexandremahdhaoui/forge/internal/licenseheader"
+	"github.com/alexandremahdhaoui/forge/pkg/licenseheader"
 )
 
 type ListYAMLTemplateData struct {

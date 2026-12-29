@@ -22,7 +22,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/alexandremahdhaoui/forge/internal/licenseheader"
+	"github.com/alexandremahdhaoui/forge/pkg/licenseheader"
 )
 
 // createTempFile is a helper function to create test files.
