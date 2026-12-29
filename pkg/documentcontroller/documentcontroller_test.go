@@ -119,6 +119,8 @@ func TestASyntaxErrorNamesTheLineOfTheMistake(t *testing.T) {
 		"a key with too few blanks in a list":      {"jobs:\n  - name: a\n   run: x\n", noDash, 3},
 		"a list without an end":                    {"a: 1\nb: 2\nc: [1, 2\nd: 3\n", openList, 3},
 		"a list without an end below another list": {"a: [\n  1\n]\nb: 2\nc: [1\nd: 2\n", openList, 5},
+		"a list without an end right below a list": {"a: [\n  1\n]\nc: [1\nd0: 2\nd1: 2\n", openList, 4},
+		"a list without an end below many values":  {"a0: {b: [\n  1\n  ], c: 2}\na1: {b: [\n  1\n  ], c: 2}\na2: \"x\n  y\"\na3: [\n  1,\n  2\n]\na4: |\n  t\n  u\na5: {b: [\n  1\n  ], c: 2}\nz: [1\n  2: [\n", openList, 19},
 		"an object without a comma":                {"{a: 1,\nb: 2\nc: 3\nd: 4\n", openMap, 2},
 		"a text without an end":                    {"a: 1\nb: \"x\nc: 2\n", noEnd, 2},
 		"a second colon":                           {"a: 1\nb: c: d\n", noValue, 2},

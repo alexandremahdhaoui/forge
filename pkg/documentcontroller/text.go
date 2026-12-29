@@ -234,7 +234,7 @@ func lineOfTheMistake(content, message string) int {
 	}
 
 	start := lineIn(message)
-	if start > 1 && isInTheFirst(start-1) {
+	if start > 1 && isInTheFirst(start-1) && isInTheFirst(start) {
 		start = 1
 	}
 
