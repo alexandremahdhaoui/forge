@@ -107,5 +107,17 @@ func TestAProgramForAgentsRefusesALineAboveTheLimitAndNamesTheLimit(t *testing.T
 
 	_, stderr, err := echo(t, servesAgents, strings.Repeat("a", mcp.DefaultMaxLineLength+1))
 	require.Error(t, err)
-	require.Contains(t, stderr, "16777216 bytes")
+	require.Contains(t, stderr, "a line of the agent has more than 16777216 bytes: ")
+}
+
+func TestAProgramForAgentsNamesTheLimitOnlyForALongLine(t *testing.T) {
+	var stderr bytes.Buffer
+
+	command := exec.CommandContext(t.Context(), os.Args[0])
+	command.Env = append(os.Environ(), servesVariable+"="+servesAgents)
+	command.Stdin, command.Stderr = strings.NewReader("no JSON\n"), &stderr
+
+	require.Error(t, command.Run())
+	require.Contains(t, stderr.String(), "MCP server failed: invalid character")
+	require.NotContains(t, stderr.String(), "16777216")
 }
