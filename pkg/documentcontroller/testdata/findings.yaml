@@ -552,7 +552,7 @@
     ...
     a: 1
   want:
-    - 'f.yaml:2:1-1 syntax : yaml: line 2: did not find expected <document start>'
+    - 'f.yaml:3:1-1 syntax : yaml: line 3: did not find expected <document start>'
 
 - name: a key without any text is refused
   schemas: |
