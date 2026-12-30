@@ -19,7 +19,7 @@ redefine the runnable manifest.
 | Kind | Layout | The generated skeleton |
 |---|---|---|
 | mcp-server | `layout.tools` | stdio JSON-RPC server, config-validate derived from the Spec schema |
-| rest-api | the OpenAPI paths | HTTP server: typed handler per operation, mux from the paths verbatim, LISTENING line on bind. A nil handler answers 501, never a 404 |
+| rest-api | the OpenAPI paths | HTTP server: typed handler per operation, mux from the paths verbatim, LISTENING line on bind. A nil handler answers 501, never a 404. Each error answer has the form of RFC 9457, and the text of the handler stands in `detail`. The Go library answers a request that is not valid HTTP with plain text before the generated code runs, and the library has no setting for this answer |
 | cli | `layout.commands` | argv dispatcher, exit codes pass through, unknown command fails loud |
 | binary | none | nothing. The runnable manifest and the docs are the output |
 

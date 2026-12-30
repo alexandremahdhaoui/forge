@@ -19,6 +19,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -545,8 +546,6 @@ func TestTheRestAPIKindServesTheOpenAPIPaths(t *testing.T) {
 		t.Fatalf("generate() for the rest-api kind: %v", err)
 	}
 
-	// Healthz is deliberately nil: a missing implementation must answer
-	// 501 naming the operation, never a silent 404.
 	handlers := `package main
 
 import (
@@ -557,7 +556,20 @@ import (
 func NewRESTHandlers() RESTHandlers {
 	return RESTHandlers{
 		Greet: func(w http.ResponseWriter, r *http.Request) {
-			fmt.Fprintf(w, "hello, %s", r.PathValue("name"))
+			switch name := r.PathValue("name"); name {
+			case "nobody":
+				http.Error(w, "\"nobody\" has no greeting", http.StatusNotFound)
+			case "without-a-ticket":
+				w.WriteHeader(http.StatusUnauthorized)
+			case "too-long":
+				http.Error(w, "the name is too long", http.StatusRequestEntityTooLarge)
+			case "unknown-status":
+				http.Error(w, "a text", 499)
+			case "crash":
+				panic("the hidden cause")
+			default:
+				fmt.Fprintf(w, "hello, %s", name)
+			}
 		},
 	}
 }
@@ -575,7 +587,11 @@ func NewRESTHandlers() RESTHandlers {
 		t.Fatalf("building the fixture rest server: %v: %s", err, out)
 	}
 
+	var printed strings.Builder
+
 	cmd := exec.Command(binary)
+	cmd.Stderr = &printed
+
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -585,36 +601,73 @@ func NewRESTHandlers() RESTHandlers {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() })
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+
+		for _, want := range []string{
+			"operation Healthz is not implemented",
+			"answering GET /greet/{name}: HTTP has no error with the status 499",
+			"answering GET /greet/{name}: the hidden cause",
+		} {
+			if !strings.Contains(printed.String(), want) {
+				t.Errorf("the log lacks %q\n%s", want, printed.String())
+			}
+		}
+	})
 
 	var port string
 	if _, err := fmt.Fscanf(stdout, "LISTENING %s\n", &port); err != nil {
 		t.Fatalf("reading the LISTENING line: %v", err)
 	}
 
-	get := func(path string) (int, string) {
-		resp, err := http.Get("http://127.0.0.1:" + port + path)
+	ask := func(method, path string) (*http.Response, string) {
+		request, err := http.NewRequestWithContext(t.Context(), method, "http://127.0.0.1:"+port+path, http.NoBody)
 		if err != nil {
-			t.Fatalf("GET %s: %v", path, err)
+			t.Fatal(err)
+		}
+
+		resp, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
 		}
 		defer func() { _ = resp.Body.Close() }()
 
-		body := make([]byte, 256)
-		n, _ := resp.Body.Read(body)
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
 
-		return resp.StatusCode, string(body[:n])
+		return resp, string(body)
 	}
 
-	if code, body := get("/greet/world"); code != 200 || body != "hello, world" {
-		t.Errorf("greet answered %d %q", code, body)
+	if resp, body := ask(http.MethodGet, "/greet/world"); resp.StatusCode != http.StatusOK || body != "hello, world" {
+		t.Errorf("greet answered %d %q", resp.StatusCode, body)
 	}
 
-	if code, body := get("/healthz"); code != 501 || !strings.Contains(body, "Healthz is not implemented") {
-		t.Errorf("a nil handler must answer 501 naming the operation, got %d %q", code, body)
-	}
+	for _, test := range []struct {
+		method, path string
+		status       int
+		want         string
+		header, held string
+	}{
+		{http.MethodGet, "/greet/nobody", 404, `{"type":"about:blank","title":"Not Found","status":404,"detail":"\"nobody\" has no greeting"}`, "", ""},
+		{http.MethodGet, "/greet/without-a-ticket", 401, `{"type":"about:blank","title":"Unauthorized","status":401}`, "WWW-Authenticate", "Bearer"},
+		{http.MethodGet, "/greet/too-long", 413, `{"type":"about:blank","title":"Content Too Large","status":413,"detail":"the name is too long"}`, "", ""},
+		{http.MethodGet, "/greet/unknown-status", 500, `{"type":"about:blank","title":"Internal Server Error","status":500}`, "", ""},
+		{http.MethodGet, "/greet/crash", 500, `{"type":"about:blank","title":"Internal Server Error","status":500}`, "", ""},
+		{http.MethodGet, "/healthz", 501, `{"type":"about:blank","title":"Not Implemented","status":501}`, "", ""},
+		{http.MethodGet, "/nope", 404, `{"type":"about:blank","title":"Not Found","status":404}`, "", ""},
+		{http.MethodPost, "/greet/world", 405, `{"type":"about:blank","title":"Method Not Allowed","status":405}`, "Allow", "GET, HEAD"},
+	} {
+		resp, body := ask(test.method, test.path)
+		if resp.StatusCode != test.status || strings.TrimSpace(body) != test.want || resp.Header.Get("Content-Type") != "application/problem+json" {
+			t.Errorf("%s %s answers %d with %q and %q, want %d with %q", test.method, test.path, resp.StatusCode, resp.Header.Get("Content-Type"), body, test.status, test.want)
+		}
 
-	if code, _ := get("/nope"); code != 404 {
-		t.Errorf("an undeclared path must 404, got %d", code)
+		if test.header != "" && resp.Header.Get(test.header) != test.held {
+			t.Errorf("%s %s answers the header %s with %q, want %q", test.method, test.path, test.header, resp.Header.Get(test.header), test.held)
+		}
 	}
 }
 
