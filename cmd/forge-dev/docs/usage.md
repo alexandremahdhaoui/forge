@@ -159,6 +159,7 @@ Every generated file gets the Apache License 2.0 header below its first lines. T
 | `LICENSE` holds the Apache License 2.0 with a holder | Every generated file whose language has comments. JSON and Markdown files get none |
 | `LICENSE` holds another license | None |
 | `LICENSE` is missing or names no holder | None. forge-dev prints a note that names the file and the program license-header. The engine license-lint fails for such a repository |
+| `LICENSE` is a link, a directory or a file that forge-dev cannot read | forge-dev stops with an error that names the file, and writes no file |
 | The directory belongs to no git repository | None |
 
 A generator writes no header. forge-dev adds the header to the files of every generator, also to the files of an external generator.

@@ -198,7 +198,7 @@ func TestALicenseThatIsALinkIsRefusedByName(t *testing.T) {
 	require.NoError(t, os.Symlink("/nowhere", filepath.Join(root, "LICENSE")))
 
 	_, err := add(t, root)
-	require.ErrorContains(t, err, "LICENSE is not a regular file")
+	require.ErrorContains(t, err, filepath.Join(root, "LICENSE")+": the license is not a regular file")
 }
 
 func TestAHolderThatCannotStandInACommentIsRefused(t *testing.T) {
