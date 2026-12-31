@@ -15,6 +15,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -26,11 +27,9 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
 
-// Build implements the BuilderFunc for generating Go mocks using mockery
 func Build(ctx context.Context, input mcptypes.BuildInput, spec *Spec) ([]forge.Artifact, error) {
 	log.Printf("Generating mocks")
 
-	// Get mocksDir from environment variable
 	mocksDir := os.Getenv("MOCKS_DIR")
 
 	if err := generateMocks(mocksDir); err != nil {
@@ -55,25 +54,12 @@ func getMocksDir(mocksDir string) string {
 }
 
 func generateMocks(mocksDir string) error {
-	mockeryVersion := os.Getenv("MOCKERY_VERSION")
-
 	dir := getMocksDir(mocksDir)
 	if err := os.RemoveAll(dir); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to clean mocks directory: %w", err)
 	}
 
-	var cmd *exec.Cmd
-
-	if path, err := exec.LookPath("mockery"); err == nil && mockeryVersion == "" {
-		cmd = exec.Command(path)
-	} else {
-		if mockeryVersion == "" {
-			mockeryVersion = "v3.9.2"
-		}
-
-		cmd = exec.Command("go", "run", fmt.Sprintf("github.com/vektra/mockery/v3@%s", mockeryVersion))
-	}
-
+	cmd := mockery()
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
@@ -83,4 +69,8 @@ func generateMocks(mocksDir string) error {
 
 	fmt.Fprintf(os.Stderr, "Successfully generated mocks in %s\n", dir)
 	return nil
+}
+
+func mockery() *exec.Cmd {
+	return exec.Command("go", "run", "github.com/vektra/mockery/v3@"+cmp.Or(os.Getenv("MOCKERY_VERSION"), "v3.9.2"))
 }
