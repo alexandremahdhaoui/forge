@@ -93,7 +93,7 @@ testCases:
             contains:
               - "Invalid category: nope (valid: build, test)"
 
-  - name: "a flag chooses the directory or the forge.yaml of another project"
+  - name: "the flag cwd chooses the directory of another project"
     setup:
       - command: write-file
         input:
@@ -120,10 +120,11 @@ testCases:
         input:
           _globalFlags:
             config: other/forge.yaml
-          _args:
-            - test
         expected:
-          stdout: "TEST STAGES:\n  - far"
+          exitCode: 1
+          stderr:
+            contains:
+              - "unknown flag \"--config\", choose the directory of the project with --cwd"
       - mode: mcp
         tool: list
         input:
