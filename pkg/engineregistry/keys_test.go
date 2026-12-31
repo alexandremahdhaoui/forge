@@ -84,7 +84,7 @@ func TestTheKeyFileOfThisReleaseHoldsExactlyTheseKeysInThisOrder(t *testing.T) {
 		}
 	}
 
-	require.Equal(t, []string{"Ed25519"}, found, "the first key signs this release, README.md of forge-self-factory shows the order of each release")
+	require.Equal(t, []string{"Ed25519", "ML-DSA-65"}, found, "the first key signs this release, README.md of forge-self-factory shows the order of each release")
 }
 
 func TestTheFirstKeyOfTheFileSignsTheNextRelease(t *testing.T) {
