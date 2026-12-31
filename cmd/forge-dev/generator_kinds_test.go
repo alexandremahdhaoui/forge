@@ -17,15 +17,20 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 )
@@ -550,6 +555,7 @@ func TestTheRestAPIKindServesTheOpenAPIPaths(t *testing.T) {
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 )
 
@@ -567,6 +573,20 @@ func NewRESTHandlers() RESTHandlers {
 				http.Error(w, "a text", 499)
 			case "crash":
 				panic("the hidden cause")
+			case "reads-everything":
+				count, err := io.Copy(io.Discard, r.Body)
+				fmt.Fprintf(w, "%d bytes and the error %v", count, err)
+			case "reads-one-letter":
+				_, err := r.Body.Read(make([]byte, 1))
+				http.Error(w, fmt.Sprintf("the first letter is wrong, %v", err), http.StatusConflict)
+			case "takes-over":
+				connection, _, err := http.NewResponseController(w).Hijack()
+				if err != nil {
+					panic(err)
+				}
+
+				fmt.Fprint(connection, "HTTP/1.1 299 Own\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+				connection.Close()
 			default:
 				fmt.Fprintf(w, "hello, %s", name)
 			}
@@ -609,6 +629,10 @@ func NewRESTHandlers() RESTHandlers {
 			"operation Healthz is not implemented",
 			"answering GET /greet/{name}: HTTP has no error with the status 499",
 			"answering GET /greet/{name}: the hidden cause",
+			"ending a connection: the rest of a request did not arrive within 30s",
+			"ending a connection: the unread text of a request is longer than the limit of 2097152 bytes",
+			"ending a connection: reading the text of a request: invalid byte in chunk length",
+			"ending a connection: reading the text of a request: unexpected EOF",
 		} {
 			if !strings.Contains(printed.String(), want) {
 				t.Errorf("the log lacks %q\n%s", want, printed.String())
@@ -669,6 +693,112 @@ func NewRESTHandlers() RESTHandlers {
 			t.Errorf("%s %s answers the header %s with %q, want %q", test.method, test.path, test.header, resp.Header.Get(test.header), test.held)
 		}
 	}
+
+	checkTheLimitsOfARequest(t, "127.0.0.1:"+port)
+}
+
+func checkTheLimitsOfARequest(t *testing.T, address string) {
+	t.Helper()
+
+	const (
+		limit    = 2_097_152
+		noAnswer = ""
+		wrong    = "POST /greet/world HTTP/1.1\r\nHost: a\r\n"
+		chunked  = "Transfer-Encoding: chunked\r\n\r\n"
+
+		notAllowed = "405 Method Not Allowed"
+		tooLong    = "413 Request Entity Too Large"
+		tooSlow    = "408 Request Timeout"
+		broken     = "400 Bad Request"
+	)
+
+	get := func(name string) string { return "GET /greet/" + name + " HTTP/1.1\r\nHost: a\r\n" }
+	declared := func(length int) string { return fmt.Sprintf("Content-Length: %d\r\n\r\n", length) }
+	unfinished := declared(100) + "a"
+
+	var clients sync.WaitGroup
+	defer clients.Wait()
+
+	for name, test := range map[string]struct {
+		sent, later string
+		isOver      bool
+		want, text  string
+	}{
+		"a client that sends nothing":                    {want: noAnswer},
+		"a client that stops inside the headers":         {sent: wrong, want: noAnswer},
+		"a client that stops inside the text":            {sent: wrong + unfinished, want: tooSlow},
+		"a client that sends one letter each second":     {sent: wrong + unfinished, later: "a", want: tooSlow},
+		"a handler that ignores a text without an end":   {sent: get("world") + unfinished, want: "200 OK", text: "hello, world"},
+		"a text with the longest length":                 {sent: wrong + declared(limit) + strings.Repeat("a", limit), want: notAllowed},
+		"a declared text above the limit":                {sent: wrong + declared(limit+1), want: tooLong},
+		"a text above the limit that waits for 100":      {sent: wrong + "Expect: 100-continue\r\n" + declared(limit+1), want: tooLong},
+		"a short text that waits for 100":                {sent: wrong + "Expect: 100-continue\r\n" + declared(3), want: notAllowed},
+		"a chunk above the limit":                        {sent: wrong + chunked + fmt.Sprintf("%x\r\n", limit+1) + strings.Repeat("a", limit+1), want: tooLong},
+		"a broken chunk":                                 {sent: wrong + chunked + "ZZ\r\na\r\n", want: broken},
+		"a text that breaks off":                         {sent: wrong + unfinished, isOver: true, want: broken},
+		"a long text for a handler that reads it":        {sent: get("reads-everything") + declared(3*limit) + strings.Repeat("a", 3*limit), want: "200 OK", text: "6291456 bytes and the error <nil>"},
+		"a handler that reads one letter of a long text": {sent: get("reads-one-letter") + declared(limit+1) + strings.Repeat("a", limit+1), want: "409 Conflict", text: "the first letter is wrong"},
+		"a handler that takes over the connection":       {sent: get("takes-over") + "\r\n", want: "299 Own"},
+	} {
+		clients.Go(func() {
+			status, text, err := answerToARawRequest(address, test.sent, test.later, test.isOver)
+			if status != test.want || !strings.Contains(text, test.text) || (err != nil && test.want != noAnswer) {
+				t.Errorf("%s gets %q with %q and the error %v, want %q with %q", name, status, text, err, test.want, test.text)
+			}
+		})
+	}
+}
+
+func answerToARawRequest(address, sent, later string, isOver bool) (string, string, error) {
+	client, err := net.Dial("tcp", address)
+	if err != nil {
+		return "", "", err
+	}
+
+	defer func() { _ = client.Close() }()
+
+	if _, err := io.WriteString(client, sent); err != nil {
+		return "", "", err
+	}
+
+	if isOver {
+		if err := client.(*net.TCPConn).CloseWrite(); err != nil {
+			return "", "", err
+		}
+	}
+
+	answer := bufio.NewReader(client)
+
+	for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); {
+		if err := client.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+			return "", "", err
+		}
+
+		if _, err := answer.Peek(1); !errors.Is(err, os.ErrDeadlineExceeded) {
+			break
+		}
+
+		_, _ = io.WriteString(client, later)
+	}
+
+	if err := client.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
+		return "", "", err
+	}
+
+	response, err := http.ReadResponse(answer, nil)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return "no end of the connection", "", err
+	}
+
+	if err != nil {
+		return "", "", err
+	}
+
+	defer func() { _ = response.Body.Close() }()
+
+	text, err := io.ReadAll(response.Body)
+
+	return response.Status, string(text), err
 }
 
 func TestARestAPISpecWithoutPathsFailsLoud(t *testing.T) {

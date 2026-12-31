@@ -5,15 +5,20 @@
 package {{ .PackageName }}
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"runtime/debug"
 	"strings"
+	"sync/atomic"
+	"time"
 )
 
 // {{ .Name }} v{{ .Version }}: a rest-api kind program. The layout is the
@@ -51,6 +56,11 @@ func NewRESTMux(h RESTHandlers) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, route := mux.Handler(r)
 		answer := &restAnswer{ResponseWriter: w}
+
+		if r.Body != http.NoBody {
+			answer.text = &restText{ReadCloser: r.Body, declared: r.ContentLength, isAwaited: r.Header.Get("Expect") != ""}
+			r.Body = answer.text
+		}
 
 		defer answer.end(route)
 
@@ -109,10 +119,90 @@ type restError struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+const (
+	longestUnreadRESTText    = 2_097_152
+	longestWaitForARESTInput = 30 * time.Second
+)
+
+type restText struct {
+	io.ReadCloser
+	declared  int64
+	isAwaited bool
+	isRead    atomic.Bool
+}
+
+func (t *restText) Read(into []byte) (int, error) {
+	t.isRead.Store(true)
+
+	return t.ReadCloser.Read(into)
+}
+
+func (t *restText) Close() error { return nil }
+
 type restAnswer struct {
 	http.ResponseWriter
-	status int
-	detail bytes.Buffer
+	status       int
+	detail       bytes.Buffer
+	text         *restText
+	isFullDuplex bool
+}
+
+func (a *restAnswer) EnableFullDuplex() error {
+	a.isFullDuplex = true
+
+	return http.NewResponseController(a.ResponseWriter).EnableFullDuplex()
+}
+
+func (a *restAnswer) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	connection, buffered, err := http.NewResponseController(a.ResponseWriter).Hijack()
+	if err == nil {
+		a.status = http.StatusSwitchingProtocols
+	}
+
+	return connection, buffered, err
+}
+
+func (a *restAnswer) dropTheUnreadText() (failure int) {
+	if a.text == nil || a.isFullDuplex {
+		return 0
+	}
+
+	isUnread := !a.text.isRead.Load()
+	isTooLong := isUnread && a.text.declared > longestUnreadRESTText
+
+	if isUnread && a.text.isAwaited && !isTooLong {
+		return 0
+	}
+
+	connection := http.NewResponseController(a.ResponseWriter)
+
+	var err error
+
+	if !isTooLong {
+		_ = connection.SetReadDeadline(time.Now().Add(longestWaitForARESTInput))
+		_, err = io.CopyN(io.Discard, a.text.ReadCloser, longestUnreadRESTText+1)
+	}
+
+	if errors.Is(err, io.EOF) {
+		_ = connection.SetReadDeadline(time.Time{})
+
+		return 0
+	}
+
+	_ = connection.SetReadDeadline(time.Now())
+
+	switch {
+	case errors.Is(err, os.ErrDeadlineExceeded):
+		return http.StatusRequestTimeout
+	case err != nil:
+		log.Printf("ending a connection: reading the text of a request: %v", err)
+
+		return http.StatusBadRequest
+	default:
+		log.Printf("ending a connection: the unread text of a request is longer than the limit of %d bytes", longestUnreadRESTText)
+
+		return http.StatusRequestEntityTooLarge
+	}
 }
 
 func (a *restAnswer) isSent() bool { return a.status != 0 && a.status < http.StatusBadRequest }
@@ -124,6 +214,10 @@ func (a *restAnswer) WriteHeader(status int) {
 
 	if status >= http.StatusOK {
 		a.status = status
+	}
+
+	if a.isSent() {
+		a.dropTheUnreadText()
 	}
 
 	if status < http.StatusBadRequest {
@@ -161,6 +255,7 @@ func (a *restAnswer) end(route string) {
 		log.Printf("answering %s: %v\n%s", route, cause, debug.Stack())
 		a.refuse(http.StatusInternalServerError, "")
 	case a.status < http.StatusBadRequest:
+		a.WriteHeader(http.StatusOK)
 	case titlesOfRESTErrors[a.status] == "":
 		log.Printf("answering %s: HTTP has no error with the status %d", route, a.status)
 		a.refuse(http.StatusInternalServerError, "")
@@ -172,6 +267,10 @@ func (a *restAnswer) end(route string) {
 }
 
 func (a *restAnswer) refuse(status int, detail string) {
+	if failure := a.dropTheUnreadText(); failure != 0 && !a.text.isRead.Load() {
+		status, detail = failure, ""
+	}
+
 	a.Header().Del("Content-Length")
 	a.Header().Del("Content-Encoding")
 	a.Header().Set("Content-Type", "application/problem+json")
@@ -204,7 +303,40 @@ func main() {
 
 	fmt.Printf("LISTENING %s\n", port)
 
-	if err := http.Serve(ln, NewRESTMux({{ .HandlersFunc }}())); err != nil {
+	server := &http.Server{Handler: NewRESTMux({{ .HandlersFunc }}()), ReadHeaderTimeout: longestWaitForARESTInput}
+
+	if err := server.Serve(restClients{Listener: ln}); err != nil {
 		log.Fatalf("{{ .Name }}: serving: %v", err)
 	}
+}
+
+type restClients struct{ net.Listener }
+
+func (c restClients) Accept() (net.Conn, error) {
+	connection, err := c.Listener.Accept()
+	if tcp, isTCP := connection.(*net.TCPConn); isTCP {
+		return &restClient{TCPConn: tcp}, err
+	}
+
+	return connection, err
+}
+
+type restClient struct {
+	*net.TCPConn
+	isAwaited atomic.Bool
+}
+
+func (c *restClient) SetReadDeadline(end time.Time) error {
+	c.isAwaited.Store(end.After(time.Now()))
+
+	return c.TCPConn.SetReadDeadline(end)
+}
+
+func (c *restClient) Read(into []byte) (int, error) {
+	count, err := c.TCPConn.Read(into)
+	if errors.Is(err, os.ErrDeadlineExceeded) && c.isAwaited.CompareAndSwap(true, false) {
+		log.Printf("ending a connection: the rest of a request did not arrive within %s", longestWaitForARESTInput)
+	}
+
+	return count, err
 }
