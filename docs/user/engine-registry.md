@@ -58,7 +58,7 @@ The tools forge-ci, forge-factory and forge-register find engines in the same wa
 
 ## Signature
 
-The pipeline signs the registry with an ML-DSA-65 key, and forge contains the public key. ML-DSA is the standard FIPS 204, and no known method lets a quantum computer forge its signatures. The registry contains the SHA-256 checksum of each program, so the signature of the registry covers every program. Forge compares the checksum before each start. A program with one changed byte never starts, and forge does not compile the engine instead.
+The pipeline signs the registry with an Ed25519 key today, and forge contains the public key. An ML-DSA-65 key signs the registry after the change of the key, which the section "New key" describes. ML-DSA is the standard FIPS 204, and no known method lets a quantum computer forge its signatures. The registry contains the SHA-256 checksum of each program, so the signature of the registry covers every program. Forge compares the checksum before each start. A program with one changed byte never starts, and forge does not compile the engine instead.
 
 Forge refuses a registry with a wrong signature and a release without its signature. The message contains the version of the release, and forge does not compile the engine instead. The allow list still decides about every address, also about an address from a signed registry. The page [allow-list.md](./allow-list.md) explains the list.
 

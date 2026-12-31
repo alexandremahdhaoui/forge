@@ -79,7 +79,7 @@ func {{.Name}}FromMap(m map[string]interface{}) (*{{.Name}}, error) {
 		case "{{.JsonName}}":
 {{- end}}
 		default:
-			return nil, fmt.Errorf("field %s: not a key of {{.Name}}; the keys are{{range $i, $p := .Properties}}{{if $i}},{{end}} {{$p.JsonName}}{{end}}", key)
+			return nil, fmt.Errorf("field %s: not a key of {{.Name}}; the keys are{{range $i, $p := .Properties}}{{if $i}},{{end}} {{$p.JsonName}}{{else}} none{{end}}", key)
 		}
 	}
 {{- range .Properties}}
@@ -347,7 +347,7 @@ func FromMap(m map[string]interface{}) (*Spec, error) {
 		case "{{.Name}}":
 {{- end}}
 		default:
-			return nil, fmt.Errorf("field %s: not a key of Spec; the keys are{{range $i, $p := .Properties}}{{if $i}},{{end}} {{$p.Name}}{{end}}", key)
+			return nil, fmt.Errorf("field %s: not a key of Spec; the keys are{{range $i, $p := .Properties}}{{if $i}},{{end}} {{$p.Name}}{{else}} none{{end}}", key)
 		}
 	}
 {{range .Properties}}
@@ -512,7 +512,7 @@ func FromMap(m map[string]interface{}) (*Spec, error) {
 		case "{{.Name}}":
 {{- end}}
 		default:
-			return nil, fmt.Errorf("field %s: not a key of Spec; the keys are{{range $i, $p := .Properties}}{{if $i}},{{end}} {{$p.Name}}{{end}}", key)
+			return nil, fmt.Errorf("field %s: not a key of Spec; the keys are{{range $i, $p := .Properties}}{{if $i}},{{end}} {{$p.Name}}{{else}} none{{end}}", key)
 		}
 	}
 {{range .Properties}}

@@ -22,6 +22,14 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestAKeyWithoutAnEffectIsRefusedByName(t *testing.T) {
+	for _, key := range []string{"mocksDir", "mockeryVersion"} {
+		_, err := SpecFromMap(map[string]any{key: "v3.0.0"})
+
+		assert.EqualError(t, err, "field "+key+": not a key of Spec; the keys are none")
+	}
+}
+
 func TestTheVersionOfMockeryNeverComesFromAnInstalledProgram(t *testing.T) {
 	for chosen, want := range map[string]string{"": "v3.9.2", "v3.8.0": "v3.8.0"} {
 		t.Setenv("MOCKERY_VERSION", chosen)

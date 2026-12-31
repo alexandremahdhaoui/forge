@@ -15,6 +15,7 @@ Add a build target to `forge.yaml`:
 ```yaml
 build:
   - name: go-gen-mocks
+    src: .
     engine: forge://go-gen-mocks
 ```
 
@@ -26,10 +27,7 @@ forge build
 
 ## What configuration options are available?
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `name` | Yes | Build step name |
-| `spec.rootDir` | No | Project root directory |
+The engine has no keys below `spec`. Forge refuses every key there by name. The file `.mockery.yaml` holds the configuration of mockery.
 
 ## How do I configure mockery?
 
@@ -55,6 +53,7 @@ MOCKS_DIR=./test/mocks forge build
 ```yaml
 build:
   - name: go-gen-mocks
+    src: .
     engine: forge://go-gen-mocks
 
   - name: myapp

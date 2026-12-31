@@ -63,6 +63,7 @@ In `forge.yaml`:
 ```yaml
 build:
   - name: go-gen-mocks
+    src: .
     engine: forge://go-gen-mocks
 ```
 

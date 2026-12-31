@@ -6,15 +6,3 @@
 
 ## Fields
 
-### `mockeryVersion`
-
-- **Type:** `string`
-- **Required:** No
-- **Description:** Version of mockery to use (default v3.9.2)
-
-### `mocksDir`
-
-- **Type:** `string`
-- **Required:** No
-- **Description:** Directory where mocks should be generated (default from MOCKS_DIR env)
-
