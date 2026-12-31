@@ -25,6 +25,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/engineadapter"
 	"github.com/alexandremahdhaoui/forge/pkg/allowlisttest"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
@@ -90,7 +91,7 @@ func withRunner(t *testing.T, answer func(question questionForARunner) (any, err
 	previous := askRunner
 	askRunner = func(runner string, _ *forge.Spec, question questionForARunner) (any, error) {
 		if runner == "forge://has-no-lint" {
-			return nil, fmt.Errorf("asking: %w", errNoTool)
+			return nil, fmt.Errorf("asking: %w", engineadapter.ErrNoTool)
 		}
 
 		asked = append(asked, question)

@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/engineadapter"
 	"github.com/alexandremahdhaoui/forge/pkg/engineframework"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
@@ -258,15 +259,14 @@ func argumentsFor[Input any](t *testing.T, arguments map[string]any) map[string]
 	_, err := server.Connect(t.Context(), ofTheServer, nil)
 	require.NoError(t, err)
 
-	session, err := mcp.NewClient(&mcp.Implementation{Name: "forge", Version: "v1"}, nil).Connect(t.Context(), ofTheClient, nil)
+	engine, err := engineadapter.Connect(t.Context(), ofTheClient, "v1")
 	require.NoError(t, err)
 
-	sent, err := argumentsOfDelete(t.Context(), session, arguments)
+	sent, err := argumentsOfDelete(t.Context(), engine, arguments)
 	require.NoError(t, err)
 
-	answer, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "delete", Arguments: sent})
+	_, err = engine.Call(t.Context(), "delete", sent)
 	require.NoError(t, err)
-	assert.False(t, answer.IsError)
 
 	return sent
 }

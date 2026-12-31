@@ -17,13 +17,14 @@ package mcpcaller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/engineadapter"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func toArguments(params interface{}) (map[string]any, error) {
@@ -70,46 +71,27 @@ func (c *Caller) CallMCP(command string, args []string, toolName string, params 
 	cmd.Env = os.Environ()
 	cmd.Stderr = os.Stderr
 
-	client := mcp.NewClient(&mcp.Implementation{
-		Name:    "forge-parallel",
-		Version: c.forgeVersion,
-	}, nil)
-
 	ctx := context.Background()
-	session, err := client.Connect(ctx, mcputil.EngineCommand(cmd), nil)
+
+	engine, err := engineadapter.Connect(ctx, mcputil.EngineCommand(cmd), c.forgeVersion)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to MCP server %s %v: %w", command, args, err)
 	}
-	defer func() { _ = session.Close() }()
+	defer engine.Close()
 
 	arguments, err := toArguments(params)
 	if err != nil {
 		return nil, fmt.Errorf("encoding arguments for %s: %w", toolName, err)
 	}
 
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name:      toolName,
-		Arguments: arguments,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("MCP tool call failed: %w", err)
+	answer, err := engine.Call(ctx, toolName, arguments)
+
+	var refusal *engineadapter.Refusal
+	if errors.As(err, &refusal) {
+		return nil, &RefusedCall{Message: refusal.Text}
 	}
 
-	if result.IsError {
-		errMsg := "unknown error"
-		if len(result.Content) > 0 {
-			if textContent, ok := result.Content[0].(*mcp.TextContent); ok {
-				errMsg = textContent.Text
-			}
-		}
-		return nil, &RefusedCall{Message: errMsg}
-	}
-
-	if result.StructuredContent != nil {
-		return result.StructuredContent, nil
-	}
-
-	return nil, nil
+	return answer, err
 }
 
 func (c *Caller) ResolveEngine(engineURI string) (string, []string, error) {

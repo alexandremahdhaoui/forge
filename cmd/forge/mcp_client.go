@@ -22,15 +22,13 @@ import (
 	"os"
 	"slices"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/engineadapter"
 	"github.com/alexandremahdhaoui/forge/internal/adapter/enginedocumentadapter"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/alexandremahdhaoui/forge/pkg/process"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const asLongAsTheCleanupTakes = math.MaxInt64
-
-var errNoTool = errors.New("the engine has no such tool")
 
 func callMCPEngine(command string, args []string, toolName string, params interface{}) (interface{}, error) {
 	ctx, endOfTheProgram := callInProgress, callInProgress
@@ -66,46 +64,24 @@ func callMCPEngine(command string, args []string, toolName string, params interf
 	cmd.Stderr = os.Stderr
 	transport.Command = cmd
 
-	client := mcp.NewClient(&mcp.Implementation{
-		Name:    "forge-client",
-		Version: "v1.0.0",
-	}, nil)
-
-	session, err := client.Connect(ctx, transport, nil)
+	engine, err := engineadapter.Connect(ctx, transport, getVersion())
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to MCP server %s %v: %w", command, args, err)
 	}
-	defer func() { _ = session.Close() }()
+	defer engine.Close()
 
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name:      toolName,
-		Arguments: params,
-	})
-	if err != nil {
-		if lacksTheTool(ctx, session, toolName) {
-			err = fmt.Errorf("%w: %w", errNoTool, err)
-		}
+	answer, err := engine.Call(ctx, toolName, params)
 
-		return nil, fmt.Errorf("MCP tool call failed: %w", err)
+	var refusal *engineadapter.Refusal
+	if isRefused := errors.As(err, &refusal); err != nil && !isRefused {
+		return nil, err
 	}
 
 	enginedocumentadapter.Keep(ctx, command, args)
 
-	if result.IsError {
-		errMsg := "unknown error"
-		if len(result.Content) > 0 {
-			if textContent, ok := result.Content[0].(*mcp.TextContent); ok {
-				errMsg = textContent.Text
-			}
-		}
-		return nil, fmt.Errorf("build failed: %s", errMsg)
+	if refusal != nil {
+		return nil, fmt.Errorf("build failed: %w", refusal)
 	}
 
-	return result.StructuredContent, nil
-}
-
-func lacksTheTool(ctx context.Context, session *mcp.ClientSession, toolName string) bool {
-	offered, err := session.ListTools(ctx, nil)
-
-	return err == nil && !slices.ContainsFunc(offered.Tools, func(tool *mcp.Tool) bool { return tool.Name == toolName })
+	return answer, nil
 }

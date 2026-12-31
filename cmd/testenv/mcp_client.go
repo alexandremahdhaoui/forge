@@ -22,10 +22,10 @@ import (
 	"os"
 	"slices"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/engineadapter"
 	"github.com/alexandremahdhaoui/forge/internal/engineresolver"
 	"github.com/alexandremahdhaoui/forge/pkg/mcputil"
 	"github.com/alexandremahdhaoui/forge/pkg/process"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 var errEngineNotStarted = errors.New("the engine did not start")
@@ -42,16 +42,11 @@ func callMCPEngine(ctx context.Context, engine engineInvocation, toolName string
 	cmd.Dir = engine.dir
 	cmd.Stderr = os.Stderr
 
-	client := mcp.NewClient(&mcp.Implementation{
-		Name:    "testenv-client",
-		Version: "v1.0.0",
-	}, nil)
-
-	session, err := client.Connect(ctx, mcputil.EngineCommand(cmd), nil)
+	started, err := engineadapter.Connect(ctx, mcputil.EngineCommand(cmd), getVersion())
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to connect to MCP server %s %v: %w", errEngineNotStarted, engine.command, engine.args, err)
 	}
-	defer func() { _ = session.Close() }()
+	defer started.Close()
 
 	arguments, ok := params.(map[string]any)
 	if !ok {
@@ -59,50 +54,31 @@ func callMCPEngine(ctx context.Context, engine engineInvocation, toolName string
 	}
 
 	if toolName == "delete" {
-		arguments, err = argumentsOfDelete(ctx, session, arguments)
+		arguments, err = argumentsOfDelete(ctx, started, arguments)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name:      toolName,
-		Arguments: arguments,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("MCP tool call failed: %w", err)
+	answer, err := started.Call(ctx, toolName, arguments)
+
+	var refusal *engineadapter.Refusal
+	if errors.As(err, &refusal) {
+		return nil, fmt.Errorf("operation failed: %w", refusal)
 	}
 
-	if result.IsError {
-		errMsg := "unknown error"
-		if len(result.Content) > 0 {
-			if textContent, ok := result.Content[0].(*mcp.TextContent); ok {
-				errMsg = textContent.Text
-			}
-		}
-		return nil, fmt.Errorf("operation failed: %s", errMsg)
-	}
-
-	if result.StructuredContent != nil {
-		return result.StructuredContent, nil
-	}
-
-	return nil, nil
+	return answer, err
 }
 
-func argumentsOfDelete(ctx context.Context, session *mcp.ClientSession, arguments map[string]any) (map[string]any, error) {
+func argumentsOfDelete(ctx context.Context, engine *engineadapter.Engine, arguments map[string]any) (map[string]any, error) {
 	accepted := map[string]any{"testID": nil, "metadata": nil}
 
-	for tool, err := range session.Tools(ctx, nil) {
-		if err != nil {
-			return nil, fmt.Errorf("asking the engine for the fields of its tool delete: %w", err)
-		}
-
-		if schema, ok := tool.InputSchema.(map[string]any); ok && tool.Name == "delete" {
-			fields, _ := schema["properties"].(map[string]any)
-			maps.Copy(accepted, fields)
-		}
+	fields, _, err := engine.FieldsOf(ctx, "delete")
+	if err != nil {
+		return nil, fmt.Errorf("asking the engine for the fields of its tool delete: %w", err)
 	}
+
+	maps.Copy(accepted, fields)
 
 	arguments = maps.Clone(arguments)
 	maps.DeleteFunc(arguments, func(name string, _ any) bool {

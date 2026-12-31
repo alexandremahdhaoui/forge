@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/alexandremahdhaoui/forge/internal/adapter/engineadapter"
 	"github.com/alexandremahdhaoui/forge/pkg/documenttypes"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
@@ -68,7 +69,7 @@ func findingsOfStages(stages []forge.TestSpec, config *forge.Spec, file, text st
 
 	for _, stage := range stages {
 		answer, err := askRunner(stage.Runner, config, questionForARunner{Path: file, Text: text, RootDir: project, Spec: stage.Spec})
-		if errors.Is(err, errNoTool) {
+		if errors.Is(err, engineadapter.ErrNoTool) {
 			continue
 		}
 
