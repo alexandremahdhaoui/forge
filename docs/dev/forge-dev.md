@@ -214,7 +214,7 @@ forge test-all                 # Run all tests including your engine
 
 In a Go workspace, you can build from the workspace root:
 ```bash
-go run ./forge/cmd/forge --config=./my-repo/forge.yaml build my-engine
+go run ./forge/cmd/forge --cwd ./my-repo build my-engine
 ```
 
 See [Workspace Development](../user/workspace-development.md) for the full setup guide.

@@ -202,15 +202,26 @@ func TestTheServerRunsTheEnvFileAtAToolCallAndWritesOnlyMessagesToStdout(t *test
 	assert.Contains(t, stderr.String(), "Running tests: stage=unit")
 }
 
-func TestEveryCommandOfTestReadsTheNamedConfigFile(t *testing.T) {
+func TestTheFlagConfigIsUnknownAndTheErrorNamesTheFlagCwd(t *testing.T) {
 	repository := plantRepository(t, commandStage)
-	require.NoError(t, os.Rename(filepath.Join(repository.dir, "forge.yaml"), filepath.Join(repository.dir, "other.yaml")))
-	repository.write(t, ".forge/artifact-store.yaml", "{}\n", 0o644)
 
-	for _, verb := range []string{"list", "list-env"} {
-		output, err := repository.forge(t, "", "--config", "other.yaml", "test", verb, "unit")
-		assert.NoError(t, err, "%s: %s", verb, output)
+	for _, args := range [][]string{
+		{"--config", "forge.yaml", "list"},
+		{"--config=forge.yaml", "list"},
+		{"list", "--config", "forge.yaml"},
+		{"test", "list", "unit", "--config=forge.yaml"},
+	} {
+		output, err := repository.forge(t, "", args...)
+		assert.Error(t, err, args)
+		assert.Contains(t, output, `Error: unknown flag "--config", choose the directory of the project with --cwd`, args)
 	}
+}
+
+func TestEveryWordBehindTwoDashesBelongsToTheTarget(t *testing.T) {
+	words := []string{"run", "demo", "--", "--config", "theirs.yaml", "--cwd=/elsewhere", "--skip-workspace-resolution"}
+
+	assert.Equal(t, words, parseGlobalFlags(words))
+	assert.Empty(t, cwdOverride)
 }
 
 func TestTheBuildToolLoadsTheEnvFileOfTheProjectAndGivesTheVariablesBack(t *testing.T) {

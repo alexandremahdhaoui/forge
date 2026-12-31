@@ -52,30 +52,38 @@ func TestLazyRebuildFollowsAnyDetectorsRecords(t *testing.T) {
 		t.Fatalf("Failed to build forge: %v\n%s", err, out)
 	}
 
-	artifactStorePath := ".forge/test-lazy-records-artifact-store.yaml"
-	_ = os.Remove(artifactStorePath)
-	defer func() { _ = os.Remove(artifactStorePath) }()
+	project, err := os.MkdirTemp(repoRoot, "lazy-records-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(project) }()
 
-	testForgeYamlPath := "forge-test-lazy-records.yaml"
-	testForgeYaml := `name: lazy-records-test
-artifactStorePath: ` + artifactStorePath + `
+	artifactStorePath := filepath.Join(project, ".forge/artifact-store.yaml")
+
+	for name, content := range map[string]string{
+		".envrc":  "",
+		"go.mod":  "module example.com/records\n\ngo 1.26\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+		"forge.yaml": `name: lazy-records-test
+artifactStorePath: .forge/artifact-store.yaml
 
 build:
   - name: test-records-artifact
-    src: ./cmd/go-lint
+    src: .
     dest: ./build/bin
     engine: forge://go-build
-`
-	if err := os.WriteFile(testForgeYamlPath, []byte(testForgeYaml), 0o644); err != nil {
-		t.Fatalf("Failed to write test forge.yaml: %v", err)
+`,
+	} {
+		if err := os.WriteFile(filepath.Join(project, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	defer func() { _ = os.Remove(testForgeYamlPath) }()
 
 	build := func(step string) string {
 		t.Helper()
 		t.Log(step)
 
-		cmd := exec.Command(forgeBin, "--config", testForgeYamlPath, "build", "test-records-artifact")
+		cmd := exec.Command(forgeBin, "--cwd", project, "build", "test-records-artifact")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("forge build failed: %v\nOutput: %s", err, out)

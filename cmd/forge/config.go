@@ -27,9 +27,6 @@ import (
 )
 
 func loadConfig() (forge.Spec, error) {
-	if configPath != "" {
-		return forge.ReadSpecFromPath(configPath)
-	}
 	return forge.ReadSpec()
 }
 

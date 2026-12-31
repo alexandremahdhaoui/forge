@@ -66,7 +66,6 @@ func TestALinkFromADeniedRepositoryToAnOwnRepositoryStartsNoProgramOfTheDeniedRe
 		"the flag cwd with a dot":           {inside: true, args: []string{"--cwd", ".", "test", "run", "unit"}},
 		"the flag cwd with the link":        {args: []string{"--cwd", "docs", "test", "run", "unit"}},
 		"the flag cwd before factory":       {args: []string{"--cwd", "docs", "factory", "sync"}},
-		"the flag config through the link":  {args: []string{"--config", "docs/forge.yaml", "test", "run", "unit"}},
 		"the server inside of the link":     {inside: true, stdin: fmt.Sprintf(serverCallsTestRun, ""), args: []string{"--mcp"}},
 		"a tool call with the link as cwd":  {stdin: fmt.Sprintf(serverCallsTestRun, "docs"), args: []string{"--mcp"}},
 		"a tool call with a dot in the cwd": {inside: true, stdin: fmt.Sprintf(serverCallsTestRun, "."), args: []string{"--mcp"}},

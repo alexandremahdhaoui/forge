@@ -64,7 +64,6 @@ func setupCWD(ctx context.Context, cwd string) (func(), error) {
 	call, endCall := context.WithCancel(ctx)
 	forgetServer := context.AfterFunc(lifeOfTheServer, endCall)
 	callInProgress = call
-	savedConfigPath := configPath
 	environment := os.Environ()
 	cleanup := func() {
 		forgetServer()
@@ -72,7 +71,6 @@ func setupCWD(ctx context.Context, cwd string) (func(), error) {
 		_ = saved.Enter()
 		restoreEnvironment(environment)
 		clear(declaredCapabilities)
-		configPath = savedConfigPath
 		callInProgress = context.Background()
 		oneToolCallAtATime.Unlock()
 	}
@@ -89,8 +87,6 @@ func setupCWD(ctx context.Context, cwd string) (func(), error) {
 		cleanup()
 		return nil, fmt.Errorf("changing to the project directory: %w", err)
 	}
-
-	configPath = ""
 
 	return cleanup, nil
 }

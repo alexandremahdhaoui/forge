@@ -18,30 +18,21 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/alexandremahdhaoui/forge/pkg/engineversion"
 )
 
-// Version information (set via ldflags during build)
 var (
 	Version        = "dev"
 	CommitSHA      = "unknown"
 	BuildTimestamp = "unknown"
 )
 
-// versionInfo holds forge's version information
 var versionInfo *engineversion.Info
 
-// configPath is the path to the forge.yaml file
-var configPath string
-
-// cwdOverride is set by --cwd flag to change working directory before command execution
 var cwdOverride string
 
-// skipWorkspaceResolution is set by --skip-workspace-resolution flag to disable
-// automatic Go workspace detection
 var skipWorkspaceResolution bool
 
 func init() {
@@ -51,7 +42,6 @@ func init() {
 	versionInfo.BuildTimestamp = BuildTimestamp
 }
 
-// getVersion returns the actual forge version, using build info if available
 func getVersion() string {
 	v, _, _ := versionInfo.Get()
 	return v
@@ -68,14 +58,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Global flags that come BEFORE the verb are forge's, and --cwd among
-	// them decides which workspace everything after this reads. Applying it
-	// after the workspace-bin lookup picked up the wrong .forge/bin, and
-	// running delegation before it made "forge --cwd x ci ..." an unknown
-	// command rather than a delegation.
-	//
-	// Only the leading run is parsed. Everything from the verb on belongs to
-	// whoever owns the verb: a --config after "ci" is forge-ci's, not ours.
 	verb, rest := splitLeadingFlags(os.Args[1:])
 
 	if verb == "" {
@@ -99,7 +81,6 @@ func main() {
 		return
 	}
 
-	// The rest of the argv, with any remaining global flags taken out.
 	args := parseGlobalFlags(append([]string{verb}, rest...))
 
 	if len(args) < 1 {
@@ -109,22 +90,10 @@ func main() {
 
 	applyCwdOverride()
 
-	// Resolve Go workspace if present
 	if err := resolveWorkspace(); err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: workspace resolution failed: %v\n", err)
-		// Non-fatal: continue without workspace resolution
 	}
 
-	// Change to the directory containing forge.yaml if --config specifies a path with directory components.
-	// This ensures all relative paths in forge.yaml resolve correctly.
-	if err := changeToProjectDir(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-
-	// The registry every forge://<short-name> consults: this repo's own
-	// entries, then the enclosing factory's. Outside a repo there is none,
-	// and every name falls through to forge's own module.
 	if err := installEngineRegistry(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -142,15 +111,11 @@ func main() {
 
 	switch command {
 	case "--mcp":
-		// Run in MCP server mode
 		if err := runMCPServer(); err != nil {
 			log.Printf("MCP server error: %v", err)
 			os.Exit(1)
 		}
 	case "build":
-		// No flag decides anything here: what builds is declared, how
-		// strictly is declared, and whether a build is needed is the digest
-		// of what it was built from.
 		if err := runBuild(cmdArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
@@ -201,30 +166,6 @@ func main() {
 	}
 }
 
-// changeToProjectDir changes the working directory to the directory containing
-// the config file when --config specifies a path with directory components.
-// This ensures all relative paths in forge.yaml resolve correctly when forge
-// is invoked from a parent directory (e.g. a Go workspace root).
-func changeToProjectDir() error {
-	if configPath == "" {
-		return nil
-	}
-	dir := filepath.Dir(configPath)
-	if dir == "." {
-		return nil
-	}
-	if err := enterDirectory(dir); err != nil {
-		return fmt.Errorf("cannot change to project directory %q: %w", dir, err)
-	}
-	configPath = filepath.Base(configPath)
-	fmt.Fprintf(os.Stderr, "forge: changed working directory to %s\n", dir)
-	return nil
-}
-
-// parseGlobalFlags parses global flags like --config and returns remaining args
-// splitLeadingFlags takes forge's own global flags off the front of the argv
-// and answers the verb plus everything after it, untouched. A flag after the
-// verb is not read here: it belongs to whoever owns the verb.
 func splitLeadingFlags(args []string) (string, []string) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -233,49 +174,47 @@ func splitLeadingFlags(args []string) (string, []string) {
 			return arg, args[i+1:]
 		}
 
-		switch {
-		case arg == "--config" || arg == "--cwd":
-			if i+1 >= len(args) {
-				fmt.Fprintf(os.Stderr, "Error: %s requires a path argument\n", arg)
-				os.Exit(1)
-			}
-
-			set(arg, args[i+1])
-
-			i++
-		case strings.HasPrefix(arg, "--config=") || strings.HasPrefix(arg, "--cwd="):
-			name, value, _ := strings.Cut(arg, "=")
-			if value == "" {
-				fmt.Fprintf(os.Stderr, "Error: %s requires a path argument\n", name)
-				os.Exit(1)
-			}
-
-			set(name, value)
-		case arg == "--skip-workspace-resolution":
-			skipWorkspaceResolution = true
-		default:
-			// Not one of ours. It is the verb's problem, and there is no
-			// verb yet, so let the usual parser report it.
+		words := readGlobalFlag(args[i:])
+		if words == 0 {
 			return arg, args[i+1:]
 		}
+
+		i += words - 1
 	}
 
 	return "", nil
 }
 
-func set(name, value string) {
-	if name == "--cwd" {
-		cwdOverride = value
+func readGlobalFlag(args []string) (words int) {
+	name, value, isJoined := strings.Cut(args[0], "=")
 
-		return
+	switch {
+	case name == "--config":
+		fmt.Fprintln(os.Stderr, `Error: unknown flag "--config", choose the directory of the project with --cwd`)
+		os.Exit(1)
+	case args[0] == "--skip-workspace-resolution":
+		skipWorkspaceResolution = true
+
+		return 1
+	case name != "--cwd":
+		return 0
 	}
 
-	configPath = value
+	words = 1
+	if !isJoined && len(args) > 1 {
+		value, words = args[1], 2
+	}
+
+	if value == "" {
+		fmt.Fprintln(os.Stderr, "Error: --cwd requires a path argument")
+		os.Exit(1)
+	}
+
+	cwdOverride = value
+
+	return words
 }
 
-// applyCwdOverride moves to the named directory before anything reads the
-// working directory. Everything downstream - the workspace bin, workspace
-// resolution, config discovery - answers about the workspace the user named.
 func applyCwdOverride() {
 	if cwdOverride == "" {
 		return
@@ -286,8 +225,6 @@ func applyCwdOverride() {
 		os.Exit(1)
 	}
 
-	// Applied once. parseGlobalFlags runs again over the rest of the argv
-	// and must not chdir a second time from a now-relative path.
 	cwdOverride = ""
 }
 
@@ -295,39 +232,18 @@ func parseGlobalFlags(args []string) []string {
 	result := make([]string, 0, len(args))
 
 	for i := 0; i < len(args); i++ {
-		arg := args[i]
-
-		if arg == "--config" {
-			if i+1 >= len(args) {
-				fmt.Fprintf(os.Stderr, "Error: --config requires a path argument\n")
-				os.Exit(1)
-			}
-			configPath = args[i+1]
-			i++ // Skip the next argument (the path)
-		} else if val, ok := strings.CutPrefix(arg, "--config="); ok {
-			configPath = val
-			if configPath == "" {
-				fmt.Fprintf(os.Stderr, "Error: --config requires a path argument\n")
-				os.Exit(1)
-			}
-		} else if arg == "--cwd" {
-			if i+1 >= len(args) {
-				fmt.Fprintf(os.Stderr, "Error: --cwd requires a path argument\n")
-				os.Exit(1)
-			}
-			cwdOverride = args[i+1]
-			i++ // Skip the next argument (the path)
-		} else if val, ok := strings.CutPrefix(arg, "--cwd="); ok {
-			cwdOverride = val
-			if cwdOverride == "" {
-				fmt.Fprintf(os.Stderr, "Error: --cwd requires a path argument\n")
-				os.Exit(1)
-			}
-		} else if arg == "--skip-workspace-resolution" {
-			skipWorkspaceResolution = true
-		} else {
-			result = append(result, arg)
+		if args[i] == "--" {
+			return append(result, args[i:]...)
 		}
+
+		words := readGlobalFlag(args[i:])
+		if words == 0 {
+			result = append(result, args[i])
+
+			continue
+		}
+
+		i += words - 1
 	}
 
 	return result
@@ -364,7 +280,6 @@ More:
   help                            This message
 
 Global flags:
-  --config <path>                 Use this forge.yaml instead of ./forge.yaml
   --cwd <path>                    Switch to this directory first
   --skip-workspace-resolution     Ignore any enclosing Go workspace`)
 }

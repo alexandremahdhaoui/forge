@@ -12,9 +12,8 @@ When developing multiple Go modules that depend on each other, you typically use
 paths relative to its working directory -- so running forge from the workspace root breaks
 config loading, build paths, and engine execution.
 
-The `--config` flag with directory components solves this. Forge automatically changes to the
-config file's directory before doing any work, so all relative paths in `forge.yaml` resolve
-correctly.
+The `--cwd` flag solves this. Forge changes to the named directory before any work, so all
+relative paths in `forge.yaml` resolve correctly.
 
 ## How do I set up a Go workspace with forge?
 
@@ -42,29 +41,26 @@ use (
 
 ## How do I run forge from the workspace root?
 
-Point `--config` at the target repo's `forge.yaml`:
+Point `--cwd` at the directory of the target repo:
 
 ```bash
 # Build my-app from workspace root
-go run ./forge/cmd/forge --config=./my-app/forge.yaml build
+go run ./forge/cmd/forge --cwd ./my-app build
 
 # Run my-lib's unit tests from workspace root
-go run ./forge/cmd/forge --config=./my-lib/forge.yaml test unit run
+go run ./forge/cmd/forge --cwd ./my-lib test run unit
 
 # List forge's own targets
-go run ./forge/cmd/forge --config=./forge/forge.yaml list
+go run ./forge/cmd/forge --cwd ./forge list
 ```
 
-Forge prints the directory change to stderr so you know where it's running:
-
-```
-forge: changed working directory to my-app
-```
+`--cwd=./my-app` does the same. Forge always reads the file `forge.yaml` of the directory. No
+flag names another file.
 
 ## How do I run forge from a sibling repo?
 
 When your working directory is already inside a repo, forge finds `forge.yaml` in the
-current directory -- no `--config` needed:
+current directory and needs no flag:
 
 ```bash
 cd my-app
@@ -72,23 +68,6 @@ go run ../forge/cmd/forge list        # uses my-app/forge.yaml
 go run ../forge/cmd/forge build       # builds my-app
 go run ../forge/cmd/forge test-all    # tests my-app
 ```
-
-## How does --config work?
-
-Both syntaxes are supported:
-
-```bash
-go run ./forge/cmd/forge --config=./my-app/forge.yaml build
-go run ./forge/cmd/forge --config ./my-app/forge.yaml build
-```
-
-When `--config` includes a directory (anything beyond a bare filename), forge:
-
-1. Changes the working directory to the config file's directory
-2. Strips the path, keeping only the filename (`forge.yaml`)
-3. Proceeds normally -- all relative paths in `forge.yaml` resolve from the correct directory
-
-When `--config` is a bare filename or omitted, forge stays in the current directory.
 
 ## What about .envrc files?
 

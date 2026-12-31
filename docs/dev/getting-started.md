@@ -63,7 +63,7 @@ the workspace root or from a sibling repo:
 
 ```bash
 # From workspace root, targeting your engine's repo
-go run ./forge/cmd/forge --config=./my-engine-repo/forge.yaml build
+go run ./forge/cmd/forge --cwd ./my-engine-repo build
 
 # From a sibling repo
 go run ../forge/cmd/forge build

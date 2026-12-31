@@ -103,7 +103,7 @@ func textOf(path string, unsaved *string) (string, error) {
 }
 
 func isForgeYAML(path string) bool {
-	return filepath.Base(path) == forge.ConfigPath || configPath != "" && resolvedPath(path) == resolvedPath(configPath)
+	return filepath.Base(path) == forge.ConfigPath
 }
 
 func lintText(path, text string) LintOutput {

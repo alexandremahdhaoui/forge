@@ -15,7 +15,6 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
 	"os"
 	"regexp"
@@ -89,7 +88,7 @@ func withLineAndColumn(err error, config *forge.Spec, engine string, fields []st
 		return err
 	}
 
-	path := cmp.Or(configPath, "forge.yaml")
+	path := forge.ConfigPath
 
 	content, readErr := os.ReadFile(path)
 	if readErr != nil {
