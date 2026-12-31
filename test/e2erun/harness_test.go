@@ -166,6 +166,7 @@ func (u *universe) env() []string {
 	return append(append(os.Environ(), sharedGoCaches...),
 		"HOME="+u.home,
 		"XDG_CONFIG_HOME="+filepath.Join(u.home, ".config"),
+		"XDG_CACHE_HOME="+filepath.Join(u.home, ".cache"),
 		"PATH="+u.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"FORGE_RUN_LOCAL_ENABLED=true",
 		"FORGE_RUN_LOCAL_BASEDIR="+forge,
