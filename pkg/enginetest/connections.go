@@ -74,9 +74,15 @@ func ownConnections(t *testing.T, path string, text any) []token.Position {
 
 	var places []token.Position
 
+	withoutALimit := map[ast.Node]bool{}
+
 	ast.Inspect(file, func(node ast.Node) bool {
+		if literal, isLiteral := node.(*ast.CompositeLit); isLiteral && slices.ContainsFunc(literal.Elts, removesTheLimit) {
+			withoutALimit[literal.Type] = true
+		}
+
 		selected, isSelector := node.(*ast.SelectorExpr)
-		if !isSelector || !slices.Contains(connectionsWithALimit, selected.Sel.Name) {
+		if !isSelector || withoutALimit[node] || !slices.Contains(connectionsWithALimit, selected.Sel.Name) {
 			return true
 		}
 
@@ -88,6 +94,18 @@ func ownConnections(t *testing.T, path string, text any) []token.Position {
 	})
 
 	return places
+}
+
+func removesTheLimit(element ast.Expr) bool {
+	field, isField := element.(*ast.KeyValueExpr)
+	if !isField {
+		return false
+	}
+
+	name, isName := field.Key.(*ast.Ident)
+	_, isPlainNumber := field.Value.(*ast.BasicLit)
+
+	return isName && name.Name == "MaxLineLength" && !isPlainNumber
 }
 
 func nameOfTheLibrary(t *testing.T, file *ast.File) string {

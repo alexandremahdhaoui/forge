@@ -39,6 +39,10 @@ func TestAnOwnConnectionIsFound(t *testing.T) {
 		renamed + "var a = &sdk.StdioTransport{}\n":                       1,
 		plain + "var a = mcp.NewClient(nil, nil)\n":                       0,
 		foreign + "var a = &mcp.CommandTransport{}\n":                     0,
+		plain + "var a = &mcp.CommandTransport{MaxLineLength: -1}\n":      0,
+		plain + "var a = &mcp.IOTransport{MaxLineLength: unlimited}\n":    0,
+		plain + "var a = &mcp.CommandTransport{MaxLineLength: 1024}\n":    1,
+		plain + "var a = &mcp.CommandTransport{Command: nil}\n":           1,
 	} {
 		assert.Len(t, ownConnections(t, "main.go", text), want, text)
 	}
