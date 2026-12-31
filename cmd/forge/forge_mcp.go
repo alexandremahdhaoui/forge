@@ -20,7 +20,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"sort"
 	"sync"
 
 	"github.com/alexandremahdhaoui/forge/internal/workdir"
@@ -836,7 +835,7 @@ func handleTestRunTool(
 
 	// Call testRun - this will execute the tests and store the report
 	// testRun returns the testID and error, but we don't need the testID for MCP
-	_, testRunErr := testRun(&config, testSpec, args)
+	_, _, testRunErr := testRun(&config, testSpec, args)
 
 	// Try to retrieve the most recent test report for this stage from artifact store
 	artifactStorePath := config.ArtifactStorePath
@@ -931,13 +930,10 @@ func handleTestAllTool(
 
 	log.Printf("Running test-all: build all + run all test stages")
 
-	// Call runTestAll
-	testAllErr := runTestAll([]string{})
+	reports, testAllErr := runTestAll([]string{})
 
-	// Load configuration to get artifact store path
 	config, err := loadConfig()
 	if err != nil {
-		// If we can't load config but test-all succeeded, return success without artifacts
 		if testAllErr == nil {
 			result, artifact := mcputil.SuccessResultWithArtifact(
 				"Successfully completed test-all (results unavailable)",
@@ -945,7 +941,6 @@ func handleTestAllTool(
 			)
 			return result, artifact, nil
 		}
-		// If test-all failed and we can't load config, return error
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
 				&mcp.TextContent{Text: fmt.Sprintf("Test-all failed: %v", testAllErr)},
@@ -954,12 +949,10 @@ func handleTestAllTool(
 		}, nil, nil
 	}
 
-	// Read artifact store to get all artifacts and test reports
 	artifactStorePath := config.ArtifactStorePath
 
 	store, err := forge.ReadArtifactStore(artifactStorePath)
 	if err != nil {
-		// Same fallback logic
 		if testAllErr == nil {
 			result, artifact := mcputil.SuccessResultWithArtifact(
 				"Successfully completed test-all (results unavailable)",
@@ -975,33 +968,18 @@ func handleTestAllTool(
 		}, nil, nil
 	}
 
-	// Convert build artifacts to lightweight summaries
 	buildSummaries := make([]forge.ArtifactSummary, 0, len(store.Artifacts))
 	for _, a := range store.Artifacts {
 		buildSummaries = append(buildSummaries, a.Summary())
 	}
 
-	// Collect test reports ONLY for completed stages (fail-fast behavior)
-	// With fail-fast, not all config.Test stages will have run.
-	// Sort reports by StartTime descending to pick the most recent for each stage,
-	// avoiding stale reports from previous runs.
 	var reportSummaries []forge.TestReportSummary
-	for _, testSpec := range config.Test {
-		reports := forge.ListTestReports(&store, testSpec.Name)
-		if len(reports) > 0 {
-			sort.Slice(reports, func(i, j int) bool {
-				return reports[i].StartTime.After(reports[j].StartTime)
-			})
-			reportSummaries = append(reportSummaries, reports[0].Summary())
-		}
-		// If no report exists for this stage, it means execution stopped before this stage
-		// due to fail-fast, so we don't include it in results
+	for _, report := range reports {
+		reportSummaries = append(reportSummaries, report.Summary())
 	}
 
-	// Determine if execution stopped early (fewer reports than total test stages)
-	stoppedEarly := len(reportSummaries) < len(config.Test)
+	stoppedEarly := testAllErr != nil
 
-	// Create summary
 	var summary string
 	if stoppedEarly {
 		summary = fmt.Sprintf("%d artifact(s) built, %d of %d test stage(s) run (stopped early due to failure)",
@@ -1011,7 +989,6 @@ func handleTestAllTool(
 			len(buildSummaries), len(reportSummaries))
 	}
 
-	// Count passed/failed test stages
 	passedStages := 0
 	failedStages := 0
 	for _, report := range reportSummaries {
@@ -1023,7 +1000,6 @@ func handleTestAllTool(
 	}
 	summary += fmt.Sprintf(", %d passed, %d failed", passedStages, failedStages)
 
-	// Create aggregated result
 	testAllResult := TestAllResult{
 		BuildArtifacts: buildSummaries,
 		TestReports:    reportSummaries,
@@ -1031,14 +1007,6 @@ func handleTestAllTool(
 		StoppedEarly:   stoppedEarly,
 	}
 
-	// Determine if we should return error or success.
-	//
-	// Three cases:
-	// 1. failedStages > 0: test stages actually failed — report failures with summary.
-	// 2. testAllErr != nil but failedStages == 0: build or infra error occurred but
-	//    test reports in the artifact store are stale (from a previous run). Surface
-	//    the actual error instead of the misleading "0 failed" summary.
-	// 3. Both nil/zero: success.
 	if failedStages > 0 {
 		result, artifact := mcputil.ErrorResultWithArtifact(
 			fmt.Sprintf("Test-all completed with failures: %s", summary),

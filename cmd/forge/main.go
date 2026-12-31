@@ -161,7 +161,7 @@ func main() {
 			os.Exit(1)
 		}
 	case "test-all":
-		if err := runTestAll(cmdArgs); err != nil {
+		if _, err := runTestAll(cmdArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}

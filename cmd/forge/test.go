@@ -75,7 +75,7 @@ func runTest(args []string) error {
 	// Route to appropriate handler based on subcommand
 	switch subcommand {
 	case "run":
-		_, err := testRun(&config, testSpec, subcommandArgs)
+		_, _, err := testRun(&config, testSpec, subcommandArgs)
 		return err
 	case "list":
 		return testListReports(testSpec, subcommandArgs)
@@ -529,56 +529,41 @@ func buildNeeds(testSpec *forge.TestSpec) error {
 	return nil
 }
 
-// testRun runs tests via the test runner.
-// Returns the testID of the environment that was created (if any), and any error.
-// If no environment was created, testID will be empty string.
-func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (string, error) {
-	var testID string
-
-	// Check if ENV_ID was provided in args
+func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (testID string, report *forge.TestReport, err error) {
 	if len(args) > 0 {
-		// ENV_ID explicitly provided - verify it exists
 		testID = args[0]
 
-		// Verify the environment exists
 		artifactStorePath := config.ArtifactStorePath
 
 		store, err := forge.ReadArtifactStore(artifactStorePath)
 		if err != nil {
-			return "", fmt.Errorf("failed to read artifact store: %w", err)
+			return "", nil, fmt.Errorf("failed to read artifact store: %w", err)
 		}
 
 		_, err = forge.GetTestEnvironment(&store, testID)
 		if err != nil {
-			return "", fmt.Errorf("test environment not found: %s\nUse 'forge test create-env %s' to create one", testID, testSpec.Name)
+			return "", nil, fmt.Errorf("test environment not found: %s\nUse 'forge test create-env %s' to create one", testID, testSpec.Name)
 		}
 
 		fmt.Printf("Using existing test environment: %s\n", testID)
 	} else {
-		// What the stage needs is built before its environment exists: a
-		// testenv that pushes a fixture image needs the image assembled
-		// first, and a suite that executes a binary needs it on disk.
 		if err := buildNeeds(testSpec); err != nil {
-			return "", err
+			return "", nil, err
 		}
 
-		// No ENV_ID provided - auto-create if needed (existing behavior)
 		if !IsTestReportStage(testSpec) {
-			// Resolve engine URI (handles aliases)
 			command, engineArgs, err := resolveEngine(testSpec.Testenv, config)
 			if err != nil {
-				return "", fmt.Errorf("failed to resolve testenv engine %s: %w", testSpec.Testenv, err)
+				return "", nil, fmt.Errorf("failed to resolve testenv engine %s: %w", testSpec.Testenv, err)
 			}
 
-			// Create test environment
 			result, err := callMCPEngine(command, engineArgs, "create", map[string]any{
 				"stage": testSpec.Name,
 			})
 			if err != nil {
-				return "", fmt.Errorf("failed to create test environment: %w", err)
+				return "", nil, fmt.Errorf("failed to create test environment: %w", err)
 			}
 
-			// Extract test ID
 			if resultMap, ok := result.(map[string]any); ok {
 				if id, ok := resultMap["testID"].(string); ok {
 					testID = id
@@ -588,39 +573,30 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		}
 	}
 
-	// Parse runner URI
 	if testSpec.Runner == "" {
-		return testID, fmt.Errorf("no test runner configured for stage: %s", testSpec.Name)
+		return testID, nil, fmt.Errorf("no test runner configured for stage: %s", testSpec.Name)
 	}
 
-	// Resolve runner URI (handles aliases)
 	runnerCommand, runnerArgs, err := resolveEngine(testSpec.Runner, config)
 	if err != nil {
-		return testID, fmt.Errorf("failed to resolve runner %s: %w", testSpec.Runner, err)
+		return testID, nil, fmt.Errorf("failed to resolve runner %s: %w", testSpec.Runner, err)
 	}
 
-	// Generate test name
 	testName := fmt.Sprintf("%s-%s", testSpec.Name, time.Now().Format("20060102-150405"))
 
-	// Create forge directories for this run
 	dirs, err := createForgeDirs()
 	if err != nil {
-		return testID, fmt.Errorf("failed to create forge directories: %w", err)
+		return testID, nil, fmt.Errorf("failed to create forge directories: %w", err)
 	}
 
-	// Clean up old tmp directories (keep last 10 runs)
 	if err := cleanupOldTmpDirs(10); err != nil {
-		// Log warning but don't fail
 		fmt.Fprintf(os.Stderr, "Warning: failed to cleanup old tmp directories: %v\n", err)
 	}
 
-	// Call runner
 	fmt.Printf("Running tests: stage=%s, name=%s\n", testSpec.Name, testName)
 
-	// Generate report ID
 	reportID := uuid.New().String()
 
-	// Prepare MCP parameters with directory paths
 	params := map[string]any{
 		"id":       reportID,
 		"stage":    testSpec.Name,
@@ -630,33 +606,31 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		"rootDir":  dirs.RootDir,
 	}
 
-	// If testID is provided, get artifact files from test environment
 	if testID != "" {
 		artifactStorePath := config.ArtifactStorePath
 
 		store, err := forge.ReadArtifactStore(artifactStorePath)
 		if err != nil {
-			return testID, fmt.Errorf("failed to read artifact store: %w", err)
+			return testID, nil, fmt.Errorf("failed to read artifact store: %w", err)
 		}
 
 		env, err := forge.GetTestEnvironment(&store, testID)
 		if err != nil {
-			return testID, fmt.Errorf("test environment not found: %s", testID)
+			return testID, nil, fmt.Errorf("test environment not found: %s", testID)
 		}
 
-		// Pass artifact files (relative paths)
 		if len(env.Files) > 0 {
 			params["artifactFiles"] = env.Files
 		}
-		// Pass testenv tmpDir so runner can construct full paths
+
 		if env.TmpDir != "" {
 			params["testenvTmpDir"] = env.TmpDir
 		}
-		// Pass testenv metadata
+
 		if len(env.Metadata) > 0 {
 			params["testenvMetadata"] = env.Metadata
 		}
-		// Pass testenv environment variables (e.g., KUBECONFIG)
+
 		if len(env.Env) > 0 {
 			params["testenvEnv"] = env.Env
 		}
@@ -664,17 +638,15 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 
 	result, err := callTestRunner(runnerCommand, runnerArgs, params, testSpec, testID)
 	if err != nil {
-		return testID, withLineAndColumnOfTheTest(err, testSpec.Name, config)
+		return testID, nil, withLineAndColumnOfTheTest(err, testSpec.Name, config)
 	}
 
-	// Store test report in artifact store
-	if err := storeTestReportFromResult(result, config, testID); err != nil {
+	report, err = storeTestReportFromResult(result, config, testID)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: failed to store test report: %v\n", err)
 	}
 
-	// Update test environment status based on result
 	if testID != "" {
-		// Extract status from result
 		status := "passed"
 		if resultMap, ok := result.(map[string]any); ok {
 			if s, ok := resultMap["status"].(string); ok {
@@ -684,7 +656,6 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		updateTestStatus(testID, status)
 	}
 
-	// Display test report summary
 	fmt.Println("\nTest Results:")
 	if resultMap, ok := result.(map[string]any); ok {
 		if status, ok := resultMap["status"].(string); ok {
@@ -708,7 +679,7 @@ func testRun(config *forge.Spec, testSpec *forge.TestSpec, args []string) (strin
 		}
 	}
 
-	return testID, nil
+	return testID, report, nil
 }
 
 func callTestRunner(
@@ -734,41 +705,38 @@ func callTestRunner(
 	return result, nil
 }
 
-func storeTestReportFromResult(result any, config *forge.Spec, testenvID string) error {
+func storeTestReportFromResult(result any, config *forge.Spec, testenvID string) (*forge.TestReport, error) {
 	resultMap, ok := result.(map[string]any)
 	if !ok {
-		return fmt.Errorf("result is not a map")
+		return nil, fmt.Errorf("result is not a map")
 	}
 
 	reportJSON, err := json.Marshal(resultMap)
 	if err != nil {
-		return fmt.Errorf("failed to marshal result: %w", err)
+		return nil, fmt.Errorf("failed to marshal result: %w", err)
 	}
 
-	var report forge.TestReport
-	if err := json.Unmarshal(reportJSON, &report); err != nil {
-		return fmt.Errorf("failed to unmarshal test report: %w", err)
+	report := &forge.TestReport{}
+	if err := json.Unmarshal(reportJSON, report); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal test report: %w", err)
 	}
 
 	report.TestenvID = testenvID
 
 	artifactStorePath := config.ArtifactStorePath
 
-	// Read or create artifact store
 	store, err := forge.ReadOrCreateArtifactStore(artifactStorePath)
 	if err != nil {
-		return fmt.Errorf("failed to read artifact store: %w", err)
+		return report, fmt.Errorf("failed to read artifact store: %w", err)
 	}
 
-	// Add or update test report
-	forge.AddOrUpdateTestReport(&store, &report)
+	forge.AddOrUpdateTestReport(&store, report)
 
-	// Write artifact store
 	if err := forge.WriteArtifactStore(artifactStorePath, store); err != nil {
-		return fmt.Errorf("failed to write artifact store: %w", err)
+		return report, fmt.Errorf("failed to write artifact store: %w", err)
 	}
 
-	return nil
+	return report, nil
 }
 
 // updateTestStatus updates the status of a test environment in the artifact store.

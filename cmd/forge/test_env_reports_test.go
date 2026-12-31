@@ -201,7 +201,8 @@ func TestARunInAnEnvironmentRecordsTheEnvironmentOnItsReport(t *testing.T) {
 	config := &forge.Spec{ArtifactStorePath: path}
 
 	result := map[string]any{"id": "report-1", "stage": "integration", "status": "passed"}
-	require.NoError(t, storeTestReportFromResult(result, config, "env-1"))
+	_, err := storeTestReportFromResult(result, config, "env-1")
+	require.NoError(t, err)
 
 	store, err := forge.ReadArtifactStore(path)
 	require.NoError(t, err)

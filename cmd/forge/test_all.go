@@ -22,44 +22,28 @@ import (
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
 )
 
-// runTestAll executes the complete test-all workflow:
-// 1. Builds all artifacts defined in forge.yaml
-// 2. Runs all test stages sequentially in order
-// 3. Auto-deletes test environments after each stage
-// 4. Stops execution immediately if a stage fails (fail-fast)
-// 5. Returns error immediately on first failure
-//
-// This function MUST NOT write to stdout. Stdout is the JSON-RPC transport
-// in MCP mode. All progress output goes to stderr.
-//
-// Usage: forge test-all
-func runTestAll(_ []string) error {
-	// Step 1: Build all artifacts using shared logic
+func runTestAll(_ []string) (reports []*forge.TestReport, err error) {
 	fmt.Fprintln(os.Stderr, "🔨 Building all artifacts...")
 	buildResult, err := buildAll("")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "❌ Build failed: %v\n", err)
-		return fmt.Errorf("build failed: %w", err)
+		return nil, fmt.Errorf("build failed: %w", err)
 	}
 	printBuildResult(buildResult, "")
 	fmt.Fprintln(os.Stderr, "✅ Build completed successfully")
 
-	// Step 2: Load configuration and discover test stages
 	config, err := loadConfig()
 	if err != nil {
-		return fmt.Errorf("failed to load forge.yaml: %w", err)
+		return nil, fmt.Errorf("failed to load forge.yaml: %w", err)
 	}
 
-	// Check if there are any test stages
 	if len(config.Test) == 0 {
 		fmt.Fprintln(os.Stderr, "\n⚠️  No test stages defined in forge.yaml")
-		return nil
+		return nil, nil
 	}
 
-	// Print test stage summary
 	fmt.Fprintf(os.Stderr, "\n🧪 Running %d test stage(s)...\n", len(config.Test))
 
-	// Step 3: Execute test stages with fail-fast
 	for i := range config.Test {
 		testSpec := &config.Test[i]
 		if testSpec.Manual {
@@ -68,15 +52,19 @@ func runTestAll(_ []string) error {
 		}
 		fmt.Fprintf(os.Stderr, "\n--- Running test stage: %s ---\n", testSpec.Name)
 
-		testID, err := testRun(&config, testSpec, []string{})
+		testID, report, err := testRun(&config, testSpec, []string{})
+		if report != nil {
+			reports = append(reports, report)
+		}
+
 		if err := endStage(testSpec, testID, err); err != nil {
-			return err
+			return reports, err
 		}
 	}
 
-	// All stages passed
 	fmt.Fprintln(os.Stderr, "\n✅ All test stages passed!")
-	return nil
+
+	return reports, nil
 }
 
 func endStage(testSpec *forge.TestSpec, testID string, failure error) error {
@@ -102,9 +90,6 @@ func endStage(testSpec *forge.TestSpec, testID string, failure error) error {
 	return failure
 }
 
-// cleanupTestEnvironmentByID deletes a specific test environment by its ID.
-// This ensures we delete exactly the environment that was created by testRun,
-// avoiding mismatch when multiple environments exist for the same stage.
 func cleanupTestEnvironmentByID(testSpec *forge.TestSpec, testID string) error {
 	if testID == "" {
 		return fmt.Errorf("testID is required for cleanup")
