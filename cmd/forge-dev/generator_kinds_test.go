@@ -557,6 +557,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
+	"time"
 )
 
 func NewRESTHandlers() RESTHandlers {
@@ -576,6 +578,26 @@ func NewRESTHandlers() RESTHandlers {
 			case "reads-everything":
 				count, err := io.Copy(io.Discard, r.Body)
 				fmt.Fprintf(w, "%d bytes and the error %v", count, err)
+			case "reads-after-the-status":
+				w.WriteHeader(http.StatusCreated)
+				count, err := io.Copy(io.Discard, r.Body)
+				fmt.Fprintf(w, "%d bytes and the error %v", count, err)
+			case "reads-after-a-line":
+				fmt.Fprintln(w, "a line")
+				count, err := io.Copy(io.Discard, r.Body)
+				fmt.Fprintf(w, "%d bytes and the error %v", count, err)
+			case "answers-with-many-letters":
+				fmt.Fprint(w, strings.Repeat("many letters ", 1000))
+			case "answers-slowly":
+				w.WriteHeader(http.StatusOK)
+				_ = http.NewResponseController(w).Flush()
+
+				select {
+				case <-time.After(35 * time.Second):
+				case <-r.Context().Done():
+				}
+
+				fmt.Fprintf(w, "the request ends with %v", r.Context().Err())
 			case "reads-one-letter":
 				_, err := r.Body.Read(make([]byte, 1))
 				http.Error(w, fmt.Sprintf("the first letter is wrong, %v", err), http.StatusConflict)
@@ -738,6 +760,10 @@ func checkTheLimitsOfARequest(t *testing.T, address string) {
 		"a text that breaks off":                         {sent: wrong + unfinished, isOver: true, want: broken},
 		"a long text for a handler that reads it":        {sent: get("reads-everything") + declared(3*limit) + strings.Repeat("a", 3*limit), want: "200 OK", text: "6291456 bytes and the error <nil>"},
 		"a handler that reads one letter of a long text": {sent: get("reads-one-letter") + declared(limit+1) + strings.Repeat("a", limit+1), want: "409 Conflict", text: "the first letter is wrong"},
+		"a handler that reads after its status":          {sent: get("reads-after-the-status") + declared(3*limit) + strings.Repeat("a", 3*limit), want: "201 Created", text: "6291456 bytes and the error <nil>"},
+		"a handler that reads after its first line":      {sent: get("reads-after-a-line") + declared(3*limit) + strings.Repeat("a", 3*limit), want: "200 OK", text: "a line\n6291456 bytes and the error <nil>"},
+		"a long answer to a text without an end":         {sent: get("answers-with-many-letters") + unfinished, want: "200 OK", text: "many letters"},
+		"a slow answer to a text that nobody reads":      {sent: get("answers-slowly") + declared(3) + "abc", want: "200 OK", text: "the request ends with <nil>"},
 		"a handler that takes over the connection":       {sent: get("takes-over") + "\r\n", want: "299 Own"},
 	} {
 		clients.Go(func() {

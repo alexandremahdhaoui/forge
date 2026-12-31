@@ -156,10 +156,21 @@ func (a *restAnswer) EnableFullDuplex() error {
 func (a *restAnswer) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	connection, buffered, err := http.NewResponseController(a.ResponseWriter).Hijack()
 	if err == nil {
-		a.status = http.StatusSwitchingProtocols
+		a.status, a.text = http.StatusSwitchingProtocols, nil
 	}
 
 	return connection, buffered, err
+}
+
+func (a *restAnswer) limitTheReadOfTheServer() (end func()) {
+	if a.text == nil || a.isFullDuplex {
+		return func() {}
+	}
+
+	connection := http.NewResponseController(a.ResponseWriter)
+	_ = connection.SetReadDeadline(time.Now().Add(longestWaitForARESTInput))
+
+	return func() { _ = connection.SetReadDeadline(time.Time{}) }
 }
 
 func (a *restAnswer) dropTheUnreadText() (failure int) {
@@ -183,7 +194,7 @@ func (a *restAnswer) dropTheUnreadText() (failure int) {
 		_, err = io.CopyN(io.Discard, a.text.ReadCloser, longestUnreadRESTText+1)
 	}
 
-	if errors.Is(err, io.EOF) {
+	if errors.Is(err, io.EOF) || errors.Is(err, http.ErrBodyReadAfterClose) {
 		_ = connection.SetReadDeadline(time.Time{})
 
 		return 0
@@ -216,10 +227,6 @@ func (a *restAnswer) WriteHeader(status int) {
 		a.status = status
 	}
 
-	if a.isSent() {
-		a.dropTheUnreadText()
-	}
-
 	if status < http.StatusBadRequest {
 		a.ResponseWriter.WriteHeader(status)
 	}
@@ -229,6 +236,8 @@ func (a *restAnswer) Write(text []byte) (int, error) {
 	a.WriteHeader(http.StatusOK)
 
 	if a.isSent() {
+		defer a.limitTheReadOfTheServer()()
+
 		return a.ResponseWriter.Write(text)
 	}
 
@@ -239,6 +248,8 @@ func (a *restAnswer) Flush() {
 	a.WriteHeader(http.StatusOK)
 
 	if a.isSent() {
+		defer a.limitTheReadOfTheServer()()
+
 		_ = http.NewResponseController(a.ResponseWriter).Flush()
 	}
 }
@@ -255,7 +266,7 @@ func (a *restAnswer) end(route string) {
 		log.Printf("answering %s: %v\n%s", route, cause, debug.Stack())
 		a.refuse(http.StatusInternalServerError, "")
 	case a.status < http.StatusBadRequest:
-		a.WriteHeader(http.StatusOK)
+		a.dropTheUnreadText()
 	case titlesOfRESTErrors[a.status] == "":
 		log.Printf("answering %s: HTTP has no error with the status %d", route, a.status)
 		a.refuse(http.StatusInternalServerError, "")
