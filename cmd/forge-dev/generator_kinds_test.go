@@ -588,6 +588,14 @@ func NewRESTHandlers() RESTHandlers {
 				fmt.Fprintf(w, "%d bytes and the error %v", count, err)
 			case "answers-with-many-letters":
 				fmt.Fprint(w, strings.Repeat("many letters ", 1000))
+			case "reads-and-answers-with-a-large-text":
+				_, err := io.Copy(io.Discard, r.Body)
+				fmt.Fprint(w, strings.Repeat("a", 32<<20))
+				fmt.Fprintf(w, "the text ends with %v and the request with %v", err, r.Context().Err())
+			case "answers-with-a-short-and-a-large-text":
+				fmt.Fprint(w, strings.Repeat("a", 3000))
+				fmt.Fprint(w, strings.Repeat("a", 32<<20))
+				fmt.Fprintf(w, "the request ends with %v", r.Context().Err())
 			case "answers-slowly":
 				w.WriteHeader(http.StatusOK)
 				_ = http.NewResponseController(w).Flush()
@@ -744,6 +752,7 @@ func checkTheLimitsOfARequest(t *testing.T, address string) {
 	for name, test := range map[string]struct {
 		sent, later string
 		isOver      bool
+		pause       time.Duration
 		want, text  string
 	}{
 		"a client that sends nothing":                    {want: noAnswer},
@@ -764,18 +773,20 @@ func checkTheLimitsOfARequest(t *testing.T, address string) {
 		"a handler that reads after its first line":      {sent: get("reads-after-a-line") + declared(3*limit) + strings.Repeat("a", 3*limit), want: "200 OK", text: "a line\n6291456 bytes and the error <nil>"},
 		"a long answer to a text without an end":         {sent: get("answers-with-many-letters") + unfinished, want: "200 OK", text: "many letters"},
 		"a slow answer to a text that nobody reads":      {sent: get("answers-slowly") + declared(3) + "abc", want: "200 OK", text: "the request ends with <nil>"},
+		"a slow reader of an answer to a read text":      {sent: get("reads-and-answers-with-a-large-text") + declared(3) + "abc", pause: 35 * time.Second, want: "200 OK", text: "the text ends with <nil> and the request with <nil>"},
+		"a slow reader of an answer to an unread text":   {sent: get("answers-with-a-short-and-a-large-text") + declared(3) + "abc", pause: 35 * time.Second, want: "200 OK", text: "the request ends with <nil>"},
 		"a handler that takes over the connection":       {sent: get("takes-over") + "\r\n", want: "299 Own"},
 	} {
 		clients.Go(func() {
-			status, text, err := answerToARawRequest(address, test.sent, test.later, test.isOver)
+			status, text, err := answerToARawRequest(address, test.sent, test.later, test.isOver, test.pause)
 			if status != test.want || !strings.Contains(text, test.text) || (err != nil && test.want != noAnswer) {
-				t.Errorf("%s gets %q with %q and the error %v, want %q with %q", name, status, text, err, test.want, test.text)
+				t.Errorf("%s gets %q with %q at its end and the error %v, want %q with %q", name, status, text[max(0, len(text)-200):], err, test.want, test.text)
 			}
 		})
 	}
 }
 
-func answerToARawRequest(address, sent, later string, isOver bool) (string, string, error) {
+func answerToARawRequest(address, sent, later string, isOver bool, pause time.Duration) (string, string, error) {
 	client, err := net.Dial("tcp", address)
 	if err != nil {
 		return "", "", err
@@ -806,6 +817,8 @@ func answerToARawRequest(address, sent, later string, isOver bool) (string, stri
 
 		_, _ = io.WriteString(client, later)
 	}
+
+	time.Sleep(pause)
 
 	if err := client.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
 		return "", "", err

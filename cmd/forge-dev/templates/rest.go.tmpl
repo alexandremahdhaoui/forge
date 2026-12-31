@@ -121,6 +121,7 @@ type restError struct {
 
 const (
 	longestUnreadRESTText    = 2_097_152
+	longestUnsentRESTAnswer  = 2_048
 	longestWaitForARESTInput = 30 * time.Second
 )
 
@@ -129,12 +130,18 @@ type restText struct {
 	declared  int64
 	isAwaited bool
 	isRead    atomic.Bool
+	hasEnded  atomic.Bool
 }
 
 func (t *restText) Read(into []byte) (int, error) {
 	t.isRead.Store(true)
 
-	return t.ReadCloser.Read(into)
+	count, err := t.ReadCloser.Read(into)
+	if errors.Is(err, io.EOF) {
+		t.hasEnded.Store(true)
+	}
+
+	return count, err
 }
 
 func (t *restText) Close() error { return nil }
@@ -145,6 +152,8 @@ type restAnswer struct {
 	detail       bytes.Buffer
 	text         *restText
 	isFullDuplex bool
+	written      int
+	isStarted    bool
 }
 
 func (a *restAnswer) EnableFullDuplex() error {
@@ -163,7 +172,7 @@ func (a *restAnswer) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 }
 
 func (a *restAnswer) limitTheReadOfTheServer() (end func()) {
-	if a.text == nil || a.isFullDuplex {
+	if a.text == nil || a.isFullDuplex || a.isStarted || a.text.hasEnded.Load() {
 		return func() {}
 	}
 
@@ -235,22 +244,37 @@ func (a *restAnswer) WriteHeader(status int) {
 func (a *restAnswer) Write(text []byte) (int, error) {
 	a.WriteHeader(http.StatusOK)
 
-	if a.isSent() {
-		defer a.limitTheReadOfTheServer()()
+	if !a.isSent() {
+		return a.detail.Write(text)
+	}
 
+	if a.isStarted || a.text == nil {
 		return a.ResponseWriter.Write(text)
 	}
 
-	return a.detail.Write(text)
+	start, err := a.ResponseWriter.Write(text[:min(len(text), longestUnsentRESTAnswer-a.written)])
+	a.written += start
+
+	if err != nil || start == len(text) {
+		return start, err
+	}
+
+	a.Flush()
+
+	rest, err := a.ResponseWriter.Write(text[start:])
+
+	return start + rest, err
 }
 
 func (a *restAnswer) Flush() {
 	a.WriteHeader(http.StatusOK)
 
 	if a.isSent() {
-		defer a.limitTheReadOfTheServer()()
-
+		end := a.limitTheReadOfTheServer()
 		_ = http.NewResponseController(a.ResponseWriter).Flush()
+		a.isStarted = true
+
+		end()
 	}
 }
 
