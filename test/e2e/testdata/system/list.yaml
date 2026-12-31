@@ -1,0 +1,161 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+testCases:
+  - name: "a person lists the entries and the stages of a repository"
+    setup:
+      - &project
+        command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            build:
+              - name: note
+                src: .
+                engine: "forge://generic-builder"
+                spec:
+                  command: "true"
+            test:
+              - name: good
+                runner: "forge://generic-test-runner"
+                spec:
+                  command: "true"
+    steps:
+      - mode: cli
+        command: list
+        expected:
+          stdout: "BUILD TARGETS:\n  - note\n\nTEST STAGES:\n  - good"
+      - mode: cli
+        command: list
+        input:
+          _args:
+            - build
+        expected:
+          stdout: "BUILD TARGETS:\n  - note"
+      - mode: cli
+        command: list
+        input:
+          _args:
+            - test
+        expected:
+          stdout: "TEST STAGES:\n  - good"
+      - mode: cli
+        command: list
+        input:
+          _args:
+            - nope
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "unknown category: nope (valid: build, test)"
+
+  - name: "an agent lists the entries and the stages of a repository"
+    setup:
+      - *project
+    steps:
+      - mode: mcp
+        tool: list
+        expected:
+          structured:
+            buildTargets:
+              - note
+            testStages:
+              - good
+      - mode: mcp
+        tool: list
+        input:
+          category: test
+        expected:
+          structured:
+            buildTargets: null
+            testStages:
+              - good
+      - mode: mcp
+        tool: list
+        input:
+          category: nope
+        expected:
+          isError: true
+          text:
+            contains:
+              - "Invalid category: nope (valid: build, test)"
+
+  - name: "a flag chooses the directory or the forge.yaml of another project"
+    setup:
+      - command: write-file
+        input:
+          path: other/forge.yaml
+          content: "name: other\nartifactStorePath: .forge/artifact-store.yaml\ntest:\n  - name: far\n    runner: \"forge://generic-test-runner\"\n    spec:\n      command: \"true\"\n"
+    steps:
+      - mode: cli
+        command: list
+        input:
+          _globalFlags:
+            cwd: other
+        expected:
+          stdout: "BUILD TARGETS:\n  (none)\n\nTEST STAGES:\n  - far"
+      - mode: cli
+        command: list
+        input:
+          cwd: other
+          _args:
+            - test
+        expected:
+          stdout: "TEST STAGES:\n  - far"
+      - mode: cli
+        command: list
+        input:
+          _globalFlags:
+            config: other/forge.yaml
+          _args:
+            - test
+        expected:
+          stdout: "TEST STAGES:\n  - far"
+      - mode: mcp
+        tool: list
+        input:
+          cwd: other
+        expected:
+          structured:
+            testStages:
+              - far
+      - mode: cli
+        command: list
+        input:
+          _globalFlags:
+            cwd: nowhere
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "cannot change to --cwd directory \"nowhere\""
+      - mode: cli
+        command: list
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "open forge.yaml: no such file or directory"
+
+  - name: "an unknown command is refused by name"
+    steps:
+      - mode: cli
+        command: dance
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "Unknown command: dance"

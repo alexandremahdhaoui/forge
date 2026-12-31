@@ -1,0 +1,247 @@
+# Copyright 2026 Alexandre Mahdhaoui
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+testCases:
+  - name: "a report is written by an agent, read by a person and deleted"
+    setup:
+      - &project
+        command: write-forge-yaml
+        input:
+          _raw: |
+            name: small
+            artifactStorePath: .forge/artifact-store.yaml
+            engines:
+              - alias: stub
+                type: testenv
+                testenv:
+                  - engine: "forge://testenv-stub"
+            build:
+              - name: note
+                src: .
+                engine: "forge://generic-builder"
+                spec:
+                  command: "true"
+            test:
+              - name: good
+                runner: "forge://generic-test-runner"
+                spec:
+                  command: "true"
+              - name: with-env
+                runner: "forge://generic-test-runner"
+                testenv: "alias://stub"
+                spec:
+                  command: "true"
+              - name: by-hand
+                runner: "forge://generic-test-runner"
+                manual: true
+                spec:
+                  command: "false"
+    steps:
+      - id: ran
+        mode: mcp
+        tool: test-run
+        input:
+          stage: good
+        expected:
+          structured:
+            stage: good
+            status: passed
+            testStats:
+              total: 1
+              passed: 1
+              failed: 0
+              skipped: 0
+        capture:
+          report: structured.id
+      - mode: mcp
+        tool: test-list
+        input:
+          stage: good
+        expected:
+          structured:
+            count: 1
+            stage: good
+            reports:
+              length: 1
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get
+            - good
+            - '{{ index .Steps "ran" "report" }}'
+        expected:
+          stdout:
+            contains:
+              - 'id: {{ index .Steps "ran" "report" }}'
+              - "status: passed"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get
+            - good
+            - '{{ index .Steps "ran" "report" }}'
+            - -o
+            - json
+        expected:
+          id: '{{ index .Steps "ran" "report" }}'
+          stage: good
+          status: passed
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get
+            - good
+            - '{{ index .Steps "ran" "report" }}'
+            - -o
+            - table
+        expected:
+          stdout:
+            contains:
+              - "=== Test Report ==="
+              - "Passed:    1"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - delete
+            - good
+            - '{{ index .Steps "ran" "report" }}'
+        expected:
+          stdout: 'Deleted test report: {{ index .Steps "ran" "report" }}'
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - get
+            - good
+            - '{{ index .Steps "ran" "report" }}'
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "test report not found:"
+      - mode: mcp
+        tool: test-list
+        input:
+          stage: good
+        expected:
+          structured:
+            count: 0
+
+  - name: "an agent creates, reads and deletes an environment"
+    setup:
+      - *project
+    steps:
+      - id: created
+        mode: mcp
+        tool: test-create
+        input:
+          stage: with-env
+        expected:
+          structured:
+            name: with-env
+            status: created
+        capture:
+          environment: structured.id
+      - mode: mcp
+        tool: test-get
+        input:
+          stage: with-env
+          testID: '{{ index .Steps "created" "environment" }}'
+        expected:
+          structured:
+            id: '{{ index .Steps "created" "environment" }}'
+            name: with-env
+      - mode: mcp
+        tool: test-delete
+        input:
+          stage: with-env
+          testID: '{{ index .Steps "created" "environment" }}'
+      - mode: mcp
+        tool: test-get
+        input:
+          stage: with-env
+          testID: '{{ index .Steps "created" "environment" }}'
+        expected:
+          isError: true
+          text:
+            contains:
+              - "Test environment not found:"
+
+  - name: "an agent builds, reads the record and runs every stage"
+    setup:
+      - *project
+    steps:
+      - mode: mcp
+        tool: test-all
+        expected:
+          structured:
+            stoppedEarly: false
+            buildArtifacts:
+              length: 1
+            testReports:
+              length: 2
+      - mode: mcp
+        tool: build-get
+        input:
+          name: note
+        expected:
+          structured:
+            name: note
+            type: command-output
+      - mode: mcp
+        tool: build-get
+        input:
+          name: nope
+        expected:
+          isError: true
+          text:
+            contains:
+              - "Artifact not found: nope"
+
+  - name: "a wrong word behind test is refused with the right words"
+    setup:
+      - *project
+    steps:
+      - mode: cli
+        command: test
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "usage: forge test <SUBCOMMAND> <STAGE> [args...]"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - nope
+            - good
+        expected:
+          exitCode: 1
+          stderr:
+            contains:
+              - "unknown subcommand: nope"
+      - mode: cli
+        command: test
+        input:
+          _args:
+            - create-env
+            - good
+        expected:
+          exitCode: 1
+          stderr:
+            notEmpty: true

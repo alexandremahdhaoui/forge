@@ -19,6 +19,7 @@ package testrunner
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 func RunTestCase(data *TemplateData, tc TestCase) error {
@@ -73,7 +74,6 @@ func checkStep(data *TemplateData, step Step, result map[string]interface{}) err
 }
 
 func executeStep(data *TemplateData, step Step) (map[string]interface{}, error) {
-	// Harness commands have no mode field; they are identified by command.
 	if step.Mode == "" {
 		return executeHarnessStep(data, step)
 	}
@@ -114,8 +114,19 @@ func executeHarnessStep(data *TemplateData, step Step) (map[string]interface{}, 
 	}
 }
 
-// captureResult stores step results in data.Steps[step.ID] for use in
-// subsequent template rendering.
+func fieldAt(result map[string]interface{}, place string) (interface{}, bool) {
+	first, rest, isBelow := strings.Cut(place, ".")
+
+	value, isPresent := result[first]
+	if !isBelow || !isPresent {
+		return value, isPresent
+	}
+
+	below, _ := value.(map[string]interface{})
+
+	return fieldAt(below, rest)
+}
+
 func captureResult(data *TemplateData, step Step, result map[string]interface{}) {
 	if step.ID == "" || step.Capture == nil || result == nil {
 		return
@@ -123,14 +134,13 @@ func captureResult(data *TemplateData, step Step, result map[string]interface{})
 
 	captured := make(map[string]interface{}, len(step.Capture))
 	for varName, fieldName := range step.Capture {
-		if val, ok := result[fieldName]; ok {
+		if val, ok := fieldAt(result, fieldName); ok {
 			captured[varName] = val
 		}
 	}
 	data.Steps[step.ID] = captured
 }
 
-// stepName returns a human-readable name for a step.
 func stepName(step Step) string {
 	if step.ID != "" {
 		return step.ID

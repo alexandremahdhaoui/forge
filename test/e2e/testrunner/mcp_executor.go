@@ -22,10 +22,8 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"strings"
 )
 
-// jsonRPCRequest represents a JSON-RPC 2.0 request.
 type jsonRPCRequest struct {
 	JSONRPC string      `json:"jsonrpc"`
 	ID      int         `json:"id"`
@@ -33,7 +31,6 @@ type jsonRPCRequest struct {
 	Params  interface{} `json:"params"`
 }
 
-// jsonRPCResponse represents a JSON-RPC 2.0 response.
 type jsonRPCResponse struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      int             `json:"id"`
@@ -41,30 +38,23 @@ type jsonRPCResponse struct {
 	Error   *jsonRPCError   `json:"error,omitempty"`
 }
 
-// jsonRPCError represents a JSON-RPC 2.0 error.
 type jsonRPCError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 }
 
-// callToolResult holds the MCP tools/call response.
 type callToolResult struct {
-	Content []callToolContent `json:"content"`
-	IsError bool              `json:"isError"`
+	Content    []callToolContent `json:"content"`
+	Structured map[string]any    `json:"structuredContent"`
+	IsError    bool              `json:"isError"`
 }
 
-// callToolContent holds a single content item from tools/call.
 type callToolContent struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
 }
 
-// ExecuteMCPStep starts a forge MCP subprocess, sends an initialize
-// request followed by a tools/call request, and returns the parsed result.
-//
-// Each MCP step starts a fresh subprocess (initialize + call + close).
 func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]interface{}, error) {
-	// Render input values.
 	var renderedInput map[string]interface{}
 	if step.Input != nil {
 		var err error
@@ -74,7 +64,6 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 		}
 	}
 
-	// Start subprocess.
 	cmd := exec.Command(binary, "--mcp")
 	cmd.Env = environmentOf(data)
 	if data.CWD != "" {
@@ -89,8 +78,6 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 	if err != nil {
 		return nil, fmt.Errorf("mcp step %q: creating stdout pipe: %w", step.Tool, err)
 	}
-	// Capture stderr separately; the MCP server writes log lines there.
-	cmd.Stderr = nil
 
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("mcp step %q: starting subprocess: %w", step.Tool, err)
@@ -98,7 +85,6 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 
 	reader := bufio.NewReader(stdout)
 
-	// Send initialize request.
 	initReq := jsonRPCRequest{
 		JSONRPC: "2.0",
 		ID:      1,
@@ -118,7 +104,6 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 		return nil, fmt.Errorf("mcp step %q: sending initialize: %w", step.Tool, err)
 	}
 
-	// Read initialize response.
 	if _, err := readResponse(reader); err != nil {
 		cleanupProcess(stdin, cmd)
 		return nil, fmt.Errorf("mcp step %q: reading initialize response: %w", step.Tool, err)
@@ -144,28 +129,23 @@ func ExecuteMCPStep(binary string, step Step, data *TemplateData) (map[string]in
 		return nil, fmt.Errorf("mcp step %q: sending tools/call: %w", step.Tool, err)
 	}
 
-	// Read tools/call response.
 	resp, err := readResponse(reader)
 	if err != nil {
 		cleanupProcess(stdin, cmd)
 		return nil, fmt.Errorf("mcp step %q: reading tools/call response: %w", step.Tool, err)
 	}
 
-	// Close stdin and wait for exit.
 	_ = stdin.Close()
 	_ = cmd.Wait()
 
-	// Check for JSON-RPC error.
 	if resp.Error != nil {
 		return nil, fmt.Errorf("mcp step %q: JSON-RPC error %d: %s",
 			step.Tool, resp.Error.Code, resp.Error.Message)
 	}
 
-	// Parse result.
 	return extractMCPResult(resp.Result, step.Tool)
 }
 
-// sendRequest marshals and writes a JSON-RPC request followed by a newline.
 func sendRequest(w io.Writer, req jsonRPCRequest) error {
 	data, err := json.Marshal(req)
 	if err != nil {
@@ -178,38 +158,20 @@ func sendRequest(w io.Writer, req jsonRPCRequest) error {
 	return nil
 }
 
-// readResponse reads lines from the reader until it finds a valid JSON-RPC
-// response. Non-JSON lines (e.g., MCP server notifications or log output
-// that leaks to stdout) are skipped.
 func readResponse(r *bufio.Reader) (*jsonRPCResponse, error) {
-	for {
-		line, err := r.ReadBytes('\n')
-		if err != nil {
-			return nil, fmt.Errorf("reading response line: %w", err)
-		}
-
-		trimmed := strings.TrimSpace(string(line))
-		if trimmed == "" {
-			continue
-		}
-
-		// Skip lines that are not JSON objects.
-		if !strings.HasPrefix(trimmed, "{") {
-			continue
-		}
-
-		var resp jsonRPCResponse
-		if err := json.Unmarshal([]byte(trimmed), &resp); err != nil {
-			// Not a valid JSON-RPC response; skip.
-			continue
-		}
-
-		return &resp, nil
+	line, err := r.ReadBytes('\n')
+	if err != nil {
+		return nil, fmt.Errorf("reading response line: %w", err)
 	}
+
+	var resp jsonRPCResponse
+	if err := json.Unmarshal(line, &resp); err != nil {
+		return nil, fmt.Errorf("a line between the messages is no message of the protocol: %q: %w", line, err)
+	}
+
+	return &resp, nil
 }
 
-// extractMCPResult parses the tools/call result content and extracts
-// the text content as a JSON map.
 func extractMCPResult(raw json.RawMessage, tool string) (map[string]interface{}, error) {
 	var tr callToolResult
 	if err := json.Unmarshal(raw, &tr); err != nil {
@@ -234,11 +196,11 @@ func extractMCPResult(raw json.RawMessage, tool string) (map[string]interface{},
 	}
 
 	result["isError"] = tr.IsError
+	result["structured"] = tr.Structured
 
 	return result, nil
 }
 
-// cleanupProcess closes stdin and waits for the process to exit.
 func cleanupProcess(stdin io.WriteCloser, cmd *exec.Cmd) {
 	_ = stdin.Close()
 	_ = cmd.Wait()

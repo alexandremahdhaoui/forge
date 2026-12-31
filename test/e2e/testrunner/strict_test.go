@@ -17,6 +17,7 @@
 package testrunner
 
 import (
+	"bufio"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,6 +128,38 @@ func TestARefusedToolCallIsVisible(t *testing.T) {
 
 	if result["isError"] != true || result["text"] != "no artifact found" {
 		t.Fatalf("the refusal is lost: %v", result)
+	}
+}
+
+func TestALaterStepReadsAFieldOfTheStructuredAnswer(t *testing.T) {
+	result, err := extractMCPResult([]byte(`{"content":[{"type":"text","text":"done"}],"structuredContent":{"id":"a1","stats":{"total":2}}}`), "test-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data := &TemplateData{Steps: map[string]map[string]interface{}{}}
+	captureResult(data, Step{ID: "ran", Capture: map[string]string{"report": "structured.id", "missing": "structured.name.first"}}, result)
+
+	if captured := data.Steps["ran"]; len(captured) != 1 || captured["report"] != "a1" {
+		t.Errorf("the step keeps %v", captured)
+	}
+
+	expected := map[string]interface{}{"structured": map[string]interface{}{"stats": map[string]interface{}{"total": 3}}}
+	if err := AssertResult(result, expected); err == nil {
+		t.Error("a wrong number in the structured answer passes")
+	}
+}
+
+func TestATextBetweenTheMessagesOfTheProtocolFailsTheStep(t *testing.T) {
+	const message = `{"jsonrpc":"2.0","id":2,"result":{}}` + "\n"
+
+	if _, err := readResponse(bufio.NewReader(strings.NewReader(message))); err != nil {
+		t.Errorf("a message of the protocol is refused: %v", err)
+	}
+
+	_, err := readResponse(bufio.NewReader(strings.NewReader("Running tests: stage=unit\n" + message)))
+	if err == nil || !strings.Contains(err.Error(), "Running tests: stage=unit") {
+		t.Errorf("want an error that names the text, got %v", err)
 	}
 }
 
