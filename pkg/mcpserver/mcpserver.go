@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -56,8 +57,8 @@ func (s *Server) Run(ctx context.Context) error {
 
 func (s *Server) RunForAgents(ctx context.Context) error {
 	err := s.server.Run(ctx, mcputil.AgentStreams(os.Stdin, stdoutReservedForTheProtocol()))
-	if err != nil && ctx.Err() == nil {
-		err = fmt.Errorf("serving an agent that may send at most %d bytes in one line: %w", mcputil.LongestLineOfAnAgent, err)
+	if err != nil && strings.Contains(err.Error(), "maximum line length") {
+		err = fmt.Errorf("a line of the agent has more than %d bytes: %w", mcputil.LongestLineOfAnAgent, err)
 	}
 
 	return logged(err)

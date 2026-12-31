@@ -52,12 +52,14 @@ type licenseFile struct {
 func readLicense(root string, paths []string) (licenseFile, error) {
 	var license licenseFile
 
-	info, err := os.Lstat(filepath.Join(root, licenseName))
+	path := filepath.Join(root, licenseName)
+
+	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return license, nil
 	}
 	if err != nil {
-		return license, fmt.Errorf("reading the kind of %s: %w", licenseName, err)
+		return license, fmt.Errorf("reading the kind of %s: %w", path, err)
 	}
 
 	if !slices.Contains(paths, licenseName) {
@@ -65,12 +67,13 @@ func readLicense(root string, paths []string) (licenseFile, error) {
 	}
 
 	if !info.Mode().IsRegular() {
-		return license, fmt.Errorf("%s is not a regular file: replace the link or directory with the text of the license", licenseName)
+		return license, fmt.Errorf("reading %s: the license is not a regular file, so nobody can use it: "+
+			"replace the link or directory with the text of the license", path)
 	}
 
-	text, err := os.ReadFile(filepath.Join(root, licenseName))
+	text, err := os.ReadFile(path)
 	if err != nil {
-		return license, fmt.Errorf("reading %s: %w", licenseName, err)
+		return license, fmt.Errorf("reading %s: %w", path, err)
 	}
 
 	license.info = info

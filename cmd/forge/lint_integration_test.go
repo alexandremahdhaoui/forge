@@ -24,6 +24,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -273,7 +274,8 @@ func TestTheToolLintAndABuildGiveTheSameRefusalForEachKindOfFile(t *testing.T) {
 	const wrongByte = "# \xff\n"
 
 	for _, file := range []string{"api/memo.v1.yaml", "src/driver/rest/forge-dev.yaml"} {
-		cases = append(cases, struct{ file, entry, text, want string }{file, "rest", saved(file) + wrongByte, "1:1: yaml: invalid leading UTF-8 octet"})
+		want := fmt.Sprintf("%d:1: yaml: invalid leading UTF-8 octet", strings.Count(saved(file), "\n")+1)
+		cases = append(cases, struct{ file, entry, text, want string }{file, "rest", saved(file) + wrongByte, want})
 	}
 
 	for _, test := range cases {

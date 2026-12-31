@@ -59,7 +59,7 @@ The MCP library ends a connection when one line has more than 16777216 bytes. An
 | `EngineStreams` | An engine answers the program that started it, or a caller has the two streams of the engine. |
 | `AgentStreams` | A program answers an AI agent. The limit of 16777216 bytes stays, because forge does not start the agent. |
 
-The test leaves out test files and the directory `testdata`.
+The test leaves out test files and every directory with the name `testdata`, `build`, `.git` or `.forge`.
 
 ## Engines that declare `frozen`
 

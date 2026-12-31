@@ -71,6 +71,17 @@ func TestEveryGeneratedFileNamesTheHolderAndTheYearOfTheLicense(t *testing.T) {
 	require.Contains(t, recorded, filepath.Join(root, "LICENSE"))
 }
 
+func TestALicenseThatIsALinkStopsTheBuildBeforeTheFirstGeneratedFile(t *testing.T) {
+	root, cell := cellInARepository(t)
+	path := filepath.Join(root, "LICENSE")
+	require.NoError(t, os.Symlink("nothing", path))
+
+	_, err := generate(context.Background(), mcptypes.BuildInput{Name: "fixture-gui", Src: cell})
+	require.ErrorContains(t, err, "reading "+path+": the license is not a regular file, so nobody can use it")
+	require.NoFileExists(t, filepath.Join(cell, "lib.rs"))
+	require.NoFileExists(t, filepath.Join(cell, GeneratedRunnableFile))
+}
+
 func TestARepositoryWithoutALicenseIsBuiltWithOneNoteAndWithoutHeaders(t *testing.T) {
 	root, cell := cellInARepository(t)
 

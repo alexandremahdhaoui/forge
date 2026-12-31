@@ -46,7 +46,7 @@ func LicenseAbove(dir string) (License, error) {
 
 	switch {
 	case err != nil:
-		return License{Note: fmt.Sprintf("reading the license of %s: %v%s", root, err, noHeader)}, nil
+		return License{}, err
 	case !license.exists():
 		return License{Note: path + " is missing" + noHeader + repair}, nil
 	case license.apache && license.holder == "":

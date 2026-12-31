@@ -85,13 +85,36 @@ func TestARepositoryWithoutACompleteLicenseGetsANoteThatNamesTheFileAndTheProgra
 	assert.Equal(t, License{Path: path, Note: path + " names no copyright holder" + repair}, license)
 }
 
-func TestALicenseThatIsALinkGetsANoteAndStopsNoBuild(t *testing.T) {
-	root := newRepository(t, map[string]string{"licenses/apache.txt": apacheLicense})
-	require.NoError(t, os.Symlink("licenses/apache.txt", filepath.Join(root, "LICENSE")))
+func TestALicenseThatIsNoRegularFileIsAnErrorThatNamesTheFile(t *testing.T) {
+	for name, place := range map[string]func(path string) error{
+		"a directory":              func(path string) error { return os.Mkdir(path, 0o750) },
+		"a link to a correct text": func(path string) error { return os.Symlink("licenses/apache.txt", path) },
+		"a link to nothing":        func(path string) error { return os.Symlink("nothing", path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := newRepository(t, map[string]string{"licenses/apache.txt": apacheWith(testHolder)})
+			path := filepath.Join(root, "LICENSE")
+			require.NoError(t, place(path))
+
+			license, err := LicenseAbove(root)
+			require.EqualError(t, err, "reading "+path+": the license is not a regular file, so nobody can use it: "+
+				"replace the link or directory with the text of the license")
+			assert.Empty(t, license)
+		})
+	}
+}
+
+func TestALicenseThatNobodyCanReadIsAnErrorThatNamesTheFile(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads every file")
+	}
+
+	root := newRepository(t, map[string]string{"LICENSE": apacheWith(testHolder)})
+	path := filepath.Join(root, "LICENSE")
+	require.NoError(t, os.Chmod(path, 0o200))
 
 	license, err := LicenseAbove(root)
-	require.NoError(t, err)
-	assert.Empty(t, license.Copyright)
-	assert.Contains(t, license.Note, "LICENSE is not a regular file")
-	assert.Contains(t, license.Note, "so the generated files get no license header")
+	require.ErrorIs(t, err, os.ErrPermission)
+	require.ErrorContains(t, err, "reading "+path+": ")
+	assert.Empty(t, license)
 }

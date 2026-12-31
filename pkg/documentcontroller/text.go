@@ -21,6 +21,7 @@ import (
 	"io"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -167,7 +168,7 @@ func writtenLength(rest []rune, node *yaml.Node) int {
 	}
 }
 
-var lineOfError = regexp.MustCompile(`line (\d+)`)
+var lineOfError = regexp.MustCompile(`^yaml: line (\d+): `)
 
 func readYAML(path, content string) (text, []*yaml.Node, []documenttypes.Finding) {
 	written := newText(path, content)
@@ -188,12 +189,12 @@ func readYAML(path, content string) (text, []*yaml.Node, []documenttypes.Finding
 			break
 		}
 
-		if err == nil {
-			_, err = tree.read(&document)
+		if err != nil {
+			return written, nil, []documenttypes.Finding{written.syntaxFinding(err.Error(), lineOfTheMistake(content, err.Error()))}
 		}
 
-		if err != nil {
-			return written, nil, []documenttypes.Finding{written.syntaxFinding(err)}
+		if _, err := tree.read(&document); err != nil {
+			return written, nil, []documenttypes.Finding{written.syntaxFinding(err.Error(), lineIn(err.Error()))}
 		}
 
 		if document.Kind == yaml.DocumentNode && len(document.Content) == 1 && scalarOf(document.Content[0]).Kind != documenttypes.Null {
@@ -208,16 +209,47 @@ func readYAML(path, content string) (text, []*yaml.Node, []documenttypes.Finding
 	return written, roots, nil
 }
 
-func (t text) syntaxFinding(err error) documenttypes.Finding {
-	line := 1
+func (t text) syntaxFinding(message string, line int) documenttypes.Finding {
+	return t.finding(place{line: line, column: 1, end: 1}, documenttypes.RuleSyntax, "", withLine(message, line))
+}
 
-	if found := lineOfError.FindStringSubmatch(err.Error()); found != nil {
-		if number, convErr := strconv.Atoi(found[1]); convErr == nil {
-			line = number
+func lineIn(message string) int {
+	if found := lineOfError.FindStringSubmatch(message); found != nil {
+		if number, err := strconv.Atoi(found[1]); err == nil {
+			return number
 		}
 	}
 
-	return t.finding(place{line: line, column: 1, end: 1}, documenttypes.RuleSyntax, "", err.Error())
+	return 1
+}
+
+func withLine(message string, line int) string {
+	return lineOfError.ReplaceAllString(message, fmt.Sprintf("yaml: line %d: ", line))
+}
+
+func lineOfTheMistake(content, message string) int {
+	breaks := lineBreak.FindAllStringIndex(content, -1)
+	isInTheFirst := func(lines int) bool {
+		return lines > len(breaks) || withLine(firstMistake(content[:breaks[lines-1][1]]), 0) == withLine(message, 0)
+	}
+
+	start := lineIn(message)
+	if start > 1 && isInTheFirst(start-1) && isInTheFirst(start) {
+		start = 1
+	}
+
+	return start + sort.Search(len(breaks)+1-start, func(more int) bool { return isInTheFirst(start + more) })
+}
+
+func firstMistake(content string) string {
+	for decoder := yaml.NewDecoder(strings.NewReader(content)); ; {
+		switch err := decoder.Decode(new(yaml.Node)); {
+		case errors.Is(err, io.EOF):
+			return ""
+		case err != nil:
+			return err.Error()
+		}
+	}
 }
 
 func (t text) oldLineBreaks() []documenttypes.Finding {

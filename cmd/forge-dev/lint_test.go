@@ -360,7 +360,7 @@ func TestAWrongByteInASavedFileIsRefusedByTheBuildAndTheToolLint(t *testing.T) {
 		dir := writeCellWithEveryDocument(t)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text+"# \xff\n"), 0o600))
 
-		requireTheSameRefusals(t, dir, name+":1:1: yaml: invalid leading UTF-8 octet")
+		requireTheSameRefusals(t, dir, fmt.Sprintf("%s:%d:1: yaml: invalid leading UTF-8 octet", name, strings.Count(text, "\n")+1))
 	}
 }
 

@@ -22,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexandremahdhaoui/forge/internal/licenseheader"
 	"github.com/alexandremahdhaoui/forge/pkg/forge"
+	"github.com/alexandremahdhaoui/forge/pkg/licenseheader"
 	"github.com/alexandremahdhaoui/forge/pkg/mcptypes"
 	"github.com/google/uuid"
 )

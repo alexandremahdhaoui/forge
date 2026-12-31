@@ -100,6 +100,53 @@ func TestASyntaxErrorIsTheOnlyFindingOfItsFile(t *testing.T) {
 	}
 }
 
+func TestASyntaxErrorNamesTheLineOfTheMistake(t *testing.T) {
+	const (
+		noKey    = "did not find expected key"
+		noDash   = "did not find expected '-' indicator"
+		openList = "did not find expected ',' or ']'"
+		openMap  = "did not find expected ',' or '}'"
+		noEnd    = "found unexpected end of stream"
+		noValue  = "mapping values are not allowed in this context"
+	)
+
+	for name, test := range map[string]struct {
+		text, message string
+		line          int
+	}{
+		"a key with too few blanks in an object":   {"a:\n  b: 1\n c: 2\nd: 3\n", noKey, 3},
+		"a key with too few blanks far below":      {"a:\n  b: 1\n  c: 2\n  d: 3\n e: 4\nf: 5\n", noKey, 5},
+		"a key with too few blanks in a list":      {"jobs:\n  - name: a\n   run: x\n", noDash, 3},
+		"a list without an end":                    {"a: 1\nb: 2\nc: [1, 2\nd: 3\n", openList, 3},
+		"a list without an end below another list": {"a: [\n  1\n]\nb: 2\nc: [1\nd: 2\n", openList, 5},
+		"a list without an end right below a list": {"a: [\n  1\n]\nc: [1\nd0: 2\nd1: 2\n", openList, 4},
+		"a list without an end below many values":  {"a0: {b: [\n  1\n  ], c: 2}\na1: {b: [\n  1\n  ], c: 2}\na2: \"x\n  y\"\na3: [\n  1,\n  2\n]\na4: |\n  t\n  u\na5: {b: [\n  1\n  ], c: 2}\nz: [1\n  2: [\n", openList, 19},
+		"an object without a comma":                {"{a: 1,\nb: 2\nc: 3\nd: 4\n", openMap, 2},
+		"a text without an end":                    {"a: 1\nb: \"x\nc: 2\n", noEnd, 2},
+		"a second colon":                           {"a: 1\nb: c: d\n", noValue, 2},
+		"a second document":                        {"a: 1\n---\nb: 1\n  c: 2\n", noValue, 4},
+		"an alias without an anchor":               {"a: 1\nb: 2\nc: *x\nd: 3\n", "unknown anchor 'x' referenced", 3},
+		"a byte that is not valid UTF-8":           {"a: 1\nb: 2\n# \xff\nc: 3\n", "invalid leading UTF-8 octet", 3},
+		"no line break at the end":                 {"a:\n  b: 1\n c: 2", noKey, 3},
+	} {
+		for ending, breaks := range map[string]string{"line feeds": "\n", "both characters": "\r\n", "carriage returns": "\r"} {
+			t.Run(name+" with "+ending, func(t *testing.T) {
+				err := documentcontroller.Decode("f.yaml", strings.ReplaceAll(test.text, "\n", breaks), new(any))
+
+				refusal, isRefusal := errors.AsType[*documentcontroller.Refusal](err)
+				require.True(t, isRefusal, "%v", err)
+				require.Len(t, refusal.Findings, 1)
+				assert.Equal(t, test.line, refusal.Findings[0].Line)
+				assert.Contains(t, refusal.Findings[0].Message, test.message)
+
+				if strings.Contains(refusal.Findings[0].Message, "line ") {
+					assert.Contains(t, refusal.Findings[0].Message, fmt.Sprintf("line %d: ", test.line))
+				}
+			})
+		}
+	}
+}
+
 func manyAliases() string {
 	text := "a0: &a0 x\n"
 
